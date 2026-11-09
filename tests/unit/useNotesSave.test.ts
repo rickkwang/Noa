@@ -288,7 +288,7 @@ function createEffectHarness({ deferState = false } = {}) {
 
 const baseStorageMock = () => ({
   saveNote: vi.fn(async () => undefined),
-  saveSnapshot: vi.fn(async () => undefined),
+  saveSnapshot: vi.fn(async (): Promise<void> => undefined),
   pruneSnapshots: vi.fn(async () => undefined),
   verifyAccess: vi.fn(async () => undefined),
   migrateFromLocalStorage: vi.fn(async () => false),
@@ -424,7 +424,7 @@ describe('useNotes workspace name persistence', () => {
   });
 });
 
-describe('useNotes debounceSave failure fallback', () => {
+describe('useNotes snapshots', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.stubGlobal('localStorage', {
@@ -459,6 +459,63 @@ describe('useNotes debounceSave failure fallback', () => {
     const snapshot = snapshotCalls[0]?.[0] as { noteId: string; content: string };
     expect(snapshot.noteId).toBe('n1');
     expect(snapshot.content).toBe('Body');
+  });
+
+  it('keeps a newer snapshot timer tracked when an older snapshot write finishes', async () => {
+    vi.resetModules();
+    const storageMock = baseStorageMock();
+    storageMock.getNotes.mockResolvedValue([makeNote()]);
+    let finishSnapshot!: () => void;
+    storageMock.saveSnapshot.mockImplementationOnce(() => new Promise<void>(resolve => { finishSnapshot = resolve; }));
+    const harness = createEffectHarness();
+    vi.doMock('react', () => harness.react);
+    vi.doMock('../../src/lib/storage', () => ({ storage: storageMock }));
+    const { useNotes } = await import('../../src/hooks/useNotes');
+    useNotes();
+    await vi.advanceTimersByTimeAsync(0);
+    harness.resetRender();
+    const api = useNotes();
+
+    api.handleUpdateNote('n1', 'first');
+    await vi.advanceTimersByTimeAsync(30_500);
+    expect(storageMock.saveSnapshot).toHaveBeenCalledWith(expect.objectContaining({ content: 'first' }));
+
+    api.handleUpdateNote('n1', 'second');
+    await vi.advanceTimersByTimeAsync(500);
+    finishSnapshot();
+    await vi.advanceTimersByTimeAsync(0);
+    api.handleUpdateNote('n1', 'third');
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(storageMock.saveSnapshot).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(storageMock.saveSnapshot).toHaveBeenCalledTimes(2);
+    expect(storageMock.saveSnapshot).toHaveBeenLastCalledWith(expect.objectContaining({ content: 'third' }));
+  });
+
+  it('takes a snapshot by the five minute deadline even when editing stops just before it', async () => {
+    vi.resetModules();
+    const storageMock = baseStorageMock();
+    storageMock.getNotes.mockResolvedValue([makeNote()]);
+    const harness = createEffectHarness();
+    vi.doMock('react', () => harness.react);
+    vi.doMock('../../src/lib/storage', () => ({ storage: storageMock }));
+    const { useNotes } = await import('../../src/hooks/useNotes');
+    useNotes();
+    await vi.advanceTimersByTimeAsync(0);
+    harness.resetRender();
+    const api = useNotes();
+
+    api.handleUpdateNote('n1', 'first');
+    await vi.advanceTimersByTimeAsync(500);
+    for (let i = 1; i <= 10; i += 1) {
+      await vi.advanceTimersByTimeAsync(28_500);
+      api.handleUpdateNote('n1', `edit ${i}`);
+      await vi.advanceTimersByTimeAsync(500);
+    }
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(storageMock.saveSnapshot).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(storageMock.saveSnapshot).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ content: 'edit 10' }));
   });
 });
 
@@ -927,6 +984,40 @@ describe('flushAllPendingSaves failure recovery', () => {
       setItem: (key: string, value: string) => { values.set(key, value); },
       removeItem: (key: string) => { values.delete(key); },
     });
+  });
+
+  it('refuses to close if an import starts while it waits for an active save', async () => {
+    const storageMock = baseStorageMock();
+    storageMock.getNotes.mockResolvedValue([makeNote()]);
+    let finishSave!: () => void;
+    storageMock.saveNote.mockImplementationOnce(() => new Promise<undefined>(resolve => {
+      finishSave = () => resolve(undefined);
+    }));
+    let finishImportRead!: (ids: string[]) => void;
+    storageMock.listAttachmentBlobIds.mockImplementationOnce(() => new Promise(resolve => {
+      finishImportRead = resolve;
+    }));
+    const harness = createEffectHarness();
+    vi.doMock('react', () => harness.react);
+    vi.doMock('../../src/lib/storage', () => ({ storage: storageMock }));
+    const { useNotes } = await import('../../src/hooks/useNotes');
+    useNotes();
+    await vi.advanceTimersByTimeAsync(0);
+    harness.resetRender();
+    const api = useNotes();
+
+    api.handleUpdateNote('n1', 'edit before closing');
+    await vi.advanceTimersByTimeAsync(500);
+    const closing = api.flushAllPendingSaves(undefined, true).catch(error => error);
+    const importing = api.handleImportData([makeNote()]);
+    expect(api.getIsImporting()).toBe(true);
+    finishSave();
+    const closeError = await closing;
+
+    finishImportRead([]);
+    await importing;
+    expect(closeError).toEqual(new Error('Import is still running'));
+    await expect(api.flushAllPendingSaves(undefined, true)).resolves.toBeUndefined();
   });
 
   it.each([false, true])('reports and preserves failed flushes even if snapshots also fail: %s', async snapshotFails => {

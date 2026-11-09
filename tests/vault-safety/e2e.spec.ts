@@ -19,6 +19,7 @@ async function openWorkspace(page: Page, files: Record<string, string> | null, f
       import { storage } from '/src/lib/storage.ts';
       import { persistHandle } from '/src/lib/fileSystemStorage.ts';
       import '/src/index.css';
+      window.testStorage = storage;
       const files = ${JSON.stringify(files)};
       if (files) {
         const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Audit', { create: true });
@@ -39,7 +40,6 @@ async function openWorkspace(page: Page, files: Record<string, string> | null, f
           for (const attachment of note.attachments ?? []) await storage.saveAttachmentBlob(attachment.id, new Blob(['abc']));
         }
         const deleteNote = storage.deleteNote.bind(storage);
-        window.testStorage = storage;
         window.originalDeleteNote = deleteNote;
         storage.deleteNote = async (id) => {
           if (${failDelete}) throw new Error('Injected storage failure');
@@ -66,6 +66,12 @@ test('vault deletion has no snapshot Undo and keeps an externally recreated file
   await openWorkspace(page, { 'Evidence.md': 'Original evidence' });
   const tree = page.getByTestId('sidebar-file-tree');
   await tree.getByText('Evidence', { exact: true }).click();
+  const noteId = await page.evaluate(async () => {
+    const storage = (window as any).testStorage;
+    const note = (await storage.getNotes()).find((item: Note) => item.title === 'Evidence');
+    await storage.saveSnapshot({ noteId: note.id, title: note.title, content: 'Earlier evidence', savedAt: note.createdAt });
+    return note.id as string;
+  });
   await tree.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByText(/This will move/)).toContainText('Restore it using your file manager.');
   await page.getByText(/This will move|You can undo this right after deleting/).locator('..').getByRole('button', { name: 'Delete', exact: true }).click();
@@ -80,6 +86,7 @@ test('vault deletion has no snapshot Undo and keeps an externally recreated file
     return contents;
   });
   expect(trashed).toEqual(['Original evidence']);
+  await expect.poll(() => page.evaluate(id => (window as any).testStorage.getSnapshots(id), noteId)).toEqual([]);
   await expect(page.getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
   await page.evaluate(async () => {
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Audit');
@@ -89,6 +96,57 @@ test('vault deletion has no snapshot Undo and keeps an externally recreated file
   });
   await expect.poll(() => readVaultFile(page, 'Evidence.md')).toBe('External recreation must survive');
   await expect(page.getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
+});
+
+test('deleting a folder keeps the history of a surviving note with a prefixed ID', async ({ page }) => {
+  const removed = { ...localNote, id: 'a', title: 'Remove me', folder: 'trash' };
+  const survivor = { ...localNote, id: 'a:b', title: 'Keep me' };
+  await openWorkspace(page, null, false, { notes: [removed, survivor], folders: [{ id: 'trash', name: 'Trash' }] });
+  await page.getByTestId('sidebar-file-tree').getByText('Trash', { exact: true }).click({ button: 'right' });
+  await page.evaluate(async ({ removed, survivor }) => {
+    const storage = (window as any).testStorage;
+    storage.deleteNote = (window as any).originalDeleteNote;
+    for (const note of [removed, survivor]) {
+      await storage.saveSnapshot({ noteId: note.id, title: note.title, content: note.content, savedAt: note.createdAt });
+    }
+  }, { removed, survivor });
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+  await page.getByText(/All notes will be permanently deleted/).locator('../..').getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).testStorage.getSnapshots('a'))).toEqual([]);
+  expect(await page.evaluate(() => (window as any).testStorage.getSnapshots('a:b'))).toEqual([
+    expect.objectContaining({ noteId: 'a:b', content: survivor.content }),
+  ]);
+});
+
+test('a refused Vault folder deletion preserves the recovered note history', async ({ page }) => {
+  await openWorkspace(page, { 'Projects/Evidence.md': 'Original evidence' });
+  const projects = page.getByTestId('sidebar-file-tree').getByText('Projects', { exact: true });
+  await expect(projects).toBeVisible();
+  const noteId = await page.evaluate(async () => {
+    const storage = (window as any).testStorage;
+    const note = (await storage.getNotes()).find((item: Note) => item.title === 'Evidence');
+    await storage.saveSnapshot({ noteId: note.id, title: note.title, content: 'Earlier evidence', savedAt: note.createdAt });
+    const remove = storage.deleteNote.bind(storage);
+    storage.deleteNote = async (id: string) => {
+      const vault = await (await navigator.storage.getDirectory()).getDirectoryHandle('Audit');
+      const folder = await vault.getDirectoryHandle('Projects');
+      const writable = await (await folder.getFileHandle('Evidence.md')).createWritable();
+      await writable.write('External edit during local deletion');
+      await writable.close();
+      await remove(id);
+    };
+    return note.id as string;
+  });
+  await projects.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+  await page.getByText(/Those notes will be moved to .trash/).locator('../..').getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByText(/external file was kept/i).first()).toBeVisible();
+  expect(await page.evaluate(async id => {
+    const storage = (window as any).testStorage;
+    const note = (await storage.getNotes()).find((item: Note) => item.id === id);
+    const history = await storage.getSnapshots(id);
+    return { content: note?.content, versions: history.map((snapshot: { content: string }) => snapshot.content) };
+  }, noteId)).toEqual({ content: 'External edit during local deletion', versions: ['Earlier evidence'] });
 });
 
 test('referenced vault note and folder renames are blocked while unreferenced rename still works', async ({ page }) => {

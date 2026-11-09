@@ -79,6 +79,8 @@ async function setup() {
     retainedAttachmentIds: new Set<string>(),
     saveNote,
     deleteNote,
+    saveSnapshot: vi.fn(async () => undefined),
+    pruneSnapshots: vi.fn(async () => undefined),
     pruneOrphanedAttachments,
     deleteSnapshotsForNote: vi.fn(async () => undefined),
     deleteAttachmentBlobsByNoteId: vi.fn(async () => undefined),
@@ -158,6 +160,58 @@ describe('useNotes session Undo support', () => {
     await api.handleDeleteFolder('copies');
     expect(pruneOrphanedAttachments).toHaveBeenCalled();
     expect(storageMock.retainedAttachmentIds.has('a1')).toBe(true);
+  });
+
+  it('cleans up snapshots only for notes actually deleted with their folder', async () => {
+    const { api, deleteNote, harness, storageMock } = await setup();
+    harness.seedFolders([{ id: 'copies', name: 'copies' }]);
+    const first = { ...makeNote(), folder: 'copies' };
+    const second = { ...first, id: 'n2', attachments: [] };
+    await api.handleRestoreNotes([first, second]);
+    api.handleUpdateNote(first.id, 'surviving edit');
+    api.handleUpdateNote(second.id, 'deleted edit');
+    await vi.advanceTimersByTimeAsync(500);
+    deleteNote.mockRejectedValueOnce(new Error('disk error'));
+
+    expect(await api.handleDeleteFolder('copies')).toEqual({
+      deletedNoteIds: [second.id],
+      foldersDeleted: false,
+    });
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(storageMock.saveSnapshot).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      noteId: first.id,
+      content: 'surviving edit',
+    }));
+    expect(storageMock.deleteSnapshotsForNote).toHaveBeenCalledExactlyOnceWith(second.id);
+  });
+
+  it('keeps autosave from recreating a deleted note while another folder deletion is pending', async () => {
+    const { api, deleteNote, harness, saveNote } = await setup();
+    harness.seedFolders([{ id: 'copies', name: 'copies' }]);
+    const first = { ...makeNote(), folder: 'copies' };
+    const second = { ...first, id: 'n2', attachments: [] };
+    await api.handleRestoreNotes([first, second]);
+    saveNote.mockClear();
+    let failSecondDelete!: (error: Error) => void;
+    deleteNote.mockResolvedValueOnce(undefined).mockImplementationOnce(() => new Promise((_, reject) => {
+      failSecondDelete = reject;
+    }));
+    api.handleUpdateNote(first.id, 'pending edit for deleted note');
+    const deleting = api.handleDeleteFolder('copies');
+    await vi.advanceTimersByTimeAsync(500);
+    api.handleUpdateNote(second.id, 'edit while deleting');
+    await vi.advanceTimersByTimeAsync(500);
+    const writesWhileDeleting = saveNote.mock.calls.length;
+
+    failSecondDelete(new Error('disk error'));
+    expect(await deleting).toEqual({ deletedNoteIds: [first.id], foldersDeleted: false });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(writesWhileDeleting).toBe(0);
+    expect(saveNote).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      id: second.id,
+      content: 'edit while deleting',
+    }));
   });
 
   it('does not start attachment expiry while a deletion batch is still waiting', async () => {

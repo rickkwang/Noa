@@ -305,8 +305,8 @@ export const storage = {
 
   async getSnapshots(noteId: string): Promise<NoteSnapshot[]> {
     const snapshots: NoteSnapshot[] = [];
-    await historyStore.iterate<NoteSnapshot, void>((value, key) => {
-      if (key.startsWith(`history:${noteId}:`)) {
+    await historyStore.iterate<NoteSnapshot, void>((value) => {
+      if (value.noteId === noteId) {
         snapshots.push(value);
       }
     });
@@ -347,8 +347,8 @@ export const storage = {
 
   async deleteSnapshotsForNote(noteId: string): Promise<void> {
     const keys: string[] = [];
-    await historyStore.iterate<NoteSnapshot, void>((_value, key) => {
-      if (key.startsWith(`history:${noteId}:`)) keys.push(key);
+    await historyStore.iterate<NoteSnapshot, void>((value, key) => {
+      if (value.noteId === noteId) keys.push(key);
     });
     await Promise.allSettled(keys.map(k => historyStore.removeItem(k)));
   },

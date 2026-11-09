@@ -95,11 +95,18 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
   const isImportingRef = useRef(false);
   const deferredSavesRef = useRef<Map<string, Note>>(new Map());
   const activeNoteWrites = useRef(new Set<Promise<void>>());
+  // Track whether a note being deleted needs a save if its deletion fails.
+  const deletingFolderNotes = useRef(new Map<string, boolean>());
   const writeNote = useCallback(async (note: Note) => {
+    if (deletingFolderNotes.current.has(note.id)) {
+      deletingFolderNotes.current.set(note.id, true);
+      return false;
+    }
     const write = storage.saveNote(note);
     activeNoteWrites.current.add(write);
     try { await write; }
     finally { activeNoteWrites.current.delete(write); }
+    return true;
   }, []);
 
   const scheduleSnapshot = useCallback((note: Note) => {
@@ -112,12 +119,13 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
 
     const firstScheduledAt = snapshotFirstScheduled.current.get(noteId)!;
     const elapsed = Date.now() - firstScheduledAt;
-    const delay = elapsed >= MAX_SNAPSHOT_INTERVAL_MS ? 0 : 30_000;
-    // Reset the window on forced flush so later edits don't keep firing at delay=0.
-    if (delay === 0) snapshotFirstScheduled.current.delete(noteId);
+    const delay = Math.max(0, Math.min(30_000, MAX_SNAPSHOT_INTERVAL_MS - elapsed));
 
     if (existing) clearTimeout(existing);
     const t = setTimeout(async () => {
+      // Release the timer before storage I/O, so a new edit owns a fresh window.
+      snapshotTimers.current.delete(noteId);
+      snapshotFirstScheduled.current.delete(noteId);
       const latest = notesRef.current.find(n => n.id === noteId) ?? note;
       const snapshot: NoteSnapshot = {
         noteId: latest.id,
@@ -131,14 +139,16 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
       } catch {
         // Snapshot failure is non-fatal, ignore silently
       }
-      snapshotTimers.current.delete(noteId);
-      snapshotFirstScheduled.current.delete(noteId);
     }, delay);
     snapshotTimers.current.set(noteId, t);
   }, []);
 
   const debounceSave = useCallback((note: Note) => {
     const noteId = note.id;
+    if (deletingFolderNotes.current.has(noteId)) {
+      deletingFolderNotes.current.set(noteId, true);
+      return;
+    }
     // During an import, queue the latest version instead of scheduling a write (see isImportingRef).
     if (isImportingRef.current) {
       deferredSavesRef.current.set(noteId, note);
@@ -150,9 +160,10 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
       // Prefer the ref so an older closure never overwrites newer content.
       const latest = notesRef.current.find(n => n.id === noteId) ?? note;
       try {
-        await writeNote(latest);
-        if (notesRef.current.find(n => n.id === noteId) === latest) unparkRescuedNote(noteId);
-        scheduleSnapshot(latest);
+        if (await writeNote(latest)) {
+          if (notesRef.current.find(n => n.id === noteId) === latest) unparkRescuedNote(noteId);
+          scheduleSnapshot(latest);
+        }
       } catch {
         const current = notesRef.current.find(n => n.id === noteId);
         if (current) parkRescuedNotes([current]);
@@ -250,8 +261,9 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
       // Abort if unmounted mid-flush: cleanup already cleared timers.
       if (!isMountedRef.current) return;
       try {
-        await writeNote(note);
-        if (notesRef.current.find(n => n.id === note.id) === note) unparkRescuedNote(note.id);
+        if (await writeNote(note) && notesRef.current.find(n => n.id === note.id) === note) {
+          unparkRescuedNote(note.id);
+        }
       } catch {
         failed = true;
         const latest = notesRef.current.find(n => n.id === note.id);
@@ -269,7 +281,12 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
     }
     if (beforeClose) {
       if (failed) throw new Error('Notes could not be saved');
-      if (saveTimers.current.size > 0 || activeNoteWrites.current.size > 0 || peekRescuedNotes().some(note => notesRef.current.some(current => current.id === note.id))) {
+      if (
+        isImportingRef.current
+        || saveTimers.current.size > 0
+        || activeNoteWrites.current.size > 0
+        || peekRescuedNotes().some(note => notesRef.current.some(current => current.id === note.id))
+      ) {
         await flushAllPendingSaves(undefined, true);
       }
     }
@@ -787,7 +804,7 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
   }, [getRetainedAttachmentIds]);
 
   const handleDeleteNote = useCallback(async (id: string): Promise<boolean> => {
-    if (isImportingRef.current) return false;
+    if (isImportingRef.current || deletingFolderNotes.current.has(id)) return false;
     const note = notesRef.current.find((item) => item.id === id);
     const revision = workspaceRevisionRef.current;
     try {
@@ -819,7 +836,7 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
       snapshotTimers.current.delete(id);
       snapshotFirstScheduled.current.delete(id);
     }
-    storage.deleteSnapshotsForNote(id).catch(() => {});
+    if (note?.origin !== 'vault') void storage.deleteSnapshotsForNote(id).catch(() => {});
     notesRef.current = notesRef.current.filter((item) => item.id !== id);
     setNotes(prev => {
       const next = syncLinkRefs(prev.filter(n => n.id !== id), prev);
@@ -846,8 +863,7 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
         const restoredNote = note.folder && !foldersRef.current.some((folder) => folder.id === note.folder && folder.origin !== 'vault')
           ? { ...note, folder: '' }
           : note;
-        await writeNote(restoredNote);
-        saved.push(restoredNote);
+        if (await writeNote(restoredNote)) saved.push(restoredNote);
       }
     } catch {
       setSaveError('Failed to restore some deleted notes. Storage may be full.');
@@ -936,24 +952,39 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
         .map((folder) => folder.id)
     );
     const toDelete = currentNotes.filter(n => folderIdsToDelete.has(n.folder));
+    if (isImportingRef.current || toDelete.some(note => deletingFolderNotes.current.has(note.id))) {
+      return { deletedNoteIds: [], foldersDeleted: false };
+    }
+    const pendingWrites = Promise.allSettled([...activeNoteWrites.current]);
     const results = await Promise.allSettled(
       toDelete.map(async (note) => {
-        await storage.deleteNote(note.id);
-        return note.id;
+        const { id } = note;
+        deletingFolderNotes.current.set(id, saveTimers.current.has(id));
+        clearTimeout(saveTimers.current.get(id));
+        saveTimers.current.delete(id);
+        const deleting = pendingWrites.then(() => storage.deleteNote(id));
+        activeNoteWrites.current.add(deleting);
+        try {
+          await deleting;
+          clearTimeout(snapshotTimers.current.get(id));
+          snapshotTimers.current.delete(id);
+          snapshotFirstScheduled.current.delete(id);
+          if (note.origin !== 'vault') void storage.deleteSnapshotsForNote(id).catch(() => {});
+          unparkRescuedNote(id);
+          return id;
+        } catch (error) {
+          const needsSave = deletingFolderNotes.current.get(id);
+          deletingFolderNotes.current.delete(id);
+          if (needsSave) debounceSave(notesRef.current.find(current => current.id === id) ?? note);
+          throw error;
+        } finally {
+          activeNoteWrites.current.delete(deleting);
+        }
       })
     );
     const deletedIds = results
       .filter((result): result is PromiseFulfilledResult<string> => result.status === 'fulfilled')
       .map((result) => result.value);
-    // Cancel pending debounce saves for all deleted notes.
-    deletedIds.forEach((id) => {
-      const pending = saveTimers.current.get(id);
-      if (pending) {
-        clearTimeout(pending);
-        saveTimers.current.delete(id);
-      }
-      unparkRescuedNote(id);
-    });
     const failedCount = results.length - deletedIds.length;
     let foldersDeleted = false;
     if (deletedIds.length > 0 || failedCount === 0) {
@@ -961,10 +992,15 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
       setRecentNoteIds(prev => prev.filter((noteId) => !deletedSet.has(noteId)));
       // Single setNotes call avoids a redundant syncLinkRefs pass.
       const removeFolders = failedCount === 0;
-      setNotes(prev => syncLinkRefs(
-        prev.filter(n => !deletedSet.has(n.id) && !(removeFolders && folderIdsToDelete.has(n.folder))),
-        prev
-      ));
+      setNotes(prev => {
+        const next = syncLinkRefs(
+          prev.filter(n => !deletedSet.has(n.id) && !(removeFolders && folderIdsToDelete.has(n.folder))),
+          prev,
+        );
+        notesRef.current = next;
+        deletedIds.forEach(noteId => deletingFolderNotes.current.delete(noteId));
+        return next;
+      });
       if (removeFolders) {
         const nextFolders = currentFolders.filter((folder) => !folderIdsToDelete.has(folder.id));
         try {
@@ -991,7 +1027,7 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
       storage.pruneOrphanedAttachments(validIds, candidateIds).catch(() => {});
     }
     return { deletedNoteIds: deletedIds, foldersDeleted };
-  }, [syncLinkRefs]);
+  }, [debounceSave, syncLinkRefs]);
 
   const { handleOpenDailyNote } = useDailyNotes({
     notesRef,

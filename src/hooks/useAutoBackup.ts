@@ -187,6 +187,8 @@ export function useAutoBackup({
       setBackupStatus('error');
       return false;
     }
+    // The first write below already covers the automatic run for this session.
+    bootstrapDidRunRef.current = true;
     setHandle(picked);
     setDirectoryName(picked.name);
     onSettingsUpdate({ autoBackupEnabled: true });

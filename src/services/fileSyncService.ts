@@ -687,6 +687,7 @@ export async function syncNoteDelete(
       await preserveExternalEditBeforeDelete(handle, baseline, note, folders);
       await deleteNoteFileTracked(handle, note, folders);
       _noteWriteBaselines.delete(note.id);
+      if (note.origin === 'vault') void storage.deleteSnapshotsForNote(note.id).catch(() => {});
     } catch (error) {
       if (error instanceof VaultWriteConflictError) _noteWriteBaselines.delete(note.id);
       throw error;

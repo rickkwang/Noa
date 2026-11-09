@@ -1623,6 +1623,41 @@ test('settings remembers the last active tab when reopened', async ({ page }) =>
   await expect(page.getByRole('button', { name: 'Export Diagnostics' })).toBeVisible();
 });
 
+test('choosing a backup folder writes only one initial backup', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const folder = await root.getDirectoryHandle('Backup test', { create: true });
+    window.showDirectoryPicker = async () => folder;
+    const getFileHandle = folder.getFileHandle.bind(folder);
+    const release = new Promise<void>(resolve => {
+      window.addEventListener('release-backup-write', () => resolve(), { once: true });
+    });
+    let writes = 0;
+    folder.getFileHandle = async (name, options) => {
+      if (options?.create && name.startsWith('noa-backup-')) {
+        document.documentElement.dataset.testBackupWrites = String(++writes);
+        await release;
+      }
+      return getFileHandle(name, options);
+    };
+  });
+  await page.getByTitle('Settings').click();
+  await page.getByRole('tab', { name: 'Data', exact: true }).click();
+  await page.getByRole('button', { name: 'Choose folder', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Run backup now' })).toBeDisabled();
+  await page.evaluate(async () => {
+    // Let React run the effect triggered by enabling backups before letting the first write finish.
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    window.dispatchEvent(new Event('release-backup-write'));
+  });
+  await expect(page.getByText(/Backup written/)).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-test-backup-writes', '1');
+  await page.getByRole('button', { name: 'Run backup now' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-test-backup-writes', '2');
+  await expect(page.getByText(/Backup written/)).toBeVisible();
+});
+
 test('appearance settings persist after a full reload', async ({ page }) => {
   // Stub Local Font Access, which the test browser lacks, so the picker takes its device path.
   await page.addInitScript(() => {
