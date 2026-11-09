@@ -490,9 +490,9 @@ export default function Sidebar({
         // 26px tall, 6px corners, 10px side margins, the icon centred in a 28px slot and 13px text starting 32px in; a
         // hairline ring plus a 1px drop, hover deepens the well. Results filter the tree below as you type. No clear
         // button: Escape clears, and so does the results header's ×.
-        <div className="noa-sidebar-search mx-2 mb-[9px] mt-[9px] flex h-[26px] shrink-0 cursor-text items-center gap-0.5 rounded-[6px]" onClick={() => search.inputRef.current?.focus()}>
+        <div className="noa-sidebar-search mx-2 mb-[9px] mt-[3px] flex h-[26px] shrink-0 cursor-text items-center gap-0.5 rounded-[6px]" onClick={() => search.inputRef.current?.focus()}>
           <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center text-[var(--sidebar-text-muted,#898781)]">
-            <Search size={16} />
+            <Search size={14} />
           </span>
           <input
             ref={search.inputRef}
@@ -500,7 +500,7 @@ export default function Sidebar({
             value={searchQuery}
             placeholder="Search"
             aria-label="Search notes"
-            className="noa-sidebar-search-input min-w-0 flex-1 bg-transparent text-body font-ui outline-none"
+            className="noa-sidebar-search-input min-w-0 flex-1 bg-transparent text-xs font-ui outline-none"
             onChange={(event) => search.onChange(event.target.value)}
             onFocus={search.onFocus}
             onBlur={search.onBlur}
@@ -518,7 +518,7 @@ export default function Sidebar({
       {/* Vertical rhythm by centre line: titlebar 22px, this row 60px, first tree row ~98px — two equal 38px steps. */}
       <div className="noa-sidebar-toolbar-mask h-8 flex items-center pl-[10px] pr-2 gap-0.5 shrink-0 z-10 overflow-visible">
         {/* The toolbar doubles as the workspace heading; low-frequency view actions live behind ⋯. */}
-        <span className="min-w-0 flex-1 truncate pl-2 text-micro uppercase tracking-widest text-[var(--sidebar-text-muted,#898781)] font-ui">
+        <span className="min-w-0 flex-1 truncate pl-[5px] text-micro uppercase tracking-widest text-[var(--sidebar-text-muted,#898781)] font-ui">
           {blankCreateTarget === VAULT_ROOT_FOLDER_ID ? 'Markdown folder' : 'Notes'}
         </span>
         <button

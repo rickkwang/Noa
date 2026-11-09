@@ -114,7 +114,10 @@ describe('sidebar search result layout', () => {
   it('keeps a one-pixel breath between adjacent tree-row highlights', async () => {
     const fileNode = await readFile(fileNodePath, 'utf8');
 
-    expect(fileNode).toMatch(/className={?[`"]font-ui mb-px\b/);
+    // On the row, not the item: an item wraps its subtree, so its margin stacked under the last child (2px) and never
+    // separated a folder from its first child (0px).
+    expect(fileNode).toContain('noa-sidebar-tree-row mb-px');
+    expect(fileNode).not.toMatch(/className={?[`"]font-ui mb-px\b/);
   });
 
   it('anchors each branch line to its folder icon center at every depth', async () => {

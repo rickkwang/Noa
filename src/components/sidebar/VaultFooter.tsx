@@ -104,7 +104,7 @@ export function VaultFooter({
 
   return (
     <div
-      className="noa-sidebar-section-surface relative flex items-center gap-0.5 shrink-0 border-t-[0.5px] pl-2 pr-1 py-1"
+      className="noa-sidebar-section-surface relative flex items-center gap-0.5 shrink-0 border-t-[0.5px] pl-2 pr-[7px] py-1"
       style={{ borderTopColor: 'var(--panel-divider, #2D2D2B)' }}
     >
       {isOpen && (

@@ -172,7 +172,7 @@ export const FileNode = React.memo(({
        target to `.nav-folder` for exactly this reason; the handlers stop
        propagation, so the innermost folder under the cursor wins. */
     <div
-      className={`font-ui mb-px noa-sidebar-tree-item ${isFolder && isDropTarget ? 'noa-sidebar-drop-branch' : ''}`}
+      className={`font-ui noa-sidebar-tree-item ${isFolder && isDropTarget ? 'noa-sidebar-drop-branch' : ''}`}
       onDragEnter={onDragEnter}
       onDragOver={onDragOver}
       onDrop={onDrop}
@@ -183,7 +183,7 @@ export const FileNode = React.memo(({
            hover class too would hand the background to the hover wash, whose
            `!important` out-specifies the fill (and Chromium freezes :hover at
            dragstart, so it never comes back mid-drag). */
-        className={`noa-sidebar-tree-row flex min-h-[26px] items-center justify-between py-0 px-2 ${depth === 0 ? 'mx-2' : 'mr-2'} rounded-lg cursor-pointer select-none group ${
+        className={`noa-sidebar-tree-row mb-px flex min-h-[26px] items-center justify-between py-0 px-2 ${depth === 0 ? 'mx-2' : 'mr-2'} rounded-lg cursor-pointer select-none group ${
           isDragging
             ? 'noa-sidebar-row-dragging'
             : isDropTarget
@@ -256,7 +256,7 @@ export const FileNode = React.memo(({
               onClick={(e) => e.stopPropagation()}
             />
           ) : (
-            <span className="noa-fade-truncate" data-capture-redact={isActive && !isFolder ? undefined : ''}>
+            <span className={`noa-fade-truncate ${isActive && !isDragging ? 'text-[var(--text-primary,#2D2D2B)]' : ''}`} data-capture-redact={isActive && !isFolder ? undefined : ''}>
               {name}
             </span>
           )}
