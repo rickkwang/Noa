@@ -195,17 +195,24 @@ export class SearchEngine {
       results = results.filter(({ item }) => new Date(item.updatedAt) >= after!);
     }
 
+    // Literal occurrences win over Fuse's indices, which include scattered 1-char fuzzy fragments.
+    const literalTerms = [...exactPhrases, ...keywords];
+    const hasLiteral = (text: string) => literalTerms.some(term => normalize(text).includes(term));
     const mappedResults = results.map(result => {
-      const titleMatch = result.matches?.find((match) => match.key === 'title');
-      const contentMatch = result.matches?.find((match) => match.key === 'content');
+      const fuseIndices = (key: string) => (result.matches ?? [])
+        .filter((match) => match.key === key)
+        .flatMap((match) => match.indices as readonly [number, number][]);
 
-      const displayContent = stripTaskMarkers(result.item.content);
+      const { title, content } = result.item;
+      const displayContent = stripTaskMarkers(content);
       return {
         note: result.item,
-        titleSnippet: titleMatch ? this.highlightFuseMatch(result.item.title, titleMatch.indices as readonly [number, number][]) : this.highlightExact(result.item.title, exactPhrases, isCaseSensitive),
-        contentSnippet: displayContent !== result.item.content
-          ? this.getSnippet(displayContent, [...exactPhrases, ...keywords], isCaseSensitive)
-          : contentMatch ? this.getFuseSnippet(result.item.content, contentMatch.indices as readonly [number, number][]) : this.getSnippet(result.item.content, exactPhrases, isCaseSensitive),
+        titleSnippet: hasLiteral(title)
+          ? this.highlightExact(title, literalTerms, isCaseSensitive)
+          : this.highlightRanges(title, this.pickFuseRange(fuseIndices('title'))),
+        contentSnippet: displayContent !== content || hasLiteral(displayContent)
+          ? this.getSnippet(displayContent, literalTerms, isCaseSensitive)
+          : this.getFuseSnippet(content, this.pickFuseRange(fuseIndices('content'))),
       };
     });
     // True LRU: evict the first (least-recently-used) key when over the cap.
@@ -245,16 +252,24 @@ export class SearchEngine {
       .replaceAll(marker.close, '</b>');
   }
 
+  // Ranges are collected against the original text (then merged) so one term can't match inside another's markers.
   private highlightExact(text: string, phrases: string[], caseSensitive: boolean = false): string {
-    const marker = this.createBoldMarkers(text);
-    if (phrases.length === 0) return this.finalizeSnippet(text, marker);
-    let highlighted = text;
-    phrases.forEach(phrase => {
-      const flags = caseSensitive ? 'g' : 'gi';
-      const regex = new RegExp(`(${phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, flags);
-      highlighted = highlighted.replace(regex, (match) => this.wrapBold(match, marker));
+    const flags = caseSensitive ? 'g' : 'gi';
+    const ranges: [number, number][] = [];
+    phrases.filter(Boolean).forEach(phrase => {
+      const regex = new RegExp(phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), flags);
+      for (const match of text.matchAll(regex)) {
+        ranges.push([match.index, match.index + match[0].length - 1]);
+      }
     });
-    return this.finalizeSnippet(highlighted, marker);
+    ranges.sort((a, b) => a[0] - b[0]);
+    const merged: [number, number][] = [];
+    ranges.forEach(([start, end]) => {
+      const last = merged[merged.length - 1];
+      if (last && start <= last[1] + 1) last[1] = Math.max(last[1], end);
+      else merged.push([start, end]);
+    });
+    return this.highlightRanges(text, merged);
   }
 
   private getSnippet(content: string, phrases: string[], caseSensitive: boolean = false): string {
@@ -270,10 +285,7 @@ export class SearchEngine {
 
     for (const phrase of phrases) {
       const idx = normalizedContent.indexOf(phrase);
-      if (idx !== -1) {
-        bestIndex = idx;
-        break;
-      }
+      if (idx !== -1 && (bestIndex === -1 || idx < bestIndex)) bestIndex = idx;
     }
 
     if (bestIndex === -1) {
@@ -289,7 +301,16 @@ export class SearchEngine {
     return this.highlightExact(snippet, phrases, caseSensitive);
   }
 
-  private highlightFuseMatch(text: string, indices: readonly [number, number][]): string {
+  // Fuzzy fallback noise rule: keep only the single longest Fuse range (earliest on ties), and only if it spans >= 2 chars.
+  private pickFuseRange(indices: readonly [number, number][]): [number, number][] {
+    let best: [number, number] | undefined;
+    indices.forEach(([start, end]) => {
+      if (end - start + 1 >= 2 && (!best || end - start > best[1] - best[0])) best = [start, end];
+    });
+    return best ? [best] : [];
+  }
+
+  private highlightRanges(text: string, indices: readonly [number, number][]): string {
     const marker = this.createBoldMarkers(text);
     let result = '';
     let lastIndex = 0;
@@ -318,7 +339,7 @@ export class SearchEngine {
       .filter(([s, e]) => s >= start && e <= end)
       .map(([s, e]) => [s - start, e - start] as [number, number]);
 
-    const snippet = this.highlightFuseMatch(content.slice(start, end), adjustedIndices);
+    const snippet = this.highlightRanges(content.slice(start, end), adjustedIndices);
 
     return (start > 0 ? '...' : '') + snippet + (end < content.length ? '...' : '');
   }

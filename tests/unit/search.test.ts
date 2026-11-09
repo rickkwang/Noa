@@ -120,6 +120,23 @@ describe('SearchEngine', () => {
     expect(second.some(r => r.note.id === '4')).toBe(true);
   });
 
+  it('highlights only literal keyword occurrences, not scattered fuzzy fragments', () => {
+    const welcome = makeNote('w', 'Welcome', '# Welcome to Noa Your private, local-first writing space. Quick start below.');
+    const [result] = new SearchEngine([welcome], false, true).search('welcome');
+    expect(result.contentSnippet.match(/<b>[^<]*<\/b>/g)).toEqual(['<b>Welcome</b>']);
+    expect(result.titleSnippet).toBe('<b>Welcome</b>');
+  });
+
+  it('centers the snippet on the literal hit and keeps only the longest fuzzy range otherwise', () => {
+    const long = makeNote('l', 'Long', `${'filler '.repeat(30)}the budget review`);
+    const [literal] = new SearchEngine([long], false, true).search('budget');
+    expect(literal.contentSnippet).toContain('<b>budget</b>');
+    expect(literal.contentSnippet.startsWith('...')).toBe(true);
+
+    const [fuzzy] = new SearchEngine([makeNote('m', 'Meeting', 'notes')], false, true).search('meetign');
+    expect(fuzzy.titleSnippet.match(/<b>/g)).toHaveLength(1);
+  });
+
   it('XSS guard: snippet does not inject executable script markers', () => {
     const xssNote = makeNote('x', 'Safe', '<script>alert(1)</script> note content');
     const engine = new SearchEngine([xssNote], false, false);
