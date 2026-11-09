@@ -1615,7 +1615,8 @@ test.describe('keyboard flow into writing', () => {
     await page.keyboard.press('ControlOrMeta+k');
     await expect(page.getByRole('combobox')).toBeFocused();
     const selected = page.locator('[role="option"][aria-selected="true"]');
-    await expect(selected).toHaveText('New note');
+    // Rows also carry their shortcut, so match the label only.
+    await expect(selected).toHaveText(/^New note/);
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await expect(selected).toHaveText('Open settings');
@@ -1623,7 +1624,7 @@ test.describe('keyboard flow into writing', () => {
     await page.keyboard.press('ArrowUp');
     await page.keyboard.press('ArrowUp');
     // Wraps from the top to the last row.
-    await expect(selected).toHaveText(/^Open note: /);
+    await expect(selected).toHaveId(/^command-palette-option-note-/);
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
@@ -1701,7 +1702,7 @@ test('command palette survives a note id containing a quote', async ({ page }) =
   // Selecting the row scrolls it into view by its element id, which embeds
   // the note id; a selector built from it threw and unmounted the app.
   await page.keyboard.type('Quoted');
-  await expect(page.locator('[role="option"][aria-selected="true"]')).toHaveText('Open note: Quoted id note');
+  await expect(page.locator('[role="option"][aria-selected="true"]')).toHaveText('Quoted id note');
   await page.keyboard.press('Enter');
   await expect(page.locator('.cm-noa-inline-title')).toHaveText('Quoted id note');
 });

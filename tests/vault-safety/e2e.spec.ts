@@ -238,7 +238,7 @@ test('switching notes in the same folder reveals a manually collapsed branch', a
   await expect(branch).toHaveCSS('grid-template-rows', '0px');
   await page.keyboard.press('ControlOrMeta+k');
   await page.getByPlaceholder('Type a command or note title...').fill('Second');
-  await page.getByRole('option', { name: 'Open note: Second', exact: true }).click();
+  await page.getByRole('option', { name: /^Second/ }).click();
   await expect(page.getByTitle('Double-click to rename')).toHaveText('Second');
   await expect(branch).toHaveCSS('grid-template-rows', /[1-9]/);
 });

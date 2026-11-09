@@ -379,11 +379,11 @@ export default function App() {
     syncNoteOnCreate(created);
   }, [notes, syncNoteOnCreate]);
 
-  const handleCreateNote = useCallback((folderId: string, initialContent?: string) => {
+  const handleCreateNote = useCallback((folderId: string, initialContent?: string, title?: string) => {
     const targetFolder = folders.find((folder) => folder.id === folderId);
     const targetsVault = folderId === VAULT_ROOT_FOLDER_ID || targetFolder?.origin === 'vault';
     if (blockVaultCacheWrite(targetsVault)) return '';
-    const createdId = _handleCreateNote(folderId, initialContent);
+    const createdId = _handleCreateNote(folderId, initialContent, title);
     // Notes created in a Noa folder stay Noa-owned; one created in a vault
     // folder is vault-origin and its file is written once the row lands in state.
     if (createdId && targetsVault) pendingVaultCreateIdRef.current = createdId;
@@ -937,7 +937,9 @@ export default function App() {
   const { capture: captureWindow } = windowCapture;
   const commandPalette = useCommandPalette({
     notes: workspaceNotes,
+    folders: workspaceFolders,
     onCreateNote: () => handleCreateNote(defaultCreateFolderId),
+    onCreateNoteWithTitle: (title) => handleCreateNote(defaultCreateFolderId, undefined, title),
     onOpenDailyNote: handleOpenDailyNoteGuarded,
     onOpenSettings: () => setIsSettingsOpen(true),
     onFocusSearch: focusSearch,
