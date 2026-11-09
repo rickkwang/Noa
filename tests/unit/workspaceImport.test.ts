@@ -10,6 +10,7 @@ async function setup() {
   const isImportingRef = { current: false };
   const blobs = new Map<string, Blob>();
   const storage = {
+    retainedAttachmentIds: new Set<string>(),
     listAttachmentBlobIds: vi.fn(async () => [...blobs.keys()]),
     saveAttachmentBlob: vi.fn(async (id: string, value: Blob) => { blobs.set(id, value); }),
     getAttachmentBlob: vi.fn(async (id: string) => blobs.get(id) ?? null),
@@ -127,10 +128,13 @@ it('drains edits that arrive while an earlier deferred edit is being saved', asy
   h.storage.saveNotes.mockImplementationOnce(async () => {
     h.deferredSavesRef.current.set('old', note('old', 'first edit'));
   });
+  let editWhileWriting: Note | undefined;
   h.storage.saveNote.mockImplementationOnce(async () => {
+    editWhileWriting = h.deferredSavesRef.current.get('old');
     h.deferredSavesRef.current.set('old', note('old', 'second edit while draining'));
   });
   await h.handleImportData([note('old')]);
+  expect(editWhileWriting?.content).toBe('first edit');
   expect(h.storage.saveNote.mock.calls.map(([n]) => n.content)).toEqual(['first edit', 'second edit while draining']);
   expect(h.deferredSavesRef.current.size).toBe(0);
   expect(h.isImportingRef.current).toBe(false);

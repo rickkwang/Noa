@@ -60,6 +60,23 @@ export function peekRescuedNotes(): Note[] {
 
 export function clearRescuedNotes(): void {
   lsRemove(STORAGE_KEYS.RESCUED_IMPORT_EDITS);
+  lsRemove(STORAGE_KEYS.RESCUED_PENDING_DELETES);
+}
+
+export function peekRescuedPendingDeletes(): Set<string> {
+  const ids = lsGetJson<string[]>(STORAGE_KEYS.RESCUED_PENDING_DELETES);
+  return new Set(Array.isArray(ids) ? ids : []);
+}
+
+export function setRescuedPendingDeletes(noteIds: readonly string[], pending: boolean): void {
+  if (noteIds.length === 0) return;
+  const ids = peekRescuedPendingDeletes();
+  for (const id of noteIds) {
+    if (pending) ids.add(id);
+    else ids.delete(id);
+  }
+  if (ids.size > 0) lsSetJson(STORAGE_KEYS.RESCUED_PENDING_DELETES, [...ids]);
+  else lsRemove(STORAGE_KEYS.RESCUED_PENDING_DELETES);
 }
 
 /**
@@ -79,9 +96,9 @@ export function unparkRescuedNote(noteId: string): void {
  * invalidated by later saves, so the stored note may be strictly newer). If
  * either side lacks a comparable updatedAt, the parked edit wins: losing
  * unrecovered text is the greater harm. Parked notes with no stored copy are
- * appended, not dropped; user deletes never reach here (they unpark at source).
+ * appended unless a pending user deletion removed their stored row.
  */
-export function mergeRescuedNotes(loaded: Note[], rescued: Note[]): Note[] {
+export function mergeRescuedNotes(loaded: Note[], rescued: Note[], pendingDeletes?: ReadonlySet<string>): Note[] {
   if (rescued.length === 0) return loaded;
   const rescuedById = new Map(rescued.map((note) => [note.id, note]));
   const merged = loaded.map((note) => {
@@ -92,5 +109,5 @@ export function mergeRescuedNotes(loaded: Note[], rescued: Note[]): Note[] {
     if (parked.updatedAt && note.updatedAt && parked.updatedAt <= note.updatedAt) return note;
     return parked;
   });
-  return [...merged, ...rescuedById.values()];
+  return [...merged, ...Array.from(rescuedById.values()).filter(note => !pendingDeletes?.has(note.id))];
 }

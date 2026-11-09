@@ -8,7 +8,7 @@ import { normalizeAndValidateNotes } from '../lib/dataIntegrity';
 import { recordErrorSnapshot } from '../lib/errorSnapshots';
 import { serializeNoteForVault } from '../lib/fileSystemStorage';
 import { tagsFromProperties } from '../lib/frontmatterProperties';
-import { clearRescuedNotes, mergeRescuedNotes, parkRescuedNotes, peekRescuedNotes, unparkRescuedNote } from '../lib/importRescue';
+import { clearRescuedNotes, mergeRescuedNotes, parkRescuedNotes, peekRescuedNotes, peekRescuedPendingDeletes, setRescuedPendingDeletes, unparkRescuedNote } from '../lib/importRescue';
 import { sortNotesByRecent } from '../lib/noteSort';
 import { extractLinks, extractTags, nextAvailableTitle, recomputeLinkRefsForNotes, recomputeLinkRefsForSubset } from '../lib/noteUtils';
 import { isDescendantPath } from '../lib/pathUtils';
@@ -79,6 +79,12 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
 
   const foldersRef = useRef(folders);
   useEffect(() => { foldersRef.current = folders; }, [folders]);
+  const folderWriteQueue = useRef(Promise.resolve());
+  const queueFolderWrite = useCallback((write: () => Promise<void>) => {
+    const pending = folderWriteQueue.current.then(write);
+    folderWriteQueue.current = pending.catch(() => {});
+    return pending;
+  }, []);
 
   const deletedNotesRef = useRef(new Map<string, Note>());
   const workspaceRevisionRef = useRef(0);
@@ -95,6 +101,7 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
   const isImportingRef = useRef(false);
   const deferredSavesRef = useRef<Map<string, Note>>(new Map());
   const activeNoteWrites = useRef(new Set<Promise<void>>());
+  const pendingSingleDeletes = useRef(new Set<string>());
   // Track whether a note being deleted needs a save if its deletion fails.
   const deletingFolderNotes = useRef(new Map<string, boolean>());
   const writeNote = useCallback(async (note: Note) => {
@@ -292,10 +299,22 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
     }
   }, [writeNote]);
 
+  const flushOnPageHide = useCallback(() => {
+    // The browser can unload before a pending IndexedDB operation settles.
+    const pending = new Map(deferredSavesRef.current);
+    for (const note of notesRef.current) {
+      if (saveTimers.current.has(note.id) && !pending.has(note.id)) pending.set(note.id, note);
+    }
+    parkRescuedNotes([...pending.values()].filter(note =>
+      !pendingSingleDeletes.current.has(note.id) && !deletingFolderNotes.current.has(note.id)));
+    if (!isImportingRef.current) void flushAllPendingSaves();
+  }, [flushAllPendingSaves]);
+
   const applyEmptyWorkspace = useCallback(async (name: string) => {
     deletedNotesRef.current.clear();
     storage.retainedAttachmentIds = getRetainedAttachmentIds();
     workspaceRevisionRef.current += 1;
+    deletingFolderNotes.current.clear();
     setWorkspaceRevision(workspaceRevisionRef.current);
     const initialFolders = [
       { id: 'diary', name: 'diaries', source: 'noa' as const },
@@ -348,6 +367,7 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
         // empty, these are the only surviving copy of the user's text and must
         // not be passed over in favour of the welcome note.
         const rescued = peekRescuedNotes();
+        const pendingDeletes = peekRescuedPendingDeletes();
 
         if ((savedNotes && savedNotes.length > 0) || rescued.length > 0) {
           // Trusted path (our own cache): keep vault origin so mirror rows keep write-through.
@@ -358,7 +378,7 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
               'Data integrity check failed while loading notes.',
             );
           }
-          const withRescued = mergeRescuedNotes(normalized, rescued);
+          const withRescued = mergeRescuedNotes(normalized, rescued, pendingDeletes);
           // foldersRef hasn't committed yet at this point — pass the loaded
           // folders explicitly or [[folder/Note]] path links resolve against [].
           const withRefs = syncLinkRefsRef.current(withRescued, undefined, undefined, loadedFolders);
@@ -373,8 +393,6 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
           if (persistById.size > 0) {
             await storage.saveNotes(Array.from(persistById.values()));
           }
-          // Only now that they are back in the real store.
-          if (rescued.length > 0) clearRescuedNotes();
           const sorted = sortNotesByRecent(withRefs);
           setNotes(sorted);
           setActiveNoteId(pickInitialActiveNoteId(sorted, loadedFolders, lsGet(LAST_ACTIVE_NOTE_KEY), readSavedOpenTabIds()));
@@ -413,6 +431,7 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
           await storage.saveFolders(initialFolders);
           await storage.saveNotes(initialNotes);
         }
+        if (rescued.length > 0 || pendingDeletes.size > 0) clearRescuedNotes();
         setLoadError(null);
       } catch (error) {
         if (signal.aborted) return;
@@ -441,9 +460,14 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
 
   useEffect(() => {
     if (!isDataReady) return;
-    const t = setTimeout(() => storage.saveFolders(folders), 500);
+    const revision = workspaceRevisionRef.current;
+    const t = setTimeout(() => {
+      void queueFolderWrite(async () => {
+        if (revision === workspaceRevisionRef.current) await storage.saveFolders(foldersRef.current);
+      });
+    }, 500);
     return () => clearTimeout(t);
-  }, [folders, isDataReady]);
+  }, [folders, isDataReady, queueFolderWrite]);
 
   const handleUpdateNote = useCallback((id: string, content: string) => {
     const updatedAt = new Date().toISOString();
@@ -804,17 +828,22 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
   }, [getRetainedAttachmentIds]);
 
   const handleDeleteNote = useCallback(async (id: string): Promise<boolean> => {
-    if (isImportingRef.current || deletingFolderNotes.current.has(id)) return false;
+    if (isImportingRef.current || pendingSingleDeletes.current.has(id) || deletingFolderNotes.current.has(id)) return false;
     const note = notesRef.current.find((item) => item.id === id);
     const revision = workspaceRevisionRef.current;
+    pendingSingleDeletes.current.add(id);
+    setRescuedPendingDeletes([id], true);
     try {
       const deleting = storage.deleteNote(id);
       activeNoteWrites.current.add(deleting);
       try { await deleting; }
       finally { activeNoteWrites.current.delete(deleting); }
     } catch {
+      setRescuedPendingDeletes([id], false);
       setSaveError('Failed to delete note.');
       return false;
+    } finally {
+      pendingSingleDeletes.current.delete(id);
     }
     if (revision !== workspaceRevisionRef.current) return false;
     if (note && note.origin !== 'vault') {
@@ -824,6 +853,7 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
     // A deliberately deleted note must not resurface from the import rescue
     // parking lot on next launch.
     unparkRescuedNote(id);
+    setRescuedPendingDeletes([id], false);
     // Cancel pending save/snapshot so the note can't be re-written after deletion.
     const pending = saveTimers.current.get(id);
     if (pending) {
@@ -939,6 +969,7 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
     deletedNoteIds: string[];
     foldersDeleted: boolean;
   }> => {
+    const revision = workspaceRevisionRef.current;
     const currentFolders = foldersRef.current;
     const currentNotes = notesRef.current;
     const target = currentFolders.find((folder) => folder.id === id);
@@ -952,9 +983,11 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
         .map((folder) => folder.id)
     );
     const toDelete = currentNotes.filter(n => folderIdsToDelete.has(n.folder));
-    if (isImportingRef.current || toDelete.some(note => deletingFolderNotes.current.has(note.id))) {
+    if (isImportingRef.current || toDelete.some(note => deletingFolderNotes.current.has(note.id) || pendingSingleDeletes.current.has(note.id))) {
       return { deletedNoteIds: [], foldersDeleted: false };
     }
+    const deletingIds = toDelete.map(note => note.id);
+    setRescuedPendingDeletes(deletingIds, true);
     const pendingWrites = Promise.allSettled([...activeNoteWrites.current]);
     const results = await Promise.allSettled(
       toDelete.map(async (note) => {
@@ -966,6 +999,7 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
         activeNoteWrites.current.add(deleting);
         try {
           await deleting;
+          if (revision !== workspaceRevisionRef.current) return id;
           clearTimeout(snapshotTimers.current.get(id));
           snapshotTimers.current.delete(id);
           snapshotFirstScheduled.current.delete(id);
@@ -973,15 +1007,19 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
           unparkRescuedNote(id);
           return id;
         } catch (error) {
-          const needsSave = deletingFolderNotes.current.get(id);
-          deletingFolderNotes.current.delete(id);
-          if (needsSave) debounceSave(notesRef.current.find(current => current.id === id) ?? note);
+          if (revision === workspaceRevisionRef.current) {
+            const needsSave = deletingFolderNotes.current.get(id);
+            deletingFolderNotes.current.delete(id);
+            if (needsSave) debounceSave(notesRef.current.find(current => current.id === id) ?? note);
+          }
           throw error;
         } finally {
           activeNoteWrites.current.delete(deleting);
         }
       })
     );
+    if (revision !== workspaceRevisionRef.current) return { deletedNoteIds: [], foldersDeleted: false };
+    setRescuedPendingDeletes(deletingIds, false);
     const deletedIds = results
       .filter((result): result is PromiseFulfilledResult<string> => result.status === 'fulfilled')
       .map((result) => result.value);
@@ -993,6 +1031,7 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
       // Single setNotes call avoids a redundant syncLinkRefs pass.
       const removeFolders = failedCount === 0;
       setNotes(prev => {
+        if (revision !== workspaceRevisionRef.current) return prev;
         const next = syncLinkRefs(
           prev.filter(n => !deletedSet.has(n.id) && !(removeFolders && folderIdsToDelete.has(n.folder))),
           prev,
@@ -1002,18 +1041,30 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
         return next;
       });
       if (removeFolders) {
-        const nextFolders = currentFolders.filter((folder) => !folderIdsToDelete.has(folder.id));
+        const removeDeletedFolders = (current: Folder[]) => current.filter(folder => !folderIdsToDelete.has(folder.id));
         try {
           // A prepared folder delete is replayed only when the persisted local
           // folder list proves that the local mutation completed.
-          await storage.saveFolders(nextFolders);
-          setFolders(nextFolders);
-          foldersDeleted = true;
+          await queueFolderWrite(async () => {
+            if (revision !== workspaceRevisionRef.current || isImportingRef.current) return;
+            const saving = storage.saveFolders(removeDeletedFolders(foldersRef.current));
+            activeNoteWrites.current.add(saving);
+            try {
+              await saving;
+              if (revision !== workspaceRevisionRef.current) return;
+              foldersRef.current = removeDeletedFolders(foldersRef.current);
+              setFolders(removeDeletedFolders);
+              foldersDeleted = true;
+            } finally {
+              activeNoteWrites.current.delete(saving);
+            }
+          });
         } catch {
           setSaveError('Notes were deleted, but the folder could not be removed from local storage. Please try again.');
         }
       }
     }
+    if (revision !== workspaceRevisionRef.current) return { deletedNoteIds: [], foldersDeleted: false };
     if (failedCount > 0) {
       setSaveError(`Failed to delete ${failedCount} note(s) in folder. Please try again.`);
     }
@@ -1027,7 +1078,7 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
       storage.pruneOrphanedAttachments(validIds, candidateIds).catch(() => {});
     }
     return { deletedNoteIds: deletedIds, foldersDeleted };
-  }, [debounceSave, syncLinkRefs]);
+  }, [debounceSave, queueFolderWrite, syncLinkRefs]);
 
   const { handleOpenDailyNote } = useDailyNotes({
     notesRef,
@@ -1072,6 +1123,7 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
     deletedNotesRef.current.clear();
     storage.retainedAttachmentIds = getRetainedAttachmentIds();
     workspaceRevisionRef.current += 1;
+    deletingFolderNotes.current.clear();
     setWorkspaceRevision(workspaceRevisionRef.current);
     saveTimers.current.forEach(clearTimeout);
     saveTimers.current.clear();
@@ -1333,6 +1385,7 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
     setSaveError,
     clearSaveError: () => setSaveError(null),
     flushAllPendingSaves,
+    flushOnPageHide,
     workspaceName,
     setWorkspaceName,
     folders,

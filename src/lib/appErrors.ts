@@ -7,6 +7,12 @@ export interface AppError {
   rawMessage?: string;
 }
 
+export class AttachmentImportConflictError extends Error {
+  constructor(id: string) {
+    super(`Attachment ID conflict: "${id}" refers to different files. Import stopped to protect the existing attachments.`);
+  }
+}
+
 function rawMessage(error: unknown): string | undefined {
   if (error instanceof Error) return error.message;
   if (typeof error === 'string') return error;
@@ -14,6 +20,9 @@ function rawMessage(error: unknown): string | undefined {
 }
 
 export function fromStorageError(error: unknown): AppError {
+  if (error instanceof AttachmentImportConflictError) {
+    return { code: 'import_integrity_failed', userMessage: error.message, suggestedAction: 'import_backup' };
+  }
   return {
     code: 'storage_unavailable',
     userMessage:

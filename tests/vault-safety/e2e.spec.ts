@@ -62,6 +62,217 @@ async function readVaultFile(page: Page, name: string) {
   }, name);
 }
 
+test('web reload recovers the newest edit while an earlier save is pending', async ({ page }) => {
+  await openWorkspace(page, null);
+  await page.getByTestId('sidebar-file-tree').getByText(localNote.title, { exact: true }).click();
+  await page.evaluate(() => {
+    (window as any).testStorage.saveNote = () => new Promise(resolve => { (window as any).heldSave = resolve; });
+  });
+  const editor = page.locator('.cm-content');
+  await editor.fill('First edit waiting for storage');
+  await page.waitForFunction(() => Boolean((window as any).heldSave));
+  await editor.fill('Newest edit before reload');
+  await page.unroute(/\/src\/main\.tsx(?:\?.*)?$/);
+  await page.reload();
+  await expect(editor).toContainText('Newest edit before reload');
+});
+
+test('web reload does not restore a deleted note whose delete callback is still pending', async ({ page }) => {
+  await openWorkspace(page, null);
+  const tree = page.getByTestId('sidebar-file-tree');
+  await tree.getByText(localNote.title, { exact: true }).click();
+  await page.evaluate(() => {
+    const probe = window as any;
+    probe.testStorage.saveNote = () => new Promise(resolve => { probe.heldSave = resolve; });
+    probe.testStorage.deleteNote = async (id: string) => {
+      await probe.originalDeleteNote(id);
+      probe.deleteCommitted = true;
+      await new Promise(() => {});
+    };
+  });
+  await page.locator('.cm-content').fill('Pending edit on deleted note');
+  await page.waitForFunction(() => Boolean((window as any).heldSave));
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+    Reflect.deleteProperty(document, 'visibilityState');
+  });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('noa:rescued-import-edits') ?? '[]')))
+    .toEqual([expect.objectContaining({ id: localNote.id })]);
+  await tree.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByText(/You can undo this right after deleting/).locator('..').getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.waitForFunction(() => Boolean((window as any).deleteCommitted));
+  await page.unroute(/\/src\/main\.tsx(?:\?.*)?$/);
+  await page.reload();
+  await expect(tree).toBeVisible();
+  await expect(tree.getByText(localNote.title, { exact: true })).toHaveCount(0);
+});
+
+test('JSON import preserves an existing attachment when an incoming ID collides', async ({ page }) => {
+  const attachment = { id: 'shared-id', noteId: localNote.id, filename: 'evidence.txt',
+    mimeType: 'text/plain', size: 3, createdAt: localNote.createdAt };
+  await openWorkspace(page, null, false, { notes: [{ ...localNote, attachments: [attachment] }], folders: [] });
+  await page.getByRole('button', { name: 'Open settings', exact: true }).click();
+  await page.getByRole('tab', { name: 'Data', exact: true }).click();
+  const importAttachment = async (id: string, content: string) => {
+    const note = { ...localNote, id, title: id, attachments: [{
+      ...attachment, noteId: id, dataBase64: Buffer.from(content).toString('base64'),
+    }] };
+    await page.locator('input[type=file][accept=".json"]').setInputFiles({
+      name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ notes: [note] })),
+    });
+    await page.getByRole('button', { name: 'Confirm', exact: true }).click();
+  };
+  await importAttachment('same attachment', 'abc');
+  await expect(page.getByText(/Imported 1 notes/)).toBeVisible();
+  await importAttachment('conflicting attachment', 'xyz');
+  await expect(page.getByText(/Attachment ID conflict/)).toBeVisible();
+  expect(await page.evaluate(async () => {
+    const storage = (window as any).testStorage;
+    return {
+      bytes: await (await storage.getAttachmentBlob('shared-id')).text(),
+      ids: (await storage.getNotes()).map((note: Note) => note.id).sort(),
+    };
+  })).toEqual({ bytes: 'abc', ids: [localNote.id, 'same attachment'] });
+});
+
+test('an attachment reused by a pending import survives detaching it from the original note', async ({ page }) => {
+  const attachment = { id: 'shared-id', noteId: localNote.id, filename: 'evidence.txt',
+    mimeType: 'text/plain', size: 3, createdAt: localNote.createdAt };
+  await openWorkspace(page, null, false, { notes: [{ ...localNote, attachments: [attachment] }], folders: [] });
+  const tree = page.getByTestId('sidebar-file-tree');
+  await tree.getByText(localNote.title, { exact: true }).click();
+  await page.getByTitle('Expand Attachments').click();
+  await page.evaluate(() => {
+    const probe = window as any;
+    const read = probe.testStorage.getAttachmentBlob.bind(probe.testStorage);
+    probe.testStorage.getAttachmentBlob = async (id: string) => {
+      const blob = await read(id);
+      if (id === 'shared-id' && !probe.releaseAttachmentRead) {
+        await new Promise(resolve => { probe.releaseAttachmentRead = resolve; });
+      }
+      return blob;
+    };
+  });
+  await page.getByRole('button', { name: 'Open settings', exact: true }).click();
+  await page.getByRole('tab', { name: 'Data', exact: true }).click();
+  const incoming = { ...localNote, id: 'incoming', title: 'Incoming', attachments: [{
+    ...attachment, noteId: 'incoming', dataBase64: 'YWJj',
+  }] };
+  await page.locator('input[type=file][accept=".json"]').setInputFiles({
+    name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ notes: [incoming] })),
+  });
+  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await page.waitForFunction(() => Boolean((window as any).releaseAttachmentRead));
+  await page.getByRole('button', { name: 'Close settings', exact: true }).click();
+  await page.getByRole('button', { name: '✕', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await expect(page.getByTitle('Insert reference: evidence.txt')).toHaveCount(0);
+  await page.evaluate(() => (window as any).releaseAttachmentRead());
+  await expect(tree.getByText('Incoming', { exact: true })).toBeVisible();
+  expect(await page.evaluate(async () => (await (window as any).testStorage.getAttachmentBlob('shared-id'))?.text())).toBe('abc');
+});
+
+test('a slow folder deletion keeps a folder created while the delete waits', async ({ page }) => {
+  await openWorkspace(page, null, false, {
+    notes: [{ ...localNote, folder: 'trash' }], folders: [{ id: 'trash', name: 'Trash' }],
+  });
+  const tree = page.getByTestId('sidebar-file-tree');
+  await tree.getByText('Trash', { exact: true }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+  await page.getByText(/All notes will be permanently deleted/).locator('../..').getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.waitForFunction(() => Boolean((window as any).finishDelete));
+  await page.getByRole('button', { name: 'New folder', exact: true }).click();
+  const names = () => page.evaluate(async () => (await (window as any).testStorage.getFolders()).map((folder: Folder) => folder.name));
+  await expect.poll(names).toContain('New Folder');
+  await page.evaluate(() => (window as any).finishDelete());
+  await expect(tree.getByText('Trash', { exact: true })).toHaveCount(0);
+  await expect(tree.getByText('New Folder', { exact: true })).toBeVisible();
+  expect(await names()).toEqual(['New Folder']);
+});
+
+test('folder autosave waits for a pending folder deletion commit', async ({ page }) => {
+  await openWorkspace(page, null, false, {
+    notes: [{ ...localNote, folder: 'trash' }], folders: [{ id: 'trash', name: 'Trash' }],
+  });
+  const tree = page.getByTestId('sidebar-file-tree');
+  await expect(tree.getByText('Trash', { exact: true })).toBeVisible();
+  await page.clock.install();
+  await page.evaluate(() => {
+    const probe = window as any;
+    const storage = probe.testStorage;
+    storage.deleteNote = probe.originalDeleteNote;
+    const saveFolders = storage.saveFolders.bind(storage);
+    probe.folderWrites = [] as string[][];
+    storage.saveFolders = async (folders: Folder[]) => {
+      probe.folderWrites.push(folders.map(folder => folder.name));
+      if (folders.length === 0) await new Promise(resolve => { probe.finishFolderCommit = resolve; });
+      await saveFolders(folders);
+    };
+  });
+  await tree.getByText('Trash', { exact: true }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+  await page.getByText(/All notes will be permanently deleted/).locator('../..').getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.waitForFunction(() => Boolean((window as any).finishFolderCommit));
+  await page.getByRole('button', { name: 'New folder', exact: true }).click();
+  await expect(tree.getByText('New Folder', { exact: true })).toBeVisible();
+  await page.clock.runFor(550);
+  const writes = await page.evaluate(() => (window as any).folderWrites);
+  await page.evaluate(() => (window as any).finishFolderCommit());
+  await expect(tree.getByText('Trash', { exact: true })).toHaveCount(0);
+  expect(writes).not.toContainEqual(['Trash', 'New Folder']);
+  await expect.poll(() => page.evaluate(async () => (await (window as any).testStorage.getFolders()).map((folder: Folder) => folder.name))).toEqual(['New Folder']);
+});
+
+test('a queued folder delete does not affect a replacement workspace', async ({ page }) => {
+  const attachment = { id: 'reused-attachment', noteId: localNote.id, filename: 'evidence.txt',
+    mimeType: 'text/plain', size: 3, createdAt: localNote.createdAt };
+  await openWorkspace(page, null, false, {
+    notes: [{ ...localNote, folder: 'reused', attachments: [attachment] },
+      { ...localNote, id: 'another', title: 'Imported note' }],
+    folders: [{ id: 'reused', name: 'Old folder' }],
+  });
+  const tree = page.getByTestId('sidebar-file-tree');
+  await expect(tree.getByText('Old folder', { exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    const probe = window as any;
+    probe.testStorage.deleteNote = probe.originalDeleteNote;
+    const save = probe.testStorage.saveFolders.bind(probe.testStorage);
+    probe.testStorage.saveFolders = async (folders: Folder[]) => {
+      await save(folders);
+      if (folders.some(folder => folder.name === 'New Folder') && !probe.releaseAutosave) {
+        await new Promise(resolve => { probe.releaseAutosave = resolve; });
+      }
+    };
+  });
+  await page.getByRole('button', { name: 'New folder', exact: true }).click();
+  await page.waitForFunction(() => Boolean((window as any).releaseAutosave));
+  await tree.getByText('Old folder', { exact: true }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+  await page.getByText(/All notes will be permanently deleted/).locator('../..').getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect.poll(() => page.evaluate(async () => (await (window as any).testStorage.getNotes()).map((note: Note) => note.id)))
+    .toEqual(['another']);
+  await page.getByRole('button', { name: 'Open settings', exact: true }).click();
+  await page.getByRole('tab', { name: 'Data', exact: true }).click();
+  const backup = { notes: [{ ...localNote, title: 'Imported note', folder: 'reused',
+    attachments: [{ ...attachment, dataBase64: 'eHl6' }] }],
+    folders: [{ id: 'reused', name: 'Imported folder' }] };
+  await page.locator('input[type=file][accept=".json"]').setInputFiles({
+    name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)),
+  });
+  await page.getByText('Overwrite all', { exact: true }).click();
+  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await expect(page.getByText(/Imported 1 notes/)).toBeVisible();
+  await expect(tree.getByText('Imported folder', { exact: true })).toBeVisible();
+  await page.evaluate(() => (window as any).releaseAutosave());
+  await page.getByRole('button', { name: 'Close settings', exact: true }).click();
+  await page.getByRole('button', { name: 'New folder', exact: true }).click();
+  const names = () => page.evaluate(async () => (await (window as any).testStorage.getFolders()).map((folder: Folder) => folder.name));
+  await expect.poll(names).toEqual(['Imported folder', 'New Folder']);
+  expect(await page.evaluate(async () => (await (window as any).testStorage.getAttachmentBlob('reused-attachment'))?.text()))
+    .toBe('xyz');
+});
+
 test('vault deletion has no snapshot Undo and keeps an externally recreated file', async ({ page }) => {
   await openWorkspace(page, { 'Evidence.md': 'Original evidence' });
   const tree = page.getByTestId('sidebar-file-tree');

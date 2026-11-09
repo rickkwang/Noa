@@ -173,6 +173,7 @@ export default function App() {
     setSaveError,
     clearSaveError,
     flushAllPendingSaves,
+    flushOnPageHide,
     retryInitialization,
     resetWorkspaceFromRecovery,
     clearWorkspaceAfterDisconnect,
@@ -956,15 +957,14 @@ export default function App() {
     });
   }, [flushAllPendingSaves]);
   useEffect(() => {
-    const flush = () => { void flushAllPendingSaves(); };
-    const onVisibility = () => { if (document.visibilityState === 'hidden') flush(); };
-    window.addEventListener('beforeunload', flush);
+    const onVisibility = () => { if (document.visibilityState === 'hidden') flushOnPageHide(); };
+    window.addEventListener('beforeunload', flushOnPageHide);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
-      window.removeEventListener('beforeunload', flush);
+      window.removeEventListener('beforeunload', flushOnPageHide);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [flushAllPendingSaves]);
+  }, [flushOnPageHide]);
 
   useGlobalShortcuts({
     enabled: isDataReady,

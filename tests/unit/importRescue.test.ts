@@ -126,6 +126,13 @@ describe('mergeRescuedNotes', () => {
     expect(merged.map((n) => n.id)).toEqual(['a', 'deleted-by-import']);
   });
 
+  it('keeps an edit if its deletion did not commit and skips it if the row is gone', () => {
+    const rescued = [makeNote('a', 'rescued', '2026-01-03T00:00:00.000Z')];
+    const pendingDeletes = new Set(['a']);
+    expect(mergeRescuedNotes([makeNote('a')], rescued, pendingDeletes)).toEqual(rescued);
+    expect(mergeRescuedNotes([], rescued, pendingDeletes)).toEqual([]);
+  });
+
   it('preserves the loaded order and returns the input when nothing was rescued', () => {
     const loaded = [makeNote('a'), makeNote('b')];
     expect(mergeRescuedNotes(loaded, [])).toBe(loaded);

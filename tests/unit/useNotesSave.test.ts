@@ -144,6 +144,7 @@ describe('useNotes handleImportData attachment rollback', () => {
       saveAttachmentBlob: vi.fn(async () => undefined),
       deleteAttachmentBlob,
       listAttachmentBlobIds: vi.fn(async () => ['pre-existing']),
+      retainedAttachmentIds: new Set<string>(),
       getAttachmentBlob: vi.fn(async () => new Blob(['hello'])),
       saveNotes: vi.fn(async () => {
         throw new Error('quota exceeded');

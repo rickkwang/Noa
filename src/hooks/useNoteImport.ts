@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import type React from 'react';
-import { fromImportError, fromStorageError } from '../lib/appErrors';
+import { AttachmentImportConflictError, fromImportError, fromStorageError } from '../lib/appErrors';
 import {
   findInvalidAttachmentPayload,
   mergeAttachmentPayloads,
@@ -60,6 +60,7 @@ export function useNoteImport({
       setSaveError(stallMessage);
     }, STORAGE_STALL_TIMEOUT_MS);
     const savedAttachmentIds: string[] = [];
+    const reusedAttachmentIds = new Set<string>();
     const previousBlobs = new Map<string, Blob>();
     let preexistingBlobIds: ReadonlySet<string> | null = null;
     try {
@@ -94,10 +95,39 @@ export function useNoteImport({
         );
       }
 
+      const attachmentsToWrite = mode === 'vault' ? importAttachments : [];
+      if (mode === 'workspace') {
+        const protectedIds = new Set(replacing ? [] : notesRef.current
+          .flatMap(note => (note.attachments ?? []).map(attachment => attachment.id)));
+        const payloadsById = new Map<string, string>();
+        for (const attachment of importAttachments) {
+          const { id, dataBase64 } = attachment;
+          const earlier = payloadsById.get(id);
+          if (earlier !== undefined) {
+            if (earlier !== dataBase64 && atob(earlier) !== atob(dataBase64)) throw new AttachmentImportConflictError(id);
+            continue;
+          }
+          payloadsById.set(id, dataBase64);
+          if (!replacing && preexistingBlobIds.has(id) && (protectedIds.has(id) || storage.retainedAttachmentIds.has(id))) {
+            reusedAttachmentIds.add(id);
+            storage.importAttachmentIds.add(id);
+            const previous = await storage.getAttachmentBlob(id);
+            if (!previous) throw new Error('Could not read an existing attachment before import.');
+            const incoming = atob(dataBase64);
+            if (previous.size !== incoming.length
+              || new Uint8Array(await previous.arrayBuffer()).some((byte, index) => byte !== incoming.charCodeAt(index))) {
+              throw new AttachmentImportConflictError(id);
+            }
+            continue;
+          }
+          attachmentsToWrite.push(attachment);
+        }
+      }
+
       // Smaller batch size reduces peak memory usage for large attachments.
       const ATTACHMENT_BATCH_SIZE = 5;
-      for (let i = 0; i < importAttachments.length; i += ATTACHMENT_BATCH_SIZE) {
-        const batch = importAttachments.slice(i, i + ATTACHMENT_BATCH_SIZE);
+      for (let i = 0; i < attachmentsToWrite.length; i += ATTACHMENT_BATCH_SIZE) {
+        const batch = attachmentsToWrite.slice(i, i + ATTACHMENT_BATCH_SIZE);
         const batchResults = await Promise.allSettled(batch.map(async (attachment) => {
           const binary = atob(attachment.dataBase64);
           const bytes = new Uint8Array(binary.length);
@@ -188,15 +218,18 @@ export function useNoteImport({
       const unsavedById = new Map<string, Note>();
       while (deferredSavesRef.current.size > 0) {
         const batch = Array.from(deferredSavesRef.current.values());
-        deferredSavesRef.current.clear();
-        queued.push(...batch);
         for (const note of batch) {
+          if (deferredSavesRef.current.get(note.id) !== note) continue;
+          queued.push(note);
           try {
             await storage.saveNote(note);
             unsavedById.delete(note.id);
           } catch (err) {
             unsavedById.set(note.id, note);
             console.error('[Noa] Failed to flush deferred edit for note:', note.id, err);
+          } finally {
+            // Page unload can recover this edit until the write settles.
+            if (deferredSavesRef.current.get(note.id) === note) deferredSavesRef.current.delete(note.id);
           }
         }
       }
@@ -216,6 +249,7 @@ export function useNoteImport({
         const queuedById = new Map(queued.map((note) => [note.id, note]));
         setNotes((prev) => prev.map((note) => queuedById.get(note.id) ?? note));
       }
+      for (const id of reusedAttachmentIds) storage.importAttachmentIds.delete(id);
       clearTimeout(stallNoticeTimer);
       if (stalled) setSaveError(current => current === stallMessage ? null : current);
       isImportingRef.current = false;
