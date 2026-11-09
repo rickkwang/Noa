@@ -574,13 +574,13 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
     const noteFolder = atVaultRoot ? '' : folderId;
     const newNote: Note = {
       id: crypto.randomUUID(),
-      // Vault files are named after the title; number default-titled duplicates
-      // ("New Note 1") instead of letting the writer append an id suffix.
+      // Number default titles ("New Note 1") against every stored note: links
+      // resolve by title over all rows (see syncLinkRefs), so a duplicate could
+      // take over an existing [[New Note]] link. The global set is a superset of
+      // the vault folder's file names, so the vault writer never needs an id suffix.
       // An explicit title (an unresolved [[link]]) is kept exactly, or the link
       // would never resolve to the note it just created.
-      title: title ?? (inVault
-        ? nextAvailableTitle('New Note', notesRef.current.filter((n) => n.origin === 'vault' && n.folder === noteFolder).map((n) => n.title))
-        : 'New Note'),
+      title: title ?? nextAvailableTitle('New Note', notesRef.current.map((n) => n.title)),
       content: initialContent,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -592,8 +592,11 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
       ...(inVault ? { origin: 'vault' as const, vaultDirty: true } : {}),
     };
     if (inVault) newNote.vaultBaseText = serializeNoteForVault(newNote);
+    // Eager, so a second create before the next render sees this title as taken.
+    notesRef.current = [...notesRef.current, newNote];
     setNotes(prev => {
       const next = syncLinkRefs([...prev, newNote], prev);
+      notesRef.current = next;
       const created = next.find((n) => n.id === newNote.id) ?? newNote;
       void storage.saveNote(created).catch(() => {
         setSaveError('Failed to save note. Storage may be full.');

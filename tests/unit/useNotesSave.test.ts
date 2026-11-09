@@ -505,6 +505,46 @@ describe('useNotes handleUpdateNote link-index hot path', () => {
   });
 });
 
+describe('useNotes handleCreateNote default title', () => {
+  beforeEach(() => {
+    vi.useRealTimers();
+    vi.stubGlobal('localStorage', {
+      getItem: vi.fn(() => null),
+      setItem: vi.fn(),
+      removeItem: vi.fn(),
+      clear: vi.fn(),
+    });
+  });
+
+  it('numbers the title so an existing [[New Note]] link keeps its target', async () => {
+    vi.resetModules();
+
+    const storageMock = baseStorageMock();
+    const harness = createEffectHarness();
+    vi.doMock('react', () => harness.react);
+    vi.doMock('../../src/lib/storage', () => ({ storage: storageMock }));
+
+    const { useNotes } = await import('../../src/hooks/useNotes');
+    let api = useNotes();
+    const target = { ...makeNote(), id: 'target', title: 'New Note', folder: 'f1' };
+    const linker = { ...makeNote(), id: 'linker', title: 'Linker', content: '[[New Note]]', links: ['New Note'] };
+    await api.handleImportData([target, linker], [{ id: 'f1', name: 'Folder' }]);
+    harness.resetRender();
+    api = useNotes();
+    expect(api.notes.find((n) => n.id === 'linker')?.linkRefs).toEqual(['target']);
+
+    // Root-level duplicates would win resolution; two creates before a re-render must not collide either.
+    const firstId = api.handleCreateNote('');
+    const secondId = api.handleCreateNote('');
+    harness.resetRender();
+    api = useNotes();
+
+    expect(api.notes.find((n) => n.id === firstId)?.title).toBe('New Note 1');
+    expect(api.notes.find((n) => n.id === secondId)?.title).toBe('New Note 2');
+    expect(api.notes.find((n) => n.id === 'linker')?.linkRefs).toEqual(['target']);
+  });
+});
+
 describe('useNotes vault conflict acknowledgement', () => {
   beforeEach(() => {
     vi.useRealTimers();
