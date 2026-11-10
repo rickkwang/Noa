@@ -6,7 +6,7 @@ Noa has no accounts, no servers, and no cloud sync. Notes live in your browser's
 
 ## Why Noa
 
-- **Your data stays with you.** Nothing is uploaded. The only outbound requests are the update check and the issue link you click yourself (see [Privacy](#privacy-and-data)).
+- **Your data stays with you.** Notes are stored on your device. The desktop app contacts GitHub for update checks; web previews can also load remote images referenced in your notes (see [Privacy](#privacy-and-data)).
 - **Plain Markdown on disk, if you want it.** Connect a folder and every note is a `.md` file you can open in any editor. Attachments go into an `attachments/` folder inside it.
 - **Connected notes.** Wiki links, backlinks, a graph view, tags, and tasks gathered from every note.
 - **Backups you can see.** Exports and automatic daily snapshots, with a health indicator that tells you how long it has been since your last export.
@@ -14,7 +14,7 @@ Noa has no accounts, no servers, and no cloud sync. Notes live in your browser's
 ## Features
 
 **Writing**
-- CodeMirror 6 editor with edit, live preview, and split views
+- CodeMirror 6 editor with Live Preview and Reading views
 - GitHub-flavored Markdown: tables, task lists, footnotes, callouts
 - Math (KaTeX) and diagrams (Mermaid), rendered inline
 - Images pasted or dragged into a note (JPEG, PNG, GIF, WebP; up to 10 MB each)
@@ -30,7 +30,7 @@ Noa has no accounts, no servers, and no cloud sync. Notes live in your browser's
 **Workspace**
 - Use Noa's local storage, or connect a folder on disk as the active workspace
 - Import an Obsidian vault folder once (frontmatter tags and links are preserved)
-- Import and export as JSON, Vault ZIP, or static HTML
+- Import JSON backups or files from a folder; export JSON, Vault ZIP, or static HTML
 
 ## Installation
 
@@ -105,7 +105,7 @@ On Windows and Linux, use `Ctrl` in place of `⌘`.
 ## Privacy and data
 
 - **Where notes live:** IndexedDB in your browser or desktop app, or your connected folder. Nothing else is stored off-device.
-- **Network:** The desktop app checks GitHub Releases for updates. Settings → About → Feedback's **Send Feedback** opens a prefilled GitHub issue in your browser. The template includes your browser user agent, platform, language, and app version. Nothing is sent until you submit it.
+- **Network:** The desktop app checks GitHub Releases for updates. In the web app, displaying a note with a remote image can contact that image's server; packaged desktop builds block remote images. Settings → About → Feedback's **Send Feedback** opens a prefilled GitHub issue in your browser. The template includes your browser user agent, platform, language, and app version. Nothing is sent to GitHub until you submit it.
 - **Diagnostics:** The same section can download a diagnostics file for a bug report. It is a local download; Noa does not upload it, and you decide whether to attach it.
 - **No telemetry, no accounts.** Noa does not collect usage data.
 - **Browser storage can be cleared.** Clearing site data in a browser deletes Noa's local notes. Keep an exported backup.

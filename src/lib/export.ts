@@ -1,5 +1,6 @@
 import { Folder, Note } from '../types';
 import { blobToBase64, type ImportedNote } from './attachmentUtils';
+import { splitFrontmatter } from './frontmatter';
 import { storage } from './storage';
 import { selectNoaOwnedWorkspace } from './workspaceOwnership';
 
@@ -69,8 +70,10 @@ export async function writeSnapshotToDirectory(
   const writable = await fileHandle.createWritable();
   try {
     await writable.write(JSON.stringify(payload, null, 2));
-  } finally {
     await writable.close();
+  } catch (error) {
+    await writable.abort().catch(() => {});
+    throw error;
   }
 }
 
@@ -167,8 +170,15 @@ export function mdToHtml(md: string): string {
   return out.join('\n');
 }
 
+export function noteToMarkdown(note: Note): string {
+  // Match the Properties editor: a complete block in the body owns the metadata.
+  if (note.rawFrontmatter === undefined || splitFrontmatter(note.content).eol) return note.content;
+  const eol = note.frontmatterEol ?? (note.rawFrontmatter.includes('\r\n') ? '\r\n' : '\n');
+  return `---${eol}${note.rawFrontmatter}${eol}---${eol}${note.content}`;
+}
+
 export function exportNoteAsMd(note: Note): void {
-  downloadFile(note.content, `${note.title || 'untitled'}.md`, 'text/markdown');
+  downloadFile(noteToMarkdown(note), `${note.title || 'untitled'}.md`, 'text/markdown');
 }
 
 // A standalone page for one note, shared by single-note and ZIP export. Heading sizes, weight and spacing mirror

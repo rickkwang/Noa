@@ -12,7 +12,8 @@ export type AttachmentError = 'type_not_allowed' | 'size_exceeded' | 'storage_fu
 
 export function useAttachments(
   note: Note | null,
-  onNoteUpdate: (note: Note, update?: (current: Note) => Note) => void
+  onNoteUpdate: (note: Note, update?: (current: Note) => Note) => void,
+  allNotes: Note[] = [],
 ) {
   // objectUrl cache: attachmentId -> blobURL
   const [objectUrls, setObjectUrls] = useState<Map<string, string>>(new Map());
@@ -164,8 +165,11 @@ export function useAttachments(
     async (attachmentId: string) => {
       if (!note) return;
 
+      // Duplicated notes share immutable blobs; detaching one reference must not break the other.
+      const shared = allNotes.some(other => other.id !== note.id
+        && other.attachments?.some(attachment => attachment.id === attachmentId));
       try {
-        await storage.deleteAttachmentBlob(attachmentId);
+        if (!shared) await storage.deleteAttachmentBlob(attachmentId);
       } catch (err) {
         console.error('[Noa] Failed to delete attachment blob:', err);
       }
@@ -185,7 +189,7 @@ export function useAttachments(
         attachments: (current.attachments ?? []).filter((a) => a.id !== attachmentId),
       }));
     },
-    [note, objectUrls, onNoteUpdate]
+    [note, allNotes, objectUrls, onNoteUpdate]
   );
 
   return { objectUrls, uploadFile, deleteAttachment, attachmentLoadError };

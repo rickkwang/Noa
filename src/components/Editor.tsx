@@ -149,7 +149,8 @@ export default function Editor({
 
   const { objectUrls, uploadFile, deleteAttachment, attachmentLoadError } = useAttachments(
     note ?? null,
-    handleNoteUpdate
+    handleNoteUpdate,
+    allNotes,
   );
 
 

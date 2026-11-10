@@ -62,7 +62,7 @@ test('Vault ZIP keeps attachment references usable after folder import', async (
     const { storage } = await import(storagePath);
     const JSZip = (await import(zipPath)).default;
     const at = new Date().toISOString();
-    const note = { id: 'note', title: 'Architecture', content: '![[a/diagram.png]]\n![[diagram.png]]\n![diagram](diagram.png)', folder: 'docs', createdAt: at, updatedAt: at, tags: [], links: [], attachments: [
+    const note = { id: 'note', title: 'Architecture', source: 'obsidian-import', rawFrontmatter: 'tags: [design]\r\nstatus: draft', frontmatterEol: '\r\n', content: '![[a/diagram.png]]\n![[diagram.png]]\n![diagram](diagram.png)', folder: 'docs', createdAt: at, updatedAt: at, tags: ['design'], links: [], attachments: [
       { id: 'other', noteId: 'note', filename: 'diagram.png', vaultPath: 'a/diagram.png', mimeType: 'image/png', size: 5, createdAt: at },
       { id: 'image', noteId: 'note', filename: 'diagram.png', vaultPath: 'diagram.png', mimeType: 'image/png', size: 5, createdAt: at },
     ] };
@@ -90,10 +90,10 @@ test('Vault ZIP keeps attachment references usable after folder import', async (
         files.push({ pathSegments: ['Audit', ...entry.name.split('/')], file: new File([await entry.async('uint8array')], entry.name.split('/').pop()) });
       }
       const imported = await buildVaultImportPayload(files, new Map());
-      return imported.notes.map((n: any) => ({ title: n.title, attachments: n.attachments?.length ?? 0 }));
+      return imported.notes.map((n: any) => ({ title: n.title, attachments: n.attachments?.length ?? 0, rawFrontmatter: n.rawFrontmatter, tags: n.tags, frontmatterEol: n.frontmatterEol }));
     } finally { URL.createObjectURL = original; root.unmount(); host.remove(); }
   }, { reactPath: reactModulePath, reactDomPath: reactDomModulePath });
-  expect(result).toEqual([{ title: 'Architecture', attachments: 2 }]);
+  expect(result).toEqual([{ title: 'Architecture', attachments: 2, rawFrontmatter: 'tags: [design]\r\nstatus: draft', tags: ['design'], frontmatterEol: '\r\n' }]);
 });
 
 test('Mermaid preview retains readable SVG labels and styling', async ({ page }) => {
@@ -107,6 +107,17 @@ test('Mermaid preview retains readable SVG labels and styling', async ({ page })
   const finalSvg = page.locator('svg[id^="mermaid-"]').filter({ hasText: 'Start' });
   await expect(finalSvg.locator('foreignObject, script')).toHaveCount(0);
   await expect(finalSvg.locator('.node rect').first()).not.toHaveCSS('fill', 'rgb(0, 0, 0)');
+});
+
+test('search snippets display punctuation without exposing highlight markup as HTML', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New note', exact: true }).click();
+  await page.locator('.cm-content').fill('budget <script>alert(1)</script> & costs');
+  await page.getByRole('textbox', { name: 'Search notes' }).fill('budget');
+  const hit = page.getByTestId('search-result').filter({ hasText: 'New Note' });
+  await expect(hit).toContainText('budget <script>alert(1)</script> & costs');
+  await expect(hit.locator('script')).toHaveCount(0);
+  await expect(hit.locator('b').filter({ hasText: 'budget' })).toBeVisible();
 });
 
 test('find keeps focus and repeated replacements use current document positions', async ({ page }) => {

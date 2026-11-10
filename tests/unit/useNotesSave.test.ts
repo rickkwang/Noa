@@ -574,6 +574,168 @@ describe('useNotes handleCreateNote default title', () => {
     });
   });
 
+  it.each(['create', 'duplicate'] as const)('defers a note %s during import and keeps it visible after the import finishes', async action => {
+    vi.resetModules();
+    vi.useFakeTimers();
+    const storageMock = baseStorageMock();
+    const harness = createEffectHarness();
+    vi.doMock('react', () => harness.react);
+    vi.doMock('../../src/lib/storage', () => ({ storage: storageMock }));
+    const { useNotes } = await import('../../src/hooks/useNotes');
+    let api = useNotes();
+    await api.handleImportData([makeNote()]);
+    harness.resetRender();
+    api = useNotes();
+    storageMock.saveNote.mockClear();
+    let finishImport!: () => void;
+    storageMock.saveNotes.mockImplementationOnce(() => new Promise<undefined>(resolve => { finishImport = () => resolve(undefined); }));
+    const importing = api.handleImportData([makeNote()]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(finishImport).toBeTypeOf('function');
+
+    const id = action === 'create' ? api.handleCreateNote('', 'new during import') : api.handleDuplicateNote('n1');
+    harness.resetRender();
+    api = useNotes();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(storageMock.saveNote).not.toHaveBeenCalled();
+    finishImport();
+    await importing;
+    harness.resetRender();
+    api = useNotes();
+    expect(api.notes.some(note => note.id === id)).toBe(true);
+    expect(storageMock.saveNote).toHaveBeenCalledWith(expect.objectContaining({ id }));
+  });
+
+  it.each(['create', 'duplicate'] as const)('rebuilds and persists links in both directions after a note %s during import', async action => {
+    vi.resetModules();
+    vi.useFakeTimers();
+    const storageMock = baseStorageMock();
+    const harness = createEffectHarness();
+    vi.doMock('react', () => harness.react);
+    vi.doMock('../../src/lib/storage', () => ({ storage: storageMock }));
+    const { useNotes } = await import('../../src/hooks/useNotes');
+    let api = useNotes();
+    const source = { ...makeNote(), content: '[[Imported/Target]]', links: ['Imported/Target'] };
+    await api.handleImportData([source]);
+    harness.resetRender();
+    api = useNotes();
+    storageMock.saveNote.mockClear();
+    let finishImport!: () => void;
+    storageMock.saveNotes.mockImplementationOnce(() => new Promise<undefined>(resolve => { finishImport = () => resolve(undefined); }));
+    const createdTitle = action === 'create' ? 'During import' : 'Title copy';
+    const target = { ...makeNote(), id: 'target', title: 'Target', folder: 'imported', content: `[[${createdTitle}]]`, links: [createdTitle] };
+    const importing = api.handleImportData([source, target], [{ id: 'imported', name: 'Imported' }]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(finishImport).toBeTypeOf('function');
+    const id = action === 'create'
+      ? api.handleCreateNote('', '[[Imported/Target]]', createdTitle)
+      : api.handleDuplicateNote(source.id);
+    harness.resetRender();
+    api = useNotes();
+    expect(api.notes.find(note => note.id === id)?.linkRefs).toEqual([]);
+    finishImport();
+    await importing;
+    harness.resetRender();
+    api = useNotes();
+
+    expect(api.notes.find(note => note.id === id)?.linkRefs).toEqual(['target']);
+    expect(api.notes.find(note => note.id === target.id)?.linkRefs).toEqual([id]);
+    const writes = storageMock.saveNote.mock.calls as unknown as Array<[import('../../src/types').Note]>;
+    expect(writes.filter(([note]) => note.id === id).at(-1)?.[0].linkRefs).toEqual(['target']);
+    expect(writes.filter(([note]) => note.id === target.id).at(-1)?.[0].linkRefs).toEqual([id]);
+  });
+
+  it('preserves edits arriving while the final link-index writes are pending', async () => {
+    vi.resetModules();
+    vi.useFakeTimers();
+    const storageMock = baseStorageMock();
+    const harness = createEffectHarness();
+    vi.doMock('react', () => harness.react);
+    vi.doMock('../../src/lib/storage', () => ({ storage: storageMock }));
+    const { useNotes } = await import('../../src/hooks/useNotes');
+    let api = useNotes();
+    const source = makeNote();
+    await api.handleImportData([source]);
+    harness.resetRender();
+    api = useNotes();
+    let finishImport!: () => void;
+    storageMock.saveNotes.mockImplementationOnce(() => new Promise<undefined>(resolve => { finishImport = () => resolve(undefined); }));
+    const target = { ...makeNote(), id: 'target', title: 'Target', content: '[[During import]]', links: ['During import'] };
+    const importing = api.handleImportData([source, target]);
+    await vi.advanceTimersByTimeAsync(0);
+    const id = api.handleCreateNote('', '[[Target]]', 'During import');
+    harness.resetRender();
+    api = useNotes();
+    let finishIndexWrite!: () => void;
+    storageMock.saveNote.mockImplementationOnce(() => new Promise<undefined>(resolve => { finishIndexWrite = () => resolve(undefined); }));
+    finishImport();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(finishIndexWrite).toBeTypeOf('function');
+    expect(api.getIsImporting()).toBe(true);
+    api.handleUpdateNote(source.id, 'new edit [[Target]]');
+    finishIndexWrite();
+    await importing;
+    harness.resetRender();
+    api = useNotes();
+    expect(api.notes.find(note => note.id === source.id)).toMatchObject({ content: 'new edit [[Target]]', linkRefs: ['target'] });
+    expect(api.notes.find(note => note.id === id)?.linkRefs).toEqual(['target']);
+    expect(api.notes.find(note => note.id === target.id)?.linkRefs).toEqual([id]);
+    const writes = storageMock.saveNote.mock.calls as unknown as Array<[import('../../src/types').Note]>;
+    expect(writes.filter(([note]) => note.id === source.id).at(-1)?.[0]).toMatchObject({ content: 'new edit [[Target]]', linkRefs: ['target'] });
+    expect(api.getIsImporting()).toBe(false);
+  });
+
+  it('uses the original workspace for deferred links when an import fails', async () => {
+    vi.resetModules();
+    vi.useFakeTimers();
+    const storageMock = baseStorageMock();
+    const harness = createEffectHarness();
+    vi.doMock('react', () => harness.react);
+    vi.doMock('../../src/lib/storage', () => ({ storage: storageMock }));
+    const { useNotes } = await import('../../src/hooks/useNotes');
+    let api = useNotes();
+    const source = { ...makeNote(), folder: 'existing' };
+    await api.handleImportData([source], [{ id: 'existing', name: 'Existing' }]);
+    harness.resetRender();
+    api = useNotes();
+    let failImport!: () => void;
+    storageMock.saveNotes.mockImplementationOnce(() => new Promise<undefined>((_resolve, reject) => { failImport = () => reject(new Error('quota')); }));
+    const target = { ...makeNote(), id: 'target', title: 'Target', folder: 'incoming' };
+    const importing = api.handleImportData([source, target], [{ id: 'incoming', name: 'Imported' }]).catch(error => error);
+    await vi.advanceTimersByTimeAsync(0);
+    const id = api.handleCreateNote('', '[[Existing/Title]] [[Imported/Target]]');
+    harness.resetRender();
+    api = useNotes();
+    failImport();
+    expect(await importing).toEqual(new Error('quota'));
+    harness.resetRender();
+    api = useNotes();
+    expect(api.notes.find(note => note.id === id)?.linkRefs).toEqual([source.id]);
+    expect(api.notes.some(note => note.id === target.id)).toBe(false);
+    expect(api.folders).toEqual([{ id: 'existing', name: 'Existing' }]);
+    expect(api.getIsImporting()).toBe(false);
+  });
+
+  it('indexes tags and outgoing links from a new note’s initial content', async () => {
+    vi.resetModules();
+    const storageMock = baseStorageMock();
+    const harness = createEffectHarness();
+    vi.doMock('react', () => harness.react);
+    vi.doMock('../../src/lib/storage', () => ({ storage: storageMock }));
+    const { useNotes } = await import('../../src/hooks/useNotes');
+    let api = useNotes();
+    await api.handleImportData([{ ...makeNote(), title: 'Target' }]);
+    harness.resetRender();
+    api = useNotes();
+
+    const id = api.handleCreateNote('', '#project [[Target]]');
+    harness.resetRender();
+    api = useNotes();
+    expect(api.notes.find(note => note.id === id)).toMatchObject({
+      tags: ['project'], links: ['Target'], linkRefs: ['n1'],
+    });
+  });
+
   it('numbers the title so an existing [[New Note]] link keeps its target', async () => {
     vi.resetModules();
 

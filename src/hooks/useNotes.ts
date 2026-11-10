@@ -626,8 +626,8 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       folder: noteFolder,
-      tags: [],
-      links: [],
+      tags: extractTags(initialContent),
+      links: extractLinks(initialContent),
       linkRefs: [],
       source: 'noa',
       ...(inVault ? { origin: 'vault' as const, vaultDirty: true } : {}),
@@ -637,11 +637,8 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
     notesRef.current = [...notesRef.current, newNote];
     setNotes(prev => {
       const next = syncLinkRefs([...prev, newNote], prev);
+      // syncLinkRefs schedules the new row through debounceSave, including the import mutex.
       notesRef.current = next;
-      const created = next.find((n) => n.id === newNote.id) ?? newNote;
-      void storage.saveNote(created).catch(() => {
-        setSaveError('Failed to save note. Storage may be full.');
-      });
       return next;
     });
     setActiveNoteIdWithRecent(newNote.id);
@@ -670,12 +667,7 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
       frontmatterEol: source.frontmatterEol,
     };
     setNotes(prev => {
-      const next = syncLinkRefs([...prev, copy], prev);
-      const created = next.find((n) => n.id === copy.id) ?? copy;
-      void storage.saveNote(created).catch(() => {
-        setSaveError('Failed to save note. Storage may be full.');
-      });
-      return next;
+      return syncLinkRefs([...prev, copy], prev);
     });
     setActiveNoteIdWithRecent(copy.id);
     return copy.id;

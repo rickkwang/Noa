@@ -20,6 +20,25 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it('aborts a failed snapshot write so an existing backup is not replaced by partial JSON', async () => {
+  const writeError = new Error('disk full');
+  const writable = {
+    write: vi.fn(async () => { throw writeError; }),
+    close: vi.fn(async () => undefined),
+    abort: vi.fn(async () => undefined),
+  };
+  const handle = {
+    getFileHandle: vi.fn(async () => ({ createWritable: async () => writable })),
+    entries: vi.fn(),
+    removeEntry: vi.fn(),
+  } as unknown as FileSystemDirectoryHandle;
+  const result = await runAutoBackup(handle, [backupNote('note', '')], [], 'Workspace');
+  expect(result).toMatchObject({ ok: false, reason: 'write_failed', detail: 'disk full' });
+  expect(writable.abort).toHaveBeenCalledOnce();
+  expect(writable.close).not.toHaveBeenCalled();
+  expect(handle.entries).not.toHaveBeenCalled();
+});
+
 it('refuses an incomplete attachment backup without writing or pruning', async () => {
   vi.spyOn(storage, 'getAttachmentBlob').mockResolvedValue(null);
   const getFileHandle = vi.fn();
@@ -160,6 +179,16 @@ describe('pruneOldBackups', () => {
       'noa-backup-2026-04-10-0800.json',
       'noa-backup-2026-04-11-0800.json',
     ]);
+  });
+
+  it('does not prune similarly named user files', async () => {
+    const { handle, removed } = fakeDirHandle([
+      'noa-backup-personal.json',
+      'noa-backup-2026-04-10-0800.json',
+      'noa-backup-2026-04-11-0800.json',
+    ]);
+    expect(await pruneOldBackups(handle, 1)).toEqual({ deleted: 1, failed: 0 });
+    expect(removed).toEqual(['noa-backup-2026-04-10-0800.json']);
   });
 
   it('ignores non-backup files', async () => {

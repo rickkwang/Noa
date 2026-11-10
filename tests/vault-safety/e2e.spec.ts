@@ -513,9 +513,11 @@ test('switching notes in the same folder reveals a manually collapsed branch', a
 });
 
 test('vault images import under desktop connect-src restrictions', async ({ page }) => {
-  await page.route('http://127.0.0.1:3000/', async route => {
+  let cspApplied = false;
+  await page.route('/', async route => {
     const response = await route.fetch();
     await route.fulfill({ response, headers: { ...response.headers(), 'Content-Security-Policy': "connect-src 'self'" } });
+    cspApplied = true;
   });
   await openWorkspace(page, {
     'Index.md': '# Images\n\n![Diagram](assets/diagram.svg)',
@@ -525,6 +527,7 @@ test('vault images import under desktop connect-src restrictions', async ({ page
   await expect(page.getByRole('img', { name: 'Diagram', exact: true })).toBeVisible();
   await expect.poll(() => page.getByRole('img', { name: 'Diagram', exact: true }).evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(10);
   await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(cspApplied).toBe(true);
 });
 
 test('cancelling a vault switch preserves the active folder and tabs', async ({ page }) => {

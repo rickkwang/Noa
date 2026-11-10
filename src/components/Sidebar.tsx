@@ -50,7 +50,10 @@ function HighlightedText({ text }: { text: string | null | undefined }) {
     if (part === '<b>') { inBold = true; continue; }
     if (part === '</b>') { inBold = false; continue; }
     if (part === '') continue;
-    nodes.push(inBold ? <b key={i}>{part}</b> : <React.Fragment key={i}>{part}</React.Fragment>);
+    // SearchEngine escapes these characters before inserting its <b> markers.
+    // Decode one layer into React text nodes, which remain safe without raw HTML.
+    const plain = part.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    nodes.push(inBold ? <b key={i}>{plain}</b> : <React.Fragment key={i}>{plain}</React.Fragment>);
   }
   return <>{nodes}</>;
 }

@@ -47,8 +47,7 @@ export async function pruneOldBackups(
   const filenames: string[] = [];
   for await (const [name, handle] of dirHandle.entries()) {
     if (handle.kind !== 'file') continue;
-    if (!name.startsWith(BACKUP_FILENAME_PREFIX)) continue;
-    if (!name.endsWith(BACKUP_FILENAME_SUFFIX)) continue;
+    if (!/^noa-backup-\d{4}-\d{2}-\d{2}-\d{4}\.json$/.test(name)) continue;
     filenames.push(name);
   }
   // Lexicographic descending == chronologically newest first (see filename format).

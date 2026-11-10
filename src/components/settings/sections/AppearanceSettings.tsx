@@ -3,9 +3,9 @@ import { UI_FONT_STYLES, resolveFontFamily } from '../../../lib/fontFamily';
 import { AppSettings } from '../../../types';
 import FontPicker from '../FontPicker';
 import SegmentedControl from '../SegmentedControl';
-import SettingsSelect from '../SettingsSelect';
 import SettingItem from '../SettingItem';
 import SettingSection from '../SettingSection';
+import SettingsSelect from '../SettingsSelect';
 import SettingsToggle from '../SettingsToggle';
 import { Monitor, Moon, Sun } from '@/src/lib/icons';
 

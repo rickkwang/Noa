@@ -63,6 +63,7 @@ export function useNoteImport({
     const reusedAttachmentIds = new Set<string>();
     const previousBlobs = new Map<string, Blob>();
     let preexistingBlobIds: ReadonlySet<string> | null = null;
+    let committedWorkspace: { notes: Note[]; folders?: Folder[] } | undefined;
     try {
       // Acquire the lock before any I/O; the finally block always drains edits.
       preexistingBlobIds = new Set(await withTimeout(storage.listAttachmentBlobIds(), 'listAttachmentBlobIds'));
@@ -182,6 +183,7 @@ export function useNoteImport({
       } else {
         await storage.saveNotes(withRefs);
       }
+      committedWorkspace = { notes: withRefs, folders: importedFolders };
       if (replacing) {
         clearRescuedNotes();
         onWorkspaceReplaced?.();
@@ -216,10 +218,25 @@ export function useNoteImport({
       // Write directly to storage, bypassing the 500ms debounce, since the edits are already seconds old.
       const queued: Note[] = [];
       const unsavedById = new Map<string, Note>();
+      let reconciledNotes = committedWorkspace?.notes ?? notesRef.current;
       while (deferredSavesRef.current.size > 0) {
-        const batch = Array.from(deferredSavesRef.current.values());
+        const pendingById = new Map(deferredSavesRef.current);
+        const previousById = new Map(reconciledNotes.map(note => [note.id, note]));
+        // A new row can resolve links in imported notes, and imported rows/folders
+        // can resolve its own links. Rebuild both directions before persisting.
+        reconciledNotes = syncLinkRefs([
+          ...reconciledNotes.map(note => pendingById.get(note.id) ?? note),
+          ...Array.from(pendingById.values()).filter(note => !previousById.has(note.id)),
+        ], undefined, undefined, committedWorkspace?.folders);
+        const batch = reconciledNotes.filter(note => {
+          if (pendingById.has(note.id)) return true;
+          const previousRefs = previousById.get(note.id)?.linkRefs ?? [];
+          return previousRefs.length !== note.linkRefs.length
+            || previousRefs.some((id, index) => id !== note.linkRefs[index]);
+        });
         for (const note of batch) {
-          if (deferredSavesRef.current.get(note.id) !== note) continue;
+          const pending = pendingById.get(note.id);
+          if (pending && deferredSavesRef.current.get(note.id) !== pending) continue;
           queued.push(note);
           try {
             await storage.saveNote(note);
@@ -228,8 +245,8 @@ export function useNoteImport({
             unsavedById.set(note.id, note);
             console.error('[Noa] Failed to flush deferred edit for note:', note.id, err);
           } finally {
-            // Page unload can recover this edit until the write settles.
-            if (deferredSavesRef.current.get(note.id) === note) deferredSavesRef.current.delete(note.id);
+            // A newer edit that arrived during this write owns the next batch.
+            if (pending && deferredSavesRef.current.get(note.id) === pending) deferredSavesRef.current.delete(note.id);
           }
         }
       }
@@ -247,7 +264,13 @@ export function useNoteImport({
       // setNotes(withRefs) ran before these edits were queued; re-apply them or state and storage diverge until reload.
       if (queued.length > 0) {
         const queuedById = new Map(queued.map((note) => [note.id, note]));
-        setNotes((prev) => prev.map((note) => queuedById.get(note.id) ?? note));
+        setNotes((prev) => {
+          const existingIds = new Set(prev.map(note => note.id));
+          return [
+            ...prev.map((note) => queuedById.get(note.id) ?? note),
+            ...Array.from(queuedById.values()).filter(note => !existingIds.has(note.id)),
+          ];
+        });
       }
       for (const id of reusedAttachmentIds) storage.importAttachmentIds.delete(id);
       clearTimeout(stallNoticeTimer);

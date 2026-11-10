@@ -10,7 +10,7 @@ import {
 } from '../lib/attachmentUtils';
 import { normalizeAndValidateNotes, validateExportData } from '../lib/dataIntegrity';
 import { recordErrorSnapshot } from '../lib/errorSnapshots';
-import { noteToHtmlDocument, buildBackupPayload, cloneNotesForBackup } from '../lib/export';
+import { noteToHtmlDocument, noteToMarkdown, buildBackupPayload, cloneNotesForBackup } from '../lib/export';
 import { markExported } from '../lib/exportTimestamp';
 import { extractObsidianCreatedAt, extractObsidianTags, splitFrontmatter } from '../lib/frontmatter';
 import {
@@ -512,7 +512,7 @@ export function useDataTransfer({
       const exportContent = (note: Note, folderPath: string) => {
         const attachments = note.attachments ?? [];
         const paths = new Set(attachments.flatMap(a => a.vaultPath ? [a.vaultPath] : []));
-        return mapAttachmentReferences(note.content, (target, wiki) => {
+        return mapAttachmentReferences(noteToMarkdown(note), (target, wiki) => {
           const path = resolveAttachmentPath(target, note.vaultPath ?? `${folderPath}/${note.title}.md`, paths);
           const matches = attachments.filter(a => path ? a.vaultPath === path : a.filename === target);
           const attachment = matches.length === 1 ? matches[0] : undefined;
@@ -542,7 +542,7 @@ export function useDataTransfer({
           zip.file(uniqueExportFilename(rootUsed, note.title, note.id, '.md'), exportContent(note, ''));
         });
 
-      // Export attachments using the vault layout so importZip can recover
+      // Export attachments using the vault layout so folder import can recover
       // each blob's attachment id without guessing.
       await Promise.all(
         exportWorkspace.notes.flatMap((note) =>

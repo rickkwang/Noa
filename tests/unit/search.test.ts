@@ -84,6 +84,15 @@ describe('SearchEngine', () => {
     expect(results.some(r => r.note.id === '2')).toBe(true);
   });
 
+  it('filters by folder and returns no matches when the folder does not exist', () => {
+    const filed = { ...makeNote('filed', 'Filed', 'content'), folder: 'work' };
+    const root = makeNote('root', 'Root', 'content');
+    const engine = new SearchEngine([filed, root], false, false, [{ id: 'work', name: 'Work' }]);
+    expect(engine.search('in:work').map(result => result.note.id)).toEqual(['filed']);
+    expect(engine.search('in:missing')).toEqual([]);
+    expect(new SearchEngine([root]).search('in:missing')).toEqual([]);
+  });
+
   it('filters by tag', () => {
     const engine = new SearchEngine(notes);
     const results = engine.search('tag:travel');

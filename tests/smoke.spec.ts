@@ -1393,7 +1393,7 @@ test('audit: batch attachment upload retains every file across reload', async ({
 test('audit: attachment import failure rejects and rolls back the whole batch', async ({ page }) => {
   await page.goto('/');
   await page.getByTitle('New note').click();
-  await waitForMarkerPersisted(page, 'Welcome to Noa');
+  await expect.poll(async () => (await auditStoredNotes(page)).some(note => note.title === 'New Note')).toBe(true);
   const previous = await auditStoredNotes(page);
   await page.evaluate(async () => {
     const original = IDBObjectStore.prototype.put;

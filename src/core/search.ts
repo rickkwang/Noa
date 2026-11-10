@@ -180,11 +180,11 @@ export class SearchEngine {
     }
 
     // Filter by in:folder
-    if (folder && this.folders.length > 0) {
-      const matchedFolder = this.folders.find(f => normalize(f.name) === folder);
-      if (matchedFolder) {
-        results = results.filter(({ item }) => item.folder === matchedFolder.id);
-      }
+    if (folder) {
+      const matchedFolderIds = new Set(this.folders
+        .filter(f => normalize(f.name) === folder)
+        .map(f => f.id));
+      results = results.filter(({ item }) => matchedFolderIds.has(item.folder));
     }
 
     // Filter by before:/after: (based on updatedAt)
