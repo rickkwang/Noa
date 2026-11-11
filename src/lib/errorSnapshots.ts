@@ -1,7 +1,8 @@
+import { STORAGE_KEYS } from '../constants/storageKeys';
 import { AppErrorCode, RecoveryAction } from '../types';
 import { lsGetJson, lsSetJson } from './safeLocalStorage';
 
-const KEY = 'redaction-error-snapshots';
+const KEY = STORAGE_KEYS.ERROR_SNAPSHOTS;
 const MAX = 20;
 
 export interface ErrorSnapshot {

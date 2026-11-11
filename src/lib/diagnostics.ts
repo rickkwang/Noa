@@ -1,8 +1,9 @@
+import { STORAGE_KEYS } from '../constants/storageKeys';
 import { getBackupHealth } from './backupHealth';
 import { getLastExportAt } from './exportTimestamp';
 import { storage } from './storage';
 
-const ERROR_SNAPSHOTS_KEY = 'redaction-error-snapshots';
+const ERROR_SNAPSHOTS_KEY = STORAGE_KEYS.ERROR_SNAPSHOTS;
 
 interface FileSyncDiagnostics {
   status: string;

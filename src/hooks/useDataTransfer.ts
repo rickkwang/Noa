@@ -820,6 +820,8 @@ export function useDataTransfer({
               suggestedAction: appError.suggestedAction,
             });
             notify({ type: 'error', text: appError.userMessage, code: appError.code, suggestedAction: appError.suggestedAction });
+          } finally {
+            setImportStatusText(null);
           }
         },
       });

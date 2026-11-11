@@ -12,6 +12,7 @@ import { prepareImportedNotes } from '../lib/importUtils';
 import { extractLinks, extractTags } from '../lib/noteUtils';
 import { storage } from '../lib/storage';
 import { reconcileConcurrentImportEdits } from '../lib/vaultImportReconciliation';
+import { stripVaultMetadataFromImportedFolders } from '../lib/workspaceOwnership';
 import { AppErrorCode, Folder, Note } from '../types';
 
 export interface LoadErrorState {
@@ -315,7 +316,9 @@ export function useNoteImport({
         return;
       }
 
-      await handleImportData(normalizedWithPayloads, parsed.folders || [], parsed.workspaceName || 'Recovered Workspace', true);
+      // Same rule as the Settings JSON import: a backup must not carry vault ownership markers.
+      const importedFolders = Array.isArray(parsed.folders) ? stripVaultMetadataFromImportedFolders(parsed.folders) : [];
+      await handleImportData(normalizedWithPayloads, importedFolders, parsed.workspaceName || 'Recovered Workspace', true);
       storage.clearLegacyLocalStorage();
       setLoadError(null);
     } catch (error) {
