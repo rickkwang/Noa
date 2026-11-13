@@ -114,7 +114,7 @@ export const splitImageSize = (alt: string): { alt: string; width?: number; heig
 };
 
 // CJK Unified Ideographs + Ext-A + Hiragana + Katakana + Hangul Syllables.
-const TAG_CHAR = '\\w\\u3040-\\u309f\\u30a0-\\u30ff\\u3400-\\u4dbf\\u4e00-\\u9fff\\uac00-\\ud7af';
+const TAG_CHAR = '\\w\\u3040-\\u309f\\u30a0-\\u30ff\\u3400-\\u4dbf\\u4e00-\\u9fff\\uac00-\\ud7af\\-';
 export const TAG_REGEX = new RegExp(
   `(?:^|(?<=\\s))#([${TAG_CHAR}]+(?:\\/[${TAG_CHAR}]+)*)(?![${TAG_CHAR}#\\/])`,
   'g',

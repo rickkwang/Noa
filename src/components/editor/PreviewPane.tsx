@@ -18,7 +18,7 @@ import { useIsDark } from '../../hooks/useIsDark';
 import { findNoteAttachment, mapAttachmentReferences } from '../../lib/attachmentUtils';
 import { splitFrontmatter } from '../../lib/frontmatter';
 import { splitMarkdownForChunkedPreview } from '../../lib/markdownChunks';
-import { buildLinkIndex, getBacklinks, headingSlug, isImageSize, parseMarkdownLinkAnchor, parseMarkdownLinkTarget, resolveLinkTarget, sliceHeadingSection, splitImageSize } from '../../lib/noteUtils';
+import { buildLinkIndex, getBacklinks, headingSlug, isImageSize, parseMarkdownLinkAnchor, parseMarkdownLinkTarget, resolveLinkTarget, sliceHeadingSection, splitImageSize, TAG_REGEX } from '../../lib/noteUtils';
 import { stripTaskMarkers } from '../../lib/taskParser';
 import { themeSurfaces } from '../../lib/themePalette';
 import { Note, Folder, AppSettings } from '../../types';
@@ -184,12 +184,10 @@ function remarkTag() {
   return (tree: Root) => {
     visit(tree, 'text', (node: Text, index: number | undefined, parent: Parent | undefined) => {
       if (!node.value || !node.value.includes('#') || index == null || !parent) return;
-      const re = /(?<=^|\s)#[A-Za-z_][\w/-]*/g;
       const value = node.value;
       const children: RootContent[] = [];
       let last = 0;
-      let m: RegExpExecArray | null;
-      while ((m = re.exec(value)) !== null) {
+      for (const m of value.matchAll(TAG_REGEX)) {
         if (m.index > last) children.push({ type: 'text', value: value.slice(last, m.index) });
         const label = m[0];
         children.push({
@@ -700,7 +698,7 @@ const NoteMarkdownBody = React.memo(function NoteMarkdownBody({
           const anchor = decodeAnchor(rawAnchor);
           return (
             <span
-              className={`${isDark ? 'text-[var(--accent-color,#CC7D5E)]' : 'text-[var(--accent-color,#CC7D5E)]'} cursor-pointer underline underline-offset-2 font-bold`}
+              className="text-[var(--accent-color,#CC7D5E)] cursor-pointer underline underline-offset-2 font-bold"
               onClick={() => {
                 // A heading in this note scrolls the reading view; the editor is not switched to.
                 if (noteId === note.id && anchor) {
@@ -721,7 +719,7 @@ const NoteMarkdownBody = React.memo(function NoteMarkdownBody({
           const noteTitle = decodeURIComponent(encoded);
           return (
             <span
-              className={`${isDark ? 'text-[var(--accent-color,#CC7D5E)]' : 'text-[var(--accent-color,#CC7D5E)]'} cursor-pointer underline underline-offset-2 font-bold`}
+              className="text-[var(--accent-color,#CC7D5E)] cursor-pointer underline underline-offset-2 font-bold"
               onClick={() => onNavigateToNoteLegacy(noteTitle)}
             >
               {children}
@@ -866,7 +864,7 @@ const NoteMarkdownBody = React.memo(function NoteMarkdownBody({
       ),
       // Footnote reference: [^1] inline superscript
       sup: ({ children, ...props }) => (
-        <sup style={{ color: isDark ? '#CC7D5E' : '#CC7D5E', fontSize: '0.75em', fontWeight: 'var(--font-weight-bold)', verticalAlign: 'super' }} {...props}>
+        <sup style={{ color: '#CC7D5E', fontSize: '0.75em', fontWeight: 'var(--font-weight-bold)', verticalAlign: 'super' }} {...props}>
           {children}
         </sup>
       ),
@@ -946,7 +944,7 @@ const NoteMarkdownBody = React.memo(function NoteMarkdownBody({
                 minWidth: '12px',
                 border: `1.25px solid ${isDark ? 'rgba(249,249,247,0.4)' : 'rgba(45,45,43,0.35)'}`,
                 marginTop: '4px',
-                backgroundColor: isChecked ? (isDark ? '#CC7D5E' : '#CC7D5E') : 'transparent',
+                backgroundColor: isChecked ? '#CC7D5E' : 'transparent',
               }}
             >
               {isChecked && (

@@ -60,7 +60,7 @@ export function useSidebarPreview({
   }, [cancelSidebarPreviewClose, isFocusMode, isMobile, isSidebarOpen]);
   const closeSidebarPreview = useCallback(() => {
     if (sidebarPreviewPhase !== 'open') return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    if (document.documentElement.dataset.reduceMotion === 'true' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       setSidebarPreviewPhase('idle');
       return;
     }

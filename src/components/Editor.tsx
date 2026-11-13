@@ -704,7 +704,7 @@ export default function Editor({
       {(imageError || attachmentLoadError) && (
         <div className="px-4 py-1.5 bg-[#D45555]/10 border-b border-[#D45555]/60 text-[#A93B3B] text-xs font-ui flex items-center justify-between shrink-0 z-20">
           <span>{imageError || attachmentLoadError}</span>
-          <button onClick={() => setImageError(null)} className="ml-2 opacity-60 hover:opacity-100">✕</button>
+          {imageError && <button onClick={() => setImageError(null)} className="ml-2 opacity-60 hover:opacity-100">✕</button>}
         </div>
       )}
 
