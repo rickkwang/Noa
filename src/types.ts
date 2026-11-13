@@ -32,7 +32,6 @@ export interface Note {
   /** Exact Markdown payload last read from or confirmed on disk. Clean rows
    * keep it only when the disk bytes cannot be reconstructed canonically. */
   vaultBaseText?: string;
-  frontmatter?: Record<string, unknown>;
   /** Raw YAML lines of the original frontmatter (without --- delimiters), kept verbatim so vault sync never rewrites them. */
   rawFrontmatter?: string;
   /** Original frontmatter line ending; needed for byte-exact round trips of single-line blocks. */
@@ -94,7 +93,6 @@ export type AppErrorCode =
   | 'storage_unavailable'
   | 'import_invalid_json'
   | 'import_integrity_failed'
-  | 'import_replace_risky'
   | 'sync_permission_denied'
   | 'unknown_error';
 

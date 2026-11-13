@@ -117,7 +117,7 @@ export function PaneMenu({ activePanes, onSelect, badges, isDark, triggerClassNa
         className={`${triggerClassName} flex h-6 w-6 items-center justify-center rounded-md ${
           isOpen
             ? (isDark ? 'bg-[rgba(249,249,247,0.10)]' : 'bg-[#2D2D2B]/[0.07]')
-            : (isDark ? 'hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_5%,transparent)]' : 'hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_5%,transparent)]')
+            : 'hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_5%,transparent)]'
         }`}
       >
         <PanelRight size={16} />

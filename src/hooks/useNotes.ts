@@ -11,13 +11,13 @@ import { tagsFromProperties } from '../lib/frontmatterProperties';
 import { clearRescuedNotes, mergeRescuedNotes, parkRescuedNotes, peekRescuedNotes, peekRescuedPendingDeletes, setRescuedPendingDeletes, unparkRescuedNote } from '../lib/importRescue';
 import { sortNotesByRecent } from '../lib/noteSort';
 import { extractLinks, extractTags, nextAvailableTitle, recomputeLinkRefsForNotes, recomputeLinkRefsForSubset } from '../lib/noteUtils';
-import { isDescendantPath } from '../lib/pathUtils';
 import { addRecentNoteId, loadRecentNoteIds, saveRecentNoteIds } from '../lib/recentNotes';
 import { lsGet, lsGetJson, lsSet } from '../lib/safeLocalStorage';
 import { storage } from '../lib/storage';
 import { toggleTaskInNoteContent } from '../lib/taskParser';
 import { builtinTemplates, applyTemplate, formatDate } from '../lib/templates';
 import { matchesVaultSyncedExpectation } from '../lib/vaultImportReconciliation';
+import { buildRenamedFolderList, computeFolderIdsToDelete } from '../lib/vaultOps';
 import { buildWelcomeNotes, createWelcomeFolder, WELCOME_NOTE_ID } from '../lib/welcomeNotes';
 import { pickInitialActiveNoteId, VAULT_ROOT_FOLDER_ID } from '../lib/workspaceOwnership';
 import {
@@ -662,7 +662,6 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
       linkRefs: [],
       source: source.source,
       attachments: source.attachments ? [...source.attachments] : undefined,
-      frontmatter: source.frontmatter ? { ...source.frontmatter } : undefined,
       rawFrontmatter: source.rawFrontmatter,
       frontmatterEol: source.frontmatterEol,
     };
@@ -934,14 +933,7 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
     if (!target) return;
     const oldPath = target.name;
     const nextPath = name.trim() || 'Untitled Folder';
-    const targetIsVault = target.origin === 'vault';
-    const nextFolders = prev.map((folder) => {
-      if (folder.id === id) return { ...folder, name: nextPath };
-      if ((folder.origin === 'vault') === targetIsVault && isDescendantPath(folder.name, oldPath)) {
-        return { ...folder, name: nextPath + folder.name.slice(oldPath.length) };
-      }
-      return folder;
-    });
+    const nextFolders = buildRenamedFolderList(prev, id, oldPath, nextPath, target.origin === 'vault');
     try {
       // Structural vault recovery uses the persisted folder list to decide
       // whether a prepared rename actually reached local state. Persist it
@@ -964,16 +956,7 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
     const revision = workspaceRevisionRef.current;
     const currentFolders = foldersRef.current;
     const currentNotes = notesRef.current;
-    const target = currentFolders.find((folder) => folder.id === id);
-    const folderPrefix = target?.name ?? '';
-    const targetIsVault = target?.origin === 'vault';
-    const folderIdsToDelete = new Set(
-      currentFolders
-        .filter((folder) =>
-          folder.id === id
-          || ((folder.origin === 'vault') === targetIsVault && folder.name.startsWith(`${folderPrefix}/`)))
-        .map((folder) => folder.id)
-    );
+    const folderIdsToDelete = computeFolderIdsToDelete(currentFolders, id);
     const toDelete = currentNotes.filter(n => folderIdsToDelete.has(n.folder));
     if (isImportingRef.current || toDelete.some(note => deletingFolderNotes.current.has(note.id) || pendingSingleDeletes.current.has(note.id))) {
       return { deletedNoteIds: [], foldersDeleted: false };

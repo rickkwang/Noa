@@ -165,7 +165,7 @@ export function FindReplacePanel({ editorViewRef, content, isDark, onClose }: Fi
   const text = isDark ? '#F9F9F7' : '#2D2D2B';
   const inputBg = isDark ? '#302F2C' : '#FBF8F4';
   const mutedText = isDark ? 'rgba(249,249,247,0.45)' : 'rgba(45,45,43,0.55)';
-  const accent = isDark ? '#CC7D5E' : '#CC7D5E';
+  const accent = '#CC7D5E';
 
   return (
     <div

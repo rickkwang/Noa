@@ -146,11 +146,6 @@ function parseFrontMatter(text: string): {
   };
 }
 
-export function extractContentFromVaultText(exactText: string): string {
-  const text = exactText.startsWith('\uFEFF') ? exactText.slice(1) : exactText;
-  return parseFrontMatter(text).content;
-}
-
 function yamlScalar(value: string): string {
   if (/[:#\n\r"']/.test(value) || value.startsWith(' ') || value.endsWith(' ')) {
     return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '\\r')}"`;

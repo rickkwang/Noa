@@ -8,7 +8,7 @@ declare global {
       };
       appUpdater: {
         checkForUpdates: () => Promise<boolean>;
-        quitAndInstall: () => Promise<boolean>;
+        quitAndInstall: () => Promise<{ ok: boolean; reason?: string; message?: string }>;
         openDownloadUrl: (url: string) => Promise<boolean>;
         getStatus: () => Promise<UpdateStatus>;
         onStatusChange: (listener: (status: UpdateStatus) => void) => () => void;

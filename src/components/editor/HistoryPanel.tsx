@@ -66,7 +66,7 @@ export function HistoryPanel({ noteId, isDark, onRestore, onClose }: HistoryPane
   const border = 'var(--divider-subtle, #E6E2DA)';
   const textPrimary = isDark ? '#F9F9F7' : '#2D2D2B';
   const textMuted = isDark ? 'rgba(249,249,247,0.45)' : 'rgba(45,45,43,0.55)';
-  const accent = isDark ? '#CC7D5E' : '#CC7D5E';
+  const accent = '#CC7D5E';
   const hoverBg = isDark ? 'rgba(249,249,247,0.05)' : 'rgba(45,45,43,0.05)';
   const selectedBg = isDark ? 'rgba(204,125,94,0.12)' : 'rgba(204,125,94,0.1)';
 

@@ -33,7 +33,7 @@ export function fromStorageError(error: unknown): AppError {
 }
 
 export function fromImportError(
-  code: 'import_invalid_json' | 'import_integrity_failed' | 'import_replace_risky' | 'unknown_error',
+  code: 'import_invalid_json' | 'import_integrity_failed' | 'unknown_error',
   fallback: string,
 ): AppError {
   const map: Record<typeof code, AppError> = {
@@ -45,11 +45,6 @@ export function fromImportError(
     import_integrity_failed: {
       code,
       userMessage: 'Backup validation failed due to missing or invalid required fields.',
-      suggestedAction: 'import_backup',
-    },
-    import_replace_risky: {
-      code,
-      userMessage: 'This action will replace current notes. Export a backup before continuing.',
       suggestedAction: 'import_backup',
     },
     unknown_error: {

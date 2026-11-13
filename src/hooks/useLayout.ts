@@ -368,7 +368,6 @@ export function useLayout() {
     swapPanes,
     expandedPane,
     toggleExpandedPane,
-    isRightPanelWide,
     sidebarWidth,
     rightPanelWidth: isRightPanelWide && hasGraphPanelWidth ? graphPanelWidth : rightPanelWidth,
     isDraggingSidebar,

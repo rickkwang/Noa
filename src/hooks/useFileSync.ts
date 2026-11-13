@@ -570,7 +570,6 @@ export function useFileSync({
         if (durableOperation) {
           const vaultId = vaultIdRef.current;
           if (!vaultId) {
-            operation.failed = true;
             recordFailure(new Error('Vault conflict cleanup could not resolve the active vault identity.'));
             return;
           }
@@ -578,7 +577,6 @@ export function useFileSync({
             const remaining = await settleDurableVaultConflict(durableOperation, vaultId);
             applyPendingStructuralOperations(remaining);
           } catch (cleanupError) {
-            operation.failed = true;
             recordFailure(cleanupError);
             return;
           }
@@ -608,7 +606,6 @@ export function useFileSync({
         recordFailure(error);
         return;
       }
-      operation.failed = true;
       recordFailure(error);
       if (shouldAutoRetrySyncFailure(error)) scheduleRetry();
     });
@@ -711,7 +708,7 @@ export function useFileSync({
         setFsHandle(handle);
         await syncFromAuthoritativeDisk(handle, generation);
         if (generation !== retryGeneration.current || disconnectingRef.current || !bootstrapToken.current) return;
-        if (generation === retryGeneration.current && !disconnectingRef.current) recordSuccess();
+        recordSuccess();
       } catch (error) {
         if (generation === retryGeneration.current && !disconnectingRef.current) recordFailure(error);
       }

@@ -218,9 +218,6 @@ function getInstallTargetAppPath(app) {
   if (currentAppPath.includes('/AppTranslocation/')) {
     return path.join('/Applications', `${app.getName()}.app`);
   }
-  if (currentAppPath.startsWith('/Applications/')) {
-    return currentAppPath;
-  }
   return currentAppPath;
 }
 

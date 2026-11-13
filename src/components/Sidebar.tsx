@@ -468,9 +468,6 @@ export default function Sidebar({
     }
   };
 
-  // The toolbar seam's fade is driven by the tree's scroll timeline in CSS (see .noa-sidebar-fade-scope).
-  const treeScrollRef = useRef<HTMLDivElement>(null);
-
   return (
     <div 
       className="noa-sidebar-surface noa-sidebar-fade-scope w-full h-full min-h-0 flex flex-col shrink-0 relative"
@@ -763,8 +760,8 @@ export default function Sidebar({
       )}
 
       {/* Main Content Section */}
+      {/* The toolbar seam's fade is driven by this scroller's scroll timeline in CSS (see .noa-sidebar-fade-scope). */}
       <div
-        ref={treeScrollRef}
         className="noa-sidebar-scroll noa-sidebar-scroll-fade group/tree flex-1 min-h-0 overflow-y-auto overflow-x-hidden"
         // Rows stop propagation of their own context menu, so this only sees blank space.
         onContextMenu={searchQuery ? undefined : (e) => {
@@ -856,7 +853,7 @@ export default function Sidebar({
                   <>
                     {/* Only labelled when Noa rows sit above it; otherwise the toolbar heading already names the vault. */}
                     {(noaFolderTree.length > 0 || rootNoaNotes.length > 0) && (
-                    <div className={`mx-2 pl-2 pr-2 pb-3 ${noaFolderTree.length > 0 || rootNoaNotes.length > 0 ? 'pt-3' : ''}`}>
+                    <div className="mx-2 pl-2 pr-2 pb-3 pt-3">
                       <span className="text-micro uppercase tracking-widest text-[var(--sidebar-text-muted,#898781)] font-ui">Markdown folder</span>
                     </div>
                     )}

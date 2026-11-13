@@ -31,6 +31,7 @@ import { useVaultOperations } from './hooks/useVaultOperations';
 import { useWindowCapture } from './hooks/useWindowCapture';
 import { headingLineIndex } from './lib/noteUtils';
 import { lsGetBoolean, lsSetBoolean } from './lib/safeLocalStorage';
+import { MAX_OPEN_TABS } from './lib/tabUtils';
 import { LOCAL_DATA_BOUNDARY_COPY } from './lib/userFacingCopy';
 import { wouldBreakVaultLinks } from './lib/vaultOps';
 import { hasVaultRows, VAULT_ROOT_FOLDER_ID } from './lib/workspaceOwnership';
@@ -1658,7 +1659,7 @@ export default function App() {
         // in dark mode it lands on the identically-coloured app background and
         // the toast disappears.
         <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-[var(--text-primary,#2D2D2B)] text-[var(--bg-primary,#FCFCFB)] text-xs px-3 py-1.5 font-ui pointer-events-none">
-          A tab was closed to make room (max 20 tabs)
+          A tab was closed to make room (max {MAX_OPEN_TABS} tabs)
         </div>
       )}
       {windowCapture.shot && (

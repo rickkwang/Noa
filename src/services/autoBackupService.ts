@@ -108,11 +108,6 @@ export async function runAutoBackup(
   lsSet(STORAGE_KEYS.LAST_AUTO_BACKUP_AT, new Date().toISOString());
   lsSet(STORAGE_KEYS.AUTO_BACKUP_LAST_ERROR, '');
   markExported();
-  try {
-    window.dispatchEvent(new Event('redaction-exported'));
-  } catch {
-    // dispatchEvent can throw in non-browser test environments; harmless.
-  }
 
   return { ok: true, filename, pruned };
 }

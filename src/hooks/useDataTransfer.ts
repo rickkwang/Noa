@@ -179,7 +179,6 @@ async function collectVaultDirectoryEntries(
 
     const file = await (handle as FileSystemFileHandle).getFile();
     if (relativeSegments.length <= 1 && entryName === 'README.md' && (await file.text()).endsWith(VAULT_README_BODY)) continue;
-    if (file.name === '.DS_Store') continue;
     files.push({ pathSegments: [...relativeSegments, file.name], file });
   }
 
