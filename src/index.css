@@ -561,9 +561,71 @@ html.noa-vt-image-closing::view-transition-new(root) {
 
 /* Inline code gets a half-pixel hairline (an inset ring, so it adds no width). */
 .prose :not(pre) > code,
-.cm-inline-code {
+.cm-inline-code,
+.cm-lp-table code {
   box-shadow: inset 0 0 0 0.5px var(--divider-subtle);
 }
+
+/* ── Live Preview code (`.cm-editor .cm-line` outranks the theme's `.cm-line { padding: 0 }`), sized and set like the Reading view's (`prose-sm` pre and code); colours live in the editor themes. */
+.cm-inline-code,
+.cm-lp-table code { font-family: var(--font-mono); font-size: 0.857em; border-radius: 4px; padding: 0.1em 0.3em; }
+.cm-editor .cm-line.cm-code-line { font-family: var(--font-mono); font-size: 0.857em; line-height: 1.67; padding: 0 1rem 0 0.85rem; box-sizing: border-box; }
+.cm-editor .cm-line.cm-code-line-first { padding-top: 0.5rem; border-top-left-radius: 4px; border-top-right-radius: 4px; position: relative; }
+.cm-editor .cm-line.cm-code-line-last { padding-bottom: 0.5rem; border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; }
+/* A hidden fence is only the block's padding. */
+.cm-editor .cm-line.cm-code-line.cm-code-fence-hidden { height: 0.5rem; padding-top: 0.25rem; padding-bottom: 0.25rem; box-sizing: content-box; }
+.cm-code-copy {
+  position: absolute; top: 6px; right: 6px; z-index: 1;
+  display: inline-flex; padding: 4px; border: none; background: transparent; cursor: pointer;
+  color: var(--text-primary, #2D2D2B); opacity: 0.35; transition: opacity 120ms;
+}
+.cm-code-copy:hover, .cm-code-copy:focus-visible { opacity: 0.8; }
+.cm-code-copy.cm-code-copied { opacity: 1; color: var(--accent-color, #CC7D5E); }
+.cm-lp-footnote-def { font-size: 0.8em; }
+.cm-lp-comment { font-style: italic; }
+@media (prefers-reduced-motion: reduce) { .cm-code-copy { transition: none; } }
+/* Code inside a quote or callout: the quote keeps the line's bar and fill, the code block is drawn inset after it (and
+   after any nested quote bars), as the Reading view nests a <pre> inside the blockquote. */
+.cm-editor .cm-line.cm-code-line:is(.cm-lp-quote, .cm-lp-callout) {
+  --code-rule: rgba(204,125,94,0.6); --code-tint: rgba(204,125,94,0.09);
+  --code-inset: calc(1rem + var(--quote-nest, 0) * (1rem + 2px));
+  background-image: repeating-linear-gradient(to right, transparent 0 1rem, #CC7D5E 1rem calc(1rem + 2px)),
+    linear-gradient(var(--code-rule), var(--code-rule)), linear-gradient(var(--code-tint), var(--code-tint));
+  background-size: calc(var(--quote-nest, 0) * (1rem + 2px)) 100%, 2px 100%, calc(100% - var(--code-inset)) 100%;
+  background-position: 0 0, var(--code-inset) 0, var(--code-inset) 0;
+  background-repeat: no-repeat;
+  padding-left: calc(var(--code-inset) + 2px + 0.85rem);
+  /* The quote's border runs straight through; a code-block corner radius would bend it. */
+  border-radius: 0;
+}
+/* A plain quote has no fill of its own, so the code line's full-width fill is dropped; a callout's fill stays. */
+.cm-editor .cm-line.cm-code-line.cm-lp-quote:not(.cm-lp-callout) { background-color: transparent; }
+[data-theme="dark"] .cm-editor .cm-line.cm-code-line:is(.cm-lp-quote, .cm-lp-callout) { --code-rule: rgba(204,125,94,0.45); --code-tint: rgba(204,125,94,0.06); }
+/* One bar per nesting level (--quote-nest, set per line by livePreview.ts), 1rem apart, after the outer border. */
+.cm-editor .cm-line.cm-lp-quote-nested {
+  background-image: repeating-linear-gradient(to right, transparent 0 1rem, #CC7D5E 1rem calc(1rem + 2px));
+  background-size: calc(var(--quote-nest) * (1rem + 2px)) 100%; background-repeat: no-repeat;
+  padding-left: calc(1rem + var(--quote-nest) * (1rem + 2px));
+}
+/* Missing or broken images, in both views. */
+.noa-image-missing {
+  display: inline-block; padding: 0.25rem 0.5rem; font-size: 0.75rem; font-style: italic;
+  color: rgba(45,45,43,0.4); border: 1px dashed var(--divider-subtle, #E6E2DA);
+}
+[data-theme="dark"] .noa-image-missing { color: rgba(249,249,247,0.35); }
+
+/* Reading view: long URLs and long code lines wrap inside the column, as in Live Preview. Code keeps room on the right
+   for the copy button. */
+.prose a { overflow-wrap: anywhere; }
+.prose pre { white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 2.5rem; }
+.prose pre code { white-space: inherit; padding: 0; }
+/* Task items: a bullet task drops its bullet (the checkbox stands in), an ordered one keeps its number. */
+.prose ul > li.task-list-item { list-style: none; margin-left: -1.25rem; }
+/* Tight lists stay tight wherever they sit (nested, in a task, in a quote or callout), as consecutive lines in
+   Live Preview. */
+.prose li:not(:has(> p)) > :is(ul, ol),
+.prose .noa-task-text > :is(ul, ol),
+.prose :is(li, blockquote, [data-callout-body]) :is(ul, ol) > li:not(:has(> p)) { margin-block: 0; }
 
 /* Track uses a low ink wash: a palette step disappears in one theme or the other. */
 .noa-segmented-track {
@@ -833,8 +895,9 @@ html[data-translucent-sidebar="enabled"]:where(:not([data-settings-open="true"])
 [data-theme="dark"] .selection\:bg-\[\#CC7D5E\]::selection    { background-color: rgba(204,125,94,0.40) !important; }
 
 /* ── Inline #tag pills (Markdown preview) ── */
-.noa-tag { color: #CC7D5E; background: rgba(204,125,94,0.12); border-radius: 4px; padding: 0 0.3em; font-size: 0.9em; font-weight: 600; white-space: nowrap; }
-[data-theme="dark"] .noa-tag { color: #CC7D5E; background: rgba(204,125,94,0.15); }
+/* Live Preview tags (.cm-lp-tag) take the same pill. */
+.noa-tag, .cm-lp-tag { color: #CC7D5E; background: rgba(204,125,94,0.12); border-radius: 4px; padding: 0 0.3em; font-size: 0.9em; font-weight: 600; white-space: nowrap; }
+[data-theme="dark"] :is(.noa-tag, .cm-lp-tag) { color: #CC7D5E; background: rgba(204,125,94,0.15); }
 
 /* ── Tags card: the five most-used tags get distinct hues (bar segment + row swatch); every other tag shares
    one neutral grey. Same values in both themes. ── */
@@ -932,7 +995,17 @@ html[data-translucent-sidebar="enabled"]:where(:not([data-settings-open="true"])
 [data-theme="dark"] .prose-pre\:text-\[\#2D2D2B\] pre        { color: #F0EFEC !important; }
 [data-theme="dark"] .prose-code\:text-\[\#CC7D5E\] code      { color: #CC7D5E !important; }
 
-/* ── highlight.js: backgrounds transparent in both themes; the pre's tint is owned by CodeBlock in PreviewPane.tsx. */
+/* ── highlight.js: backgrounds transparent in both themes; the pre's tint is owned by CodeBlock in PreviewPane.tsx.
+   The same .hljs-* classes colour Live Preview code (codeDecorations.ts), so one palette serves both views. The light
+   values are the dark ones deepened for the paper surface; github.css underneath only covers rarer tokens. */
+.hljs-keyword, .hljs-selector-tag, .hljs-type, .hljs-name, .hljs-tag { color: #B5613F !important; }
+.hljs-string, .hljs-attr                   { color: #2F7D5B !important; }
+.hljs-comment, .hljs-quote                 { color: rgba(45,45,43,0.45) !important; font-style: italic; }
+.hljs-number, .hljs-literal                { color: #6E55B0 !important; }
+.hljs-built_in, .hljs-title                { color: #2F6FA8 !important; }
+.hljs-variable, .hljs-template-variable    { color: #2D2D2B !important; }
+.hljs-meta                                 { color: rgba(45,45,43,0.5) !important; }
+.hljs-params                               { color: inherit !important; }
 .hljs                                       { background: transparent !important; }
 [data-theme="dark"] .hljs                   { background: transparent !important; color: #F9F9F7 !important; border: none !important; border-radius: 0 !important; }
 [data-theme="dark"] pre:has(.hljs)          { border: none !important; border-radius: 0 !important; }
@@ -952,6 +1025,9 @@ html[data-translucent-sidebar="enabled"]:where(:not([data-settings-open="true"])
 [data-theme="dark"] .hljs-name,
 [data-theme="dark"] .hljs-tag              { color: #CC7D5E !important; }
 [data-theme="dark"] .hljs-meta             { color: rgba(249,249,247,0.45) !important; }
+
+/* Reading view task checkbox: keyboard focus shows on the box itself. */
+.noa-task-checkbox:focus-visible { outline: 2px solid var(--accent-color, #CC7D5E); outline-offset: 2px; }
 
 /* ── Footnotes: separator is owned by PreviewPane.tsx; only list indent lives here. */
 .prose .footnotes ol         { padding-left: 1.25rem; }
@@ -1074,7 +1150,8 @@ html[data-translucent-sidebar="enabled"]:where(:not([data-settings-open="true"])
   background-color: color-mix(in srgb, var(--text-primary, #2D2D2B) 5%, transparent);
 }
 
-/* ── List markers: typography's default grays wash out on cream; pin to body text colour per theme. */
+/* ── List markers: typography's default grays wash out on cream; pin to body text colour per theme. Live Preview's
+   bullets and numbers (.cm-lp-bullet, .cm-lp-list-number) use the same colours. */
 .prose li::marker { color: #2D2D2B; }
 [data-theme="dark"] .prose li::marker { color: #F9F9F7 !important; }
 

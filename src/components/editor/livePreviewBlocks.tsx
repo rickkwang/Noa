@@ -639,7 +639,7 @@ class MathBlockWidget extends WidgetType {
   toDOM(view: EditorView) {
     const el = document.createElement('div');
     el.className = 'cm-lp-block cm-lp-math-block';
-    el.innerHTML = katex.renderToString(this.tex, { displayMode: true, throwOnError: false });
+    el.innerHTML = katex.renderToString(this.tex, { displayMode: true, throwOnError: false, errorColor: '#CC7D5E' });
     editWidgetOnMouseDown(el, view, () => this.contentOffset);
     return el;
   }

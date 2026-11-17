@@ -170,6 +170,16 @@ export default function Editor({
       : note;
 
   const noteProperties = useNoteProperties(note, allNotes, { onUpdate, onFrontmatterChange });
+  // Reading view checkboxes write to the note's source line. Skipped while the preview still shows older content,
+  // whose line numbers may no longer match.
+  const handlePreviewTaskToggle = useCallback((line: number) => {
+    if (readOnly || !note || previewNote?.content !== note.content) return;
+    const lines = note.content.split('\n');
+    const next = lines[line]?.replace(/^(\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+\[)([ xX])\]/, (_, head: string, mark: string) => `${head}${mark === ' ' ? 'x' : ' '}]`);
+    if (next === undefined || next === lines[line]) return;
+    lines[line] = next;
+    onUpdate(lines.join('\n'));
+  }, [note, onUpdate, previewNote?.content, readOnly]);
   const [addPropertyRequest, setAddPropertyRequest] = useState(0);
   const [addingFirstProperty, setAddingFirstProperty] = useState(false);
   useEffect(() => { setAddingFirstProperty(false); setAddPropertyRequest(0); }, [note?.id]);
@@ -189,7 +199,8 @@ export default function Editor({
   const resolveImage = useCallback(
     (target: string) => {
       const attachment = findNoteAttachment({ attachments, vaultPath }, target);
-      return attachment ? objectUrls.get(attachment.id) : undefined;
+      // '' while the attachment's object URL is still loading; undefined when there is no such attachment.
+      return attachment ? (objectUrls.get(attachment.id) ?? '') : undefined;
     },
     [attachments, vaultPath, objectUrls],
   );
@@ -793,6 +804,7 @@ export default function Editor({
             lineJumpRequest={lineJumpRequest}
             onLineJumpHandled={onLineJumpHandled}
             properties={renderProperties('preview')}
+            onToggleTask={handlePreviewTaskToggle}
           />
         )}
       </div>

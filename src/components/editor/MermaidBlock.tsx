@@ -25,7 +25,8 @@ export function MermaidBlock({ code, isDark }: MermaidBlockProps) {
     async function render() {
       try {
         const mermaid = (await import('mermaid')).default;
-        const theme = isDark ? 'dark' : 'default';
+        // 'neutral' (greys) sits on the warm paper surface; mermaid's 'default' is lavender.
+        const theme = isDark ? 'dark' : 'neutral';
 
         // Re-initialize only when theme changes to avoid stale config
         if (prevThemeRef.current !== theme) {

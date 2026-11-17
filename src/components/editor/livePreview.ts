@@ -2,9 +2,10 @@ import { syntaxTree } from '@codemirror/language';
 import { EditorState, Range, SelectionRange, StateEffect } from '@codemirror/state';
 import { Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate, WidgetType } from '@codemirror/view';
 import { decodeLinkPath, splitImageSize, TAG_REGEX } from '../../lib/noteUtils';
+import { CALLOUT_TYPES } from './callouts';
 import { frontmatterEnd } from './hiddenFrontmatter';
 import { isTightHeading } from './livePreviewFold';
-import { CheckboxWidget, horizontalRule, ImageWidget, InlineMathWidget, bullet } from './livePreviewWidgets';
+import { CalloutLabelWidget, CheckboxWidget, horizontalRule, MissingImageWidget, ImageWidget, InlineMathWidget, bullet } from './livePreviewWidgets';
 import { INLINE_MATH, texTokens, type TexTokenType } from './texHighlight';
 
 type SyntaxNode = ReturnType<typeof syntaxTree>['topNode'];
@@ -15,7 +16,7 @@ type SyntaxNode = ReturnType<typeof syntaxTree>['topNode'];
 
 export interface LivePreviewContext {
   isDark: () => boolean;
-  /** Object URL for an image reference, or undefined when the reference is not an attachment. */
+  /** Object URL for an image reference, '' while it loads, or undefined when the reference is not an attachment. */
   resolveImage: (target: string, wiki: boolean) => string | undefined;
 }
 
@@ -24,7 +25,23 @@ export const livePreviewRefresh = StateEffect.define<null>();
 
 const hideMarkup = Decoration.replace({});
 const quoteLine = Decoration.line({ class: 'cm-lp-quote' });
-const calloutLine = Decoration.line({ class: 'cm-lp-callout' });
+// A quote inside a quote draws one more bar per level, as the Reading view's nested <blockquote>s do.
+const nestedQuoteLines = new Map<number, Decoration>();
+const nestedQuoteLine = (nest: number) => {
+  let deco = nestedQuoteLines.get(nest);
+  if (!deco) nestedQuoteLines.set(nest, deco = Decoration.line({ class: 'cm-lp-quote-nested', attributes: { style: `--quote-nest: ${nest}` } }));
+  return deco;
+};
+// One line class per tone; the colours come from callouts.ts, shared with the Reading view.
+const calloutLines = {
+  neutral: Decoration.line({ class: 'cm-lp-callout cm-lp-callout-neutral' }),
+  warn: Decoration.line({ class: 'cm-lp-callout cm-lp-callout-warn' }),
+  alert: Decoration.line({ class: 'cm-lp-callout cm-lp-callout-alert' }),
+};
+const taskDone = Decoration.mark({ class: 'cm-lp-task-done' });
+const listNumber = Decoration.mark({ class: 'cm-lp-list-number' });
+const footnoteDefLine = Decoration.line({ class: 'cm-lp-footnote-def' });
+const commentText = Decoration.mark({ class: 'cm-lp-comment' });
 // The heading's size sits on the line, as Obsidian does: sized on an inner span, the line keeps the body's line
 // height as a strut and stands taller than the Reading view's heading.
 const headingLines = [1, 2, 3, 4, 5, 6].map((level) => ({
@@ -56,8 +73,20 @@ const EMBED = /!\[\[([^[\]\n|]+)(?:\|([^[\]\n]+))?\]\]/g;
 const IMAGE_FILE = /\.(?:png|jpe?g|gif|webp|svg|avif|bmp)$/i;
 const HIGHLIGHT = /==([^=\n]+?)==/g;
 const FOOTNOTE_REF = /\[\^([^\]\s]+)\](?!:)/g;
+const FOOTNOTE_DEF = /^ {0,3}\[\^[^\]\s]+\]:/;
+
+// `%%comments%%`, which the Reading view drops. Cached per document, like the link definitions.
+const commentsByDoc = new WeakMap<EditorState['doc'], { from: number; to: number }[]>();
+function commentRanges(doc: EditorState['doc']) {
+  let ranges = commentsByDoc.get(doc);
+  if (!ranges) {
+    ranges = [...doc.toString().matchAll(/%%[\s\S]*?%%/g)].map((m) => ({ from: m.index ?? 0, to: (m.index ?? 0) + m[0].length }));
+    commentsByDoc.set(doc, ranges);
+  }
+  return ranges;
+}
 // Only at the start of a quote line: "> [!note]", not "> see [!note]".
-const CALLOUT_MARKER = /(?<=^\s*>\s*)\[![A-Za-z-]+\][+-]?/;
+const CALLOUT_MARKER = /(?<=^\s*>\s*)\[!([A-Za-z-]+)\][+-]?/;
 const CODE_NODES = new Set(['InlineCode', 'FencedCode', 'CodeBlock', 'CodeText']);
 const INLINE_MARKS: Record<string, string> = {
   Emphasis: 'EmphasisMark',
@@ -195,6 +224,7 @@ function build(view: EditorView, bodyStart: number, context: LivePreviewContext,
     return open && close ? normalizeLabel(doc.sliceString(open.to, close.from)) : null;
   };
 
+  const quoteNest = new Map<number, number>();
   syntaxTree(state).iterate({
     from,
     to,
@@ -202,7 +232,21 @@ function build(view: EditorView, bodyStart: number, context: LivePreviewContext,
       if (node.from < bodyStart) return;
       const { name } = node;
 
-      if (/^ATXHeading[1-6]$/.test(name)) {
+      if (/^SetextHeading[12]$/.test(name)) {
+        // "Title" over "===" or "---": the text lines take the heading size, the underline hides off the cursor.
+        const deco = headingLines[Number(name.slice(-1)) - 1];
+        const [underline] = childrenNamed(node.node, ['HeaderMark']);
+        const lastText = underline ? doc.lineAt(underline.from).number - 1 : doc.lineAt(node.to).number;
+        for (let n = doc.lineAt(node.from).number; n <= lastText; n++) all.push(deco.spaced.range(doc.line(n).from));
+        if (underline && !touchesLine(underline.from)) hide(underline.from, underline.to);
+      } else if (name === 'Escape') {
+        // "\*" reads as "*", as in the Reading view; the backslash shows while the cursor is on it. TeX is not
+        // Markdown: "\{" or "\\" inside math keeps its backslash.
+        const line = doc.lineAt(node.from);
+        const offset = node.from - line.from;
+        const inMath = inMathBlock(line) || [...line.text.matchAll(INLINE_MATH)].some((m) => (m.index ?? 0) < offset && offset < (m.index ?? 0) + m[0].length);
+        if (!inMath && !touchesSpan(node.from, node.to)) hide(node.from, node.from + 1);
+      } else if (/^ATXHeading[1-6]$/.test(name)) {
         const line = doc.lineAt(node.from);
         const deco = headingLines[Number(name.slice(-1)) - 1];
         if (node.from !== line.from) mark(node.from, node.to, deco.nested);
@@ -234,7 +278,9 @@ function build(view: EditorView, bodyStart: number, context: LivePreviewContext,
       } else if (name === 'URL') {
         // A bare URL is a link too; URLs inside a link, image or autolink belong to that node.
         const parent = node.node.parent?.name;
-        if (parent !== 'Link' && parent !== 'Image' && parent !== 'Autolink') mark(node.from, node.to, linkText);
+        // A footnote definition (`[^1]: text`) parses as a link reference; its text is not a URL.
+        const footnoteDef = parent === 'LinkReference' && FOOTNOTE_DEF.test(doc.lineAt(node.from).text);
+        if (parent !== 'Link' && parent !== 'Image' && parent !== 'Autolink' && !footnoteDef) mark(node.from, node.to, linkText);
       } else if (name === 'Image') {
         const [url] = childrenNamed(node.node, ['URL']);
         // An image split across lines stays as source: a plugin replace may not cover a line break.
@@ -249,15 +295,26 @@ function build(view: EditorView, bodyStart: number, context: LivePreviewContext,
         const startLine = doc.lineAt(Math.max(node.from, from)).number;
         const endLine = doc.lineAt(Math.min(node.to, to)).number;
         const first = doc.lineAt(node.from);
-        const callout = CALLOUT_MARKER.exec(first.text);
+        const marker = CALLOUT_MARKER.exec(first.text);
+        // An unknown type is a plain quote, as in the Reading view.
+        const config = marker ? CALLOUT_TYPES[marker[1].toUpperCase()] : undefined;
+        let nest = 0;
+        for (let p = node.node.parent; p; p = p.parent) if (p.name === 'Blockquote') nest++;
         for (let n = startLine; n <= endLine; n++) {
-          all.push((callout ? calloutLine : quoteLine).range(doc.line(n).from));
+          const lineFrom = doc.line(n).from;
+          all.push((config ? calloutLines[config.tone] : quoteLine).range(lineFrom));
+          // Each line keeps its deepest level; one line decoration carries it, so the style attributes never merge.
+          if (nest && !config) quoteNest.set(lineFrom, Math.max(nest, quoteNest.get(lineFrom) ?? 0));
         }
-        if (callout && callout.index !== undefined) {
-          const markerFrom = first.from + callout.index;
-          const markerTo = markerFrom + callout[0].length;
-          if (!touchesLine(first.from)) hide(markerFrom, markerTo + trailingSpace(markerTo));
+        if (marker && config) {
+          const markerFrom = first.from + marker.index;
+          const markerTo = markerFrom + marker[0].length;
           const titleFrom = markerTo + trailingSpace(markerTo);
+          // Off the cursor the marker becomes the icon, plus the type's label when no title follows.
+          if (!touchesLine(first.from)) {
+            const hasTitle = first.to > titleFrom;
+            replaceWith(markerFrom, titleFrom, new CalloutLabelWidget(config.icon, hasTitle ? '' : config.label));
+          }
           mark(Math.min(titleFrom, first.to), first.to, calloutTitle);
         }
       } else if (name === 'QuoteMark') {
@@ -273,9 +330,20 @@ function build(view: EditorView, bodyStart: number, context: LivePreviewContext,
         if (taskMarker) {
           // Bullets fold into the checkbox; ordered markers ("1.") stay visible, as in Obsidian.
           const checked = doc.sliceString(taskMarker.from, taskMarker.to) !== '[ ]';
+          // A done task's text is struck and dimmed, as in the Reading view.
+          // Continuation lines are struck from their text, not across their indent.
+          if (checked) {
+            for (let n = doc.lineAt(taskMarker.to).number; n <= doc.lineAt(task.to).number; n++) {
+              const line = doc.line(n);
+              const start = n === doc.lineAt(taskMarker.to).number ? taskMarker.to : line.from + /^\s*/.exec(line.text)![0].length;
+              mark(start, Math.min(line.to, task.to), taskDone);
+            }
+          }
           replaceWith(isBullet ? listMark.from : taskMarker.from, taskMarker.to, new CheckboxWidget(taskMarker.from, checked));
         } else if (isBullet) {
           replaceWith(listMark.from, listMark.to, bullet);
+        } else {
+          mark(listMark.from, listMark.to, listNumber);
         }
       } else if (name === 'HorizontalRule') {
         if (touchesLine(node.from)) return;
@@ -303,6 +371,9 @@ function build(view: EditorView, bodyStart: number, context: LivePreviewContext,
       continue;
     }
 
+    // Footnote definitions read as the Reading view's footnote section: smaller and muted.
+    if (FOOTNOTE_DEF.test(line.text) && !isInCode(state, line.from)) all.push(footnoteDefLine.range(line.from));
+
     for (const match of line.text.matchAll(WIKILINK)) {
       const start = line.from + (match.index ?? 0);
       const end = start + match[0].length;
@@ -325,6 +396,12 @@ function build(view: EditorView, bodyStart: number, context: LivePreviewContext,
       const [, target, size] = match;
       if (!IMAGE_FILE.test(target)) continue;
       const src = imageSource(target, true);
+      if (src === undefined) {
+        // An image embed with no file behind it shows the Reading view's placeholder.
+        replaceWith(start, end, new MissingImageWidget(target), true);
+        continue;
+      }
+      // Still loading: the source stays until the object URL arrives.
       if (!src) continue;
       const { width } = splitImageSize(size ?? '');
       replaceWith(start, end, new ImageWidget(src, target, width), true);
@@ -371,6 +448,13 @@ function build(view: EditorView, bodyStart: number, context: LivePreviewContext,
       mark(end - 1, end, mathDelimiter);
       markTex(start + 1, match[1]);
     }
+  }
+
+  for (const [lineFrom, nest] of quoteNest) all.push(nestedQuoteLine(nest).range(lineFrom));
+
+  for (const comment of commentRanges(doc)) {
+    if (comment.to < from || comment.from > to || isInCode(state, comment.from)) continue;
+    mark(Math.max(comment.from, bodyStart), comment.to, commentText);
   }
 
   return {

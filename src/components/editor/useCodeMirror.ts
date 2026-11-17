@@ -7,6 +7,7 @@ import { tags } from '@lezer/highlight';
 import { useEffect, useRef, useCallback } from 'react';
 import { headingMatches } from '../../lib/noteUtils';
 import { Note } from '../../types';
+import { CALLOUT_TONES } from './callouts';
 import { codeDecorations } from './codeDecorations';
 import { buildMinimalReplaceChange } from './contentSync';
 import { frontmatterEnd, hiddenFrontmatter } from './hiddenFrontmatter';
@@ -37,6 +38,20 @@ function applyInlineFormat(view: EditorView, before: string, after: string, plac
 }
 
 // Warm dark palette: bg #2D2D2B, text #F0EFEC (matches --text-primary), accent #CC7D5E
+// Callout lines take their tone from callouts.ts, as the Reading view's callouts do (PreviewPane).
+function calloutTheme(isDark: boolean) {
+  const rules: Record<string, Record<string, string>> = {
+    '.cm-lp-callout': { paddingLeft: '1rem' },
+    '.cm-lp-callout-title': { fontWeight: 'var(--font-weight-content-bold)', fontSize: '0.85em', textTransform: 'uppercase', letterSpacing: '0.05em' },
+  };
+  for (const [name, tone] of Object.entries(CALLOUT_TONES)) {
+    const color = isDark ? tone.dark : tone.light;
+    rules[`.cm-lp-callout-${name}`] = { borderLeft: `3px solid ${color}`, backgroundColor: isDark ? tone.darkBg : tone.lightBg };
+    rules[`.cm-lp-callout-${name} .cm-lp-callout-title`] = { color };
+  }
+  return rules;
+}
+
 const darkTheme = EditorView.theme({
   '&': { height: '100%', backgroundColor: 'transparent', color: '#F0EFEC' },
   '.cm-content': { caretColor: '#F0EFEC', fontFamily: 'inherit', fontSize: 'inherit', lineHeight: 'inherit', padding: '2rem 2rem 3.5rem 0.375rem' },
@@ -58,23 +73,25 @@ const darkTheme = EditorView.theme({
   '.cm-lp-h5': { fontSize: '1.076em', lineHeight: '1.5' },
   '.cm-lp-h6': { lineHeight: '1.5' },
   '.cm-lp-heading': { paddingTop: '1rem' },
-  '.cm-code-line': { background: 'rgba(204,125,94,0.06)', borderLeft: '2px solid rgba(204,125,94,0.45)', padding: '0 0 0 0.85rem', boxSizing: 'border-box' },
-  '.cm-code-line-first': { paddingTop: '0.5rem', borderTopLeftRadius: '4px' },
-  '.cm-code-line-last': { paddingBottom: '0.5rem', borderBottomLeftRadius: '4px' },
-  '.cm-inline-code': { background: 'rgba(204,125,94,0.07)', borderRadius: '4px', padding: '0.05em 0.3em' },
-  '.cm-lp-quote': { borderLeft: '3px solid rgba(249,249,247,0.2)', paddingLeft: '0.9em' },
+  '.cm-code-line': { background: 'rgba(204,125,94,0.06)', borderLeft: '2px solid rgba(204,125,94,0.45)', color: '#F0EFEC' },
+  '.cm-inline-code': { background: 'rgba(204,125,94,0.10)', color: '#CC7D5E' },
+  '.cm-lp-table code': { background: 'rgba(204,125,94,0.10)', color: '#CC7D5E' },
+  '.cm-lp-table mark': { backgroundColor: 'rgba(204,125,94,0.25)', color: 'inherit', borderRadius: '2px', padding: '0 2px' },
+  // The ListMark's own highlight span sits inside the mark, so it is coloured too.
+  '.cm-lp-list-number, .cm-lp-list-number *': { color: '#F9F9F7' },
+  '.cm-lp-footnote-def, .cm-lp-comment': { color: 'rgba(249,249,247,0.6)' },
+  '.cm-lp-quote': { borderLeft: '2px solid #CC7D5E', paddingLeft: '1rem', color: 'rgba(249,249,247,0.72)' },
   '.cm-lp-wikilink': { color: '#CC7D5E', textDecoration: 'underline' },
-  '.cm-lp-bullet': { display: 'inline-block', width: '1.4em', textAlign: 'center', color: 'rgba(249,249,247,0.6)' },
+  '.cm-lp-bullet': { display: 'inline-block', width: '1.4em', textAlign: 'center', color: '#F9F9F7' },
   '.cm-lp-hr': { display: 'block', padding: '0.9em 0' },
   '.cm-lp-hr::after': { content: "''", display: 'block', borderTop: '1px solid rgba(249,249,247,0.14)' },
   '.cm-lp-checkbox': { display: 'inline-block', boxSizing: 'border-box', width: '0.95em', height: '0.95em', margin: '0 0.45em 0 0', border: '1.5px solid rgba(249,249,247,0.45)', borderRadius: '3px', verticalAlign: '-0.12em', cursor: 'pointer' },
-  '.cm-lp-checkbox-checked': { backgroundColor: '#CC7D5E', borderColor: '#CC7D5E' },
+  '.cm-lp-checkbox-checked': { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#CC7D5E', borderColor: '#CC7D5E', color: 'var(--surface-page, #F9F9F7)' },
+  '.cm-lp-task-done': { textDecoration: 'line-through', opacity: '0.45' },
   '.cm-lp-link': { color: '#CC7D5E', textDecoration: 'underline' },
   '.cm-lp-highlight': { backgroundColor: 'rgba(204,125,94,0.25)', borderRadius: '2px', padding: '0 2px' },
-  '.cm-lp-tag': { color: '#CC7D5E' },
   '.cm-lp-footnote': { color: '#CC7D5E', fontSize: '0.75em', verticalAlign: 'super', fontWeight: 'var(--font-weight-content-bold)' },
-  '.cm-lp-callout': { backgroundColor: 'rgba(249,249,247,0.04)', borderLeft: '3px solid rgba(204,125,94,0.6)', paddingLeft: '0.9em' },
-  '.cm-lp-callout-title': { fontWeight: 'var(--font-weight-content-bold)' },
+  ...calloutTheme(true),
   '.cm-lp-image': { display: 'block', padding: '0.5em 0' },
   '.cm-lp-image img': { display: 'block', maxWidth: '100%', height: 'auto', borderRadius: '4px' },
   '.cm-lp-block': { display: 'block', padding: '0.6em 0', overflowX: 'auto' },
@@ -133,11 +150,10 @@ const darkMarkdownHighlightStyle = HighlightStyle.define([
   // Matches `.prose strong` in index.css.
   { tag: tags.strong, fontWeight: 'var(--font-weight-content-bold)' },
   { tag: tags.emphasis, fontStyle: 'italic' },
-  { tag: tags.monospace, fontFamily: 'inherit', color: '#F0EFEC' },
   { tag: tags.link, color: '#CC7D5E', textDecoration: 'underline' },
-  { tag: tags.strikethrough, textDecoration: 'line-through' },
+  // Dimmed as `del` is in the Reading view (PreviewPane).
+  { tag: tags.strikethrough, textDecoration: 'line-through', opacity: '0.55' },
   { tag: [tags.processingInstruction, tags.meta], color: 'rgba(249,249,247,0.32)', fontFamily: 'inherit' },
-  { tag: tags.quote, fontStyle: 'italic', color: 'rgba(249,249,247,0.52)' },
 ]);
 
 const lightTheme = EditorView.theme({
@@ -159,23 +175,25 @@ const lightTheme = EditorView.theme({
   '.cm-lp-h5': { fontSize: '1.076em', lineHeight: '1.5' },
   '.cm-lp-h6': { lineHeight: '1.5' },
   '.cm-lp-heading': { paddingTop: '1rem' },
-  '.cm-code-line': { background: 'rgba(204,125,94,0.09)', borderLeft: '2px solid rgba(204,125,94,0.6)', padding: '0 0 0 0.85rem', boxSizing: 'border-box' },
-  '.cm-code-line-first': { paddingTop: '0.5rem', borderTopLeftRadius: '4px' },
-  '.cm-code-line-last': { paddingBottom: '0.5rem', borderBottomLeftRadius: '4px' },
-  '.cm-inline-code': { background: 'rgba(204,125,94,0.14)', borderRadius: '4px', padding: '0.05em 0.3em' },
-  '.cm-lp-quote': { borderLeft: '3px solid #2D2D2B33', paddingLeft: '0.9em' },
+  '.cm-code-line': { background: 'rgba(204,125,94,0.09)', borderLeft: '2px solid rgba(204,125,94,0.6)', color: '#2D2D2B' },
+  '.cm-inline-code': { background: 'rgba(204,125,94,0.14)', color: '#CC7D5E' },
+  '.cm-lp-table code': { background: 'rgba(204,125,94,0.14)', color: '#CC7D5E' },
+  '.cm-lp-table mark': { backgroundColor: 'rgba(204,125,94,0.25)', color: 'inherit', borderRadius: '2px', padding: '0 2px' },
+  // The ListMark's own highlight span sits inside the mark, so it is coloured too.
+  '.cm-lp-list-number, .cm-lp-list-number *': { color: '#2D2D2B' },
+  '.cm-lp-footnote-def, .cm-lp-comment': { color: '#2D2D2B99' },
+  '.cm-lp-quote': { borderLeft: '2px solid #CC7D5E', paddingLeft: '1rem', color: 'rgba(45,45,43,0.75)' },
   '.cm-lp-wikilink': { color: '#CC7D5E', textDecoration: 'underline' },
-  '.cm-lp-bullet': { display: 'inline-block', width: '1.4em', textAlign: 'center', color: '#2D2D2B99' },
+  '.cm-lp-bullet': { display: 'inline-block', width: '1.4em', textAlign: 'center', color: '#2D2D2B' },
   '.cm-lp-hr': { display: 'block', padding: '0.9em 0' },
   '.cm-lp-hr::after': { content: "''", display: 'block', borderTop: '1px solid #2D2D2B24' },
   '.cm-lp-checkbox': { display: 'inline-block', boxSizing: 'border-box', width: '0.95em', height: '0.95em', margin: '0 0.45em 0 0', border: '1.5px solid #2D2D2B73', borderRadius: '3px', verticalAlign: '-0.12em', cursor: 'pointer' },
-  '.cm-lp-checkbox-checked': { backgroundColor: '#CC7D5E', borderColor: '#CC7D5E' },
+  '.cm-lp-checkbox-checked': { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#CC7D5E', borderColor: '#CC7D5E', color: 'var(--surface-page, #F9F9F7)' },
+  '.cm-lp-task-done': { textDecoration: 'line-through', opacity: '0.45' },
   '.cm-lp-link': { color: '#CC7D5E', textDecoration: 'underline' },
   '.cm-lp-highlight': { backgroundColor: 'rgba(204,125,94,0.25)', borderRadius: '2px', padding: '0 2px' },
-  '.cm-lp-tag': { color: '#CC7D5E' },
   '.cm-lp-footnote': { color: '#CC7D5E', fontSize: '0.75em', verticalAlign: 'super', fontWeight: 'var(--font-weight-content-bold)' },
-  '.cm-lp-callout': { backgroundColor: 'rgba(45,45,43,0.04)', borderLeft: '3px solid rgba(204,125,94,0.6)', paddingLeft: '0.9em' },
-  '.cm-lp-callout-title': { fontWeight: 'var(--font-weight-content-bold)' },
+  ...calloutTheme(false),
   '.cm-lp-image': { display: 'block', padding: '0.5em 0' },
   '.cm-lp-image img': { display: 'block', maxWidth: '100%', height: 'auto', borderRadius: '4px' },
   '.cm-lp-block': { display: 'block', padding: '0.6em 0', overflowX: 'auto' },
@@ -234,11 +252,10 @@ const markdownHighlightStyle = HighlightStyle.define([
   // Matches `.prose strong` in index.css.
   { tag: tags.strong, fontWeight: 'var(--font-weight-content-bold)' },
   { tag: tags.emphasis, fontStyle: 'italic' },
-  { tag: tags.monospace, fontFamily: 'inherit', color: '#2D2D2B' },
   { tag: tags.link, color: '#CC7D5E', textDecoration: 'underline' },
-  { tag: tags.strikethrough, textDecoration: 'line-through' },
+  // Dimmed as `del` is in the Reading view (PreviewPane).
+  { tag: tags.strikethrough, textDecoration: 'line-through', opacity: '0.55' },
   { tag: [tags.processingInstruction, tags.meta], color: '#2D2D2B40', fontFamily: 'inherit' },
-  { tag: tags.quote, fontStyle: 'italic', color: '#2D2D2B80' },
 ]);
 
 // Caps the text column to a reading width. Padding stays in the base theme's .cm-content shorthand so

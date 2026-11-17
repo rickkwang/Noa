@@ -22,6 +22,7 @@ import { buildLinkIndex, getBacklinks, headingSlug, isImageSize, parseMarkdownLi
 import { stripTaskMarkers } from '../../lib/taskParser';
 import { themeSurfaces } from '../../lib/themePalette';
 import { Note, Folder, AppSettings } from '../../types';
+import { CALLOUT_TONES, CALLOUT_TYPES } from './callouts';
 import { ImageViewer } from './ImageViewer';
 import { MermaidBlock } from './MermaidBlock';
 import { canReusePreviewContextNotes } from './previewMemo';
@@ -91,6 +92,8 @@ function CodeBlock({ children, isDark, ...sourceProps }: { children: React.React
 
 function ZoomableImage({ src, alt, width, height }: { src: string; alt?: string; width?: number; height?: number }) {
   const [zoomed, setZoomed] = useState(false);
+  // Keyed by src: a new URL for the same image (attachments rebuild theirs) gets another try.
+  const [failedSrc, setFailedSrc] = useState<string>();
   const thumbRef = useRef<HTMLImageElement>(null);
   // The thumbnail grows into the viewer and shrinks back (index.css, noa-image-preview). Only one element may hold
   // the name at a time, and several thumbnails can be on the page, so the thumbnail carries it only while it morphs.
@@ -111,6 +114,8 @@ function ZoomableImage({ src, alt, width, height }: { src: string; alt?: string;
     });
   }, []);
   const close = useCallback(() => morph(false), [morph]);
+  // A broken image shows its alt text in the missing-image placeholder (also Live Preview's), not nothing.
+  if (failedSrc === src) return <span className="noa-image-missing">[{alt || 'Image failed to load'}]</span>;
   // height goes in style: Tailwind preflight's `img { height: auto }` overrides the height attribute.
   return (
     <>
@@ -123,7 +128,7 @@ function ZoomableImage({ src, alt, width, height }: { src: string; alt?: string;
         className="max-w-full"
         style={{ display: 'block', cursor: 'zoom-in', ...(height ? { height, objectFit: 'contain' } : {}) }}
         onClick={() => morph(true)}
-        onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+        onError={() => setFailedSrc(src)}
       />
       {zoomed && <ImageViewer src={src} alt={alt} onClose={close} />}
     </>
@@ -207,8 +212,8 @@ function remarkTag() {
 // GFM only counts `- [ ]` as a task when text follows the marker, so a bare
 // `- [ ]` — the slot a template leaves to be filled in, or the line list
 // continuation just created — rendered as a bullet reading "[ ]". Show it as
-// the empty checkbox the writer meant, as Obsidian does. Preview checkboxes are
-// display-only, so this cannot shift which source line a toggle writes to.
+// the empty checkbox the writer meant, as Obsidian does. A toggle writes to the
+// item's source line, which this does not change.
 function remarkEmptyTask() {
   return (tree: Root) => {
     visit(tree, 'listItem', (node: ListItem) => {
@@ -288,6 +293,12 @@ function rehypeSourceLines({ lineOffset, sourceLines }: { lineOffset: number; so
       Object.assign(node.properties, properties);
       return node;
     });
+    // Task items carry their own source line, so a click on the checkbox can toggle it.
+    visit(tree, 'element', (node) => {
+      const classes = node.properties.className;
+      if (node.tagName !== 'li' || !node.position || !Array.isArray(classes) || !classes.includes('task-list-item')) return;
+      node.properties['data-task-line'] = sourceLines[lineOffset + node.position.start.line - 1]?.start;
+    });
   };
 }
 
@@ -340,49 +351,9 @@ interface PreviewPaneProps {
   lineJumpRequest?: { noteId: string; lineIndex: number; requestId: number } | null;
   onLineJumpHandled?: (requestId: number) => void;
   scrollContainerRef?: React.RefObject<HTMLDivElement | null>;
+  /** Toggles the task on this 0-based source line; left out where the note can't be written (print, read-only). */
+  onToggleTask?: (line: number) => void;
 }
-
-// Three tones, drawn from the app palette (ink / gold / coral) rather than a
-// per-type colour scale. Backgrounds are tints of the tone itself, so a callout
-// never introduces a hue the rest of the app doesn't already use. The gold and
-// coral get a lightened variant for dark mode, where the light-mode value fails
-// against #2D2D2B.
-const CALLOUT_TONES = {
-  neutral: { light: '#2D2D2B', dark: '#F0EFEC', lightBg: 'rgba(45,45,43,0.04)',   darkBg: 'rgba(249,249,247,0.05)' },
-  warn:    { light: '#A26721', dark: '#C9913F', lightBg: 'rgba(162,103,33,0.07)', darkBg: 'rgba(201,145,63,0.09)'  },
-  alert:   { light: '#CC7D5E', dark: '#D8907A', lightBg: 'rgba(204,125,94,0.08)', darkBg: 'rgba(216,144,122,0.10)' },
-} as const;
-
-// Callout type config — type names match Obsidian's callout spec
-// https://help.obsidian.md/Editing+and+formatting/Callouts
-// Icons are single-colour glyphs; emoji would be the only colour glyphs in the app.
-const CALLOUT_TYPES: Record<string, { tone: keyof typeof CALLOUT_TONES; icon: string; label: string }> = {
-  NOTE:      { tone: 'neutral', icon: 'ℹ', label: 'Note' },
-  INFO:      { tone: 'neutral', icon: 'ℹ', label: 'Info' },
-  TIP:       { tone: 'neutral', icon: '✦', label: 'Tip' },
-  HINT:      { tone: 'neutral', icon: '✦', label: 'Hint' },
-  SUCCESS:   { tone: 'neutral', icon: '✓', label: 'Success' },
-  CHECK:     { tone: 'neutral', icon: '✓', label: 'Check' },
-  DONE:      { tone: 'neutral', icon: '✓', label: 'Done' },
-  WARNING:   { tone: 'warn',    icon: '⚠', label: 'Warning' },
-  WARN:      { tone: 'warn',    icon: '⚠', label: 'Warning' },
-  ATTENTION: { tone: 'warn',    icon: '⚠', label: 'Attention' },
-  CAUTION:   { tone: 'warn',    icon: '⚠', label: 'Caution' },
-  IMPORTANT: { tone: 'alert',   icon: '★', label: 'Important' },
-  DANGER:    { tone: 'alert',   icon: '‼', label: 'Danger' },
-  ERROR:     { tone: 'alert',   icon: '✖', label: 'Error' },
-  BUG:       { tone: 'alert',   icon: '⊗', label: 'Bug' },
-  EXAMPLE:   { tone: 'neutral', icon: '▤', label: 'Example' },
-  QUOTE:     { tone: 'neutral', icon: '❝', label: 'Quote' },
-  CITE:      { tone: 'neutral', icon: '❝', label: 'Cite' },
-  QUESTION:  { tone: 'neutral', icon: '?', label: 'Question' },
-  FAQ:       { tone: 'neutral', icon: '?', label: 'FAQ' },
-  HELP:      { tone: 'neutral', icon: '?', label: 'Help' },
-  ABSTRACT:  { tone: 'neutral', icon: '≡', label: 'Abstract' },
-  SUMMARY:   { tone: 'neutral', icon: '≡', label: 'Summary' },
-  TLDR:      { tone: 'neutral', icon: '≡', label: 'TL;DR' },
-  TODO:      { tone: 'neutral', icon: '☑', label: 'Todo' },
-};
 
 function extractTextFromNode(node: React.ReactNode): string {
   if (typeof node === 'string') return node;
@@ -521,8 +492,9 @@ function CalloutBlockquote({ children, isDark, ...sourceProps }: { children: Rea
 
       {/* Body — hidden when collapsed */}
       {!isCollapsed && hasBody && (
-        <div style={{ padding: '0 1rem 0.75rem' }}>
-          {restOfFirst && <div style={{ margin: 0 }}>{restOfFirst}</div>}
+        // The header already spaces the body from the title; prose's paragraph margin would double it.
+        <div data-callout-body="" className="[&>:first-child]:mt-0 [&>:last-child]:mb-0 [&>:first-child>pre]:mt-0 [&>:last-child>pre]:mb-0" style={{ padding: '0 1rem 0.75rem' }}>
+          {restOfFirst}
           {restChildren}
         </div>
       )}
@@ -567,6 +539,8 @@ interface NoteMarkdownBodyProps {
   /** Print rendering: keep chunking but skip content-visibility (Chromium can
    *  omit content-visibility:auto subtrees from the printed page). */
   printMode?: boolean;
+  /** Top-level note only: embeds render another note's source. */
+  onToggleTask?: (line: number) => void;
 }
 
 const NoteMarkdownBody = React.memo(function NoteMarkdownBody({
@@ -581,6 +555,7 @@ const NoteMarkdownBody = React.memo(function NoteMarkdownBody({
   depth,
   visitedIds,
   printMode,
+  onToggleTask,
 }: NoteMarkdownBodyProps) {
   const componentNotesRef = useRef(allNotes);
   const componentNotes = canReusePreviewContextNotes(componentNotesRef.current, allNotes, note.id)
@@ -806,7 +781,7 @@ const NoteMarkdownBody = React.memo(function NoteMarkdownBody({
         }
         if (!src || src === 'note-attachment://missing') {
           return (
-            <span className="text-xs italic px-2 py-1" style={{ color: isDark ? 'rgba(249,249,247,0.35)' : 'rgba(45,45,43,0.4)', border: '1px dashed var(--divider-subtle, #E6E2DA)' }}>
+            <span className="noa-image-missing">
               [{alt ?? 'Attachment not found'}]
             </span>
           );
@@ -901,15 +876,17 @@ const NoteMarkdownBody = React.memo(function NoteMarkdownBody({
       tr: ({ children }) => (
         <tr style={{ borderBottom: '1px solid var(--divider-subtle, #E6E2DA)' }}>{children}</tr>
       ),
-      th: ({ children }) => (
-        <th style={{ padding: '0.5rem 0.75rem', textAlign: 'left', fontWeight: 'var(--font-weight-content-bold)', borderTop: '1px solid var(--divider-subtle, #E6E2DA)', borderBottom: '1px solid var(--divider-subtle, #E6E2DA)', borderLeft: '1px solid var(--divider-subtle, #E6E2DA)', borderRight: '1px solid var(--divider-subtle, #E6E2DA)', color: isDark ? '#F9F9F7' : '#2D2D2B', whiteSpace: 'nowrap' }}>{children}</th>
+      th: ({ children, style }) => (
+        <th style={{ ...style, padding: '0.5rem 0.75rem', textAlign: style?.textAlign ?? 'left', fontWeight: 'var(--font-weight-content-bold)', borderTop: '1px solid var(--divider-subtle, #E6E2DA)', borderBottom: '1px solid var(--divider-subtle, #E6E2DA)', borderLeft: '1px solid var(--divider-subtle, #E6E2DA)', borderRight: '1px solid var(--divider-subtle, #E6E2DA)', color: isDark ? '#F9F9F7' : '#2D2D2B', whiteSpace: 'nowrap' }}>{children}</th>
       ),
-      td: ({ children }) => (
-        <td style={{ padding: '0.45rem 0.75rem', verticalAlign: 'top', borderTop: '1px solid var(--divider-subtle, #E6E2DA)', borderLeft: '1px solid var(--divider-subtle, #E6E2DA)', borderRight: '1px solid var(--divider-subtle, #E6E2DA)', color: isDark ? '#F9F9F7' : '#2D2D2B' }}>{children}</td>
+      td: ({ children, style }) => (
+        <td style={{ ...style, padding: '0.45rem 0.75rem', verticalAlign: 'top', borderTop: '1px solid var(--divider-subtle, #E6E2DA)', borderLeft: '1px solid var(--divider-subtle, #E6E2DA)', borderRight: '1px solid var(--divider-subtle, #E6E2DA)', color: isDark ? '#F9F9F7' : '#2D2D2B' }}>{children}</td>
       ),
       li: ({ children, className, ...props }) => {
         const isTask = className?.includes('task-list-item');
         if (!isTask) return <li className={className} {...props}>{children}</li>;
+        const taskLine = (props as Record<string, unknown>)['data-task-line'];
+        const toggle = onToggleTask && typeof taskLine === 'number' ? () => onToggleTask(taskLine) : undefined;
         // Extract checked state from the GFM checkbox. A tight list puts it
         // directly in the <li>; a loose one (items separated by blank lines)
         // leaves it inside the item's first <p>. Missing the second case drew
@@ -933,32 +910,47 @@ const NoteMarkdownBody = React.memo(function NoteMarkdownBody({
         }
         const isChecked = inputEl?.props?.checked ?? false;
         return (
-          <li className={className} style={{ listStyle: 'none', display: 'flex', alignItems: 'flex-start', gap: '8px', marginLeft: '-1.25rem' }} {...props}>
+          // Bullet and indent for task items live in index.css. The li stays a list item, so an ordered task keeps its
+          // number, as in Live Preview; the row is laid out by the div inside it.
+          <li className={className} {...props}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.45em' }}>
+            {/* Same box as Live Preview's .cm-lp-checkbox (useCodeMirror.ts). */}
             <span
+              role="checkbox"
+              aria-checked={isChecked}
+              aria-disabled={!toggle}
+              tabIndex={toggle ? 0 : undefined}
+              onClick={toggle}
+              onKeyDown={toggle ? (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggle(); } } : undefined}
+              className={toggle ? 'noa-task-checkbox' : undefined}
               style={{
+                cursor: toggle ? 'pointer' : undefined,
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                width: '12px',
-                height: '12px',
-                minWidth: '12px',
-                border: `1.25px solid ${isDark ? 'rgba(249,249,247,0.4)' : 'rgba(45,45,43,0.35)'}`,
-                marginTop: '4px',
+                boxSizing: 'border-box',
+                width: '0.95em',
+                height: '0.95em',
+                minWidth: '0.95em',
+                border: `1.5px solid ${isChecked ? '#CC7D5E' : isDark ? 'rgba(249,249,247,0.45)' : 'rgba(45,45,43,0.45)'}`,
+                borderRadius: '3px',
+                marginTop: 'calc((1lh - 0.95em) / 2)',
                 backgroundColor: isChecked ? '#CC7D5E' : 'transparent',
               }}
             >
               {isChecked && (
-                <svg width="8" height="6" viewBox="0 0 9 7" fill="none">
+                <svg width="70%" height="70%" viewBox="0 0 9 7" fill="none">
                   <path d="M1 3L3.5 5.5L8 1" stroke={themeSurfaces(isDark).primary} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
                 </svg>
               )}
             </span>
             <span className="noa-task-text" style={{ opacity: isChecked ? 0.45 : 1, textDecoration: isChecked ? 'line-through' : 'none' }}>{rest}</span>
+            </div>
           </li>
         );
       },
     };
-  }, [isDark, objectUrls, onNavigateToNoteById, onNavigateToNoteLegacy, componentNotes, folders, linkIndex, note.id, note.folder, depth, visitedIds, scrollContainerRef]);
+  }, [isDark, objectUrls, onNavigateToNoteById, onNavigateToNoteLegacy, componentNotes, folders, linkIndex, note.id, note.folder, depth, visitedIds, scrollContainerRef, onToggleTask]);
 
   // Chunk only the top-level note: embeds render inside a <span> (see
   // NoteEmbed), where block wrappers would be invalid, and embedded sections
@@ -1118,6 +1110,7 @@ export const PreviewPane = React.memo(function PreviewPane({
   lineJumpRequest,
   onLineJumpHandled,
   scrollContainerRef,
+  onToggleTask,
 }: PreviewPaneProps) {
   const internalScrollRef = useRef<HTMLDivElement>(null);
   const scrollRef = scrollContainerRef ?? internalScrollRef;
@@ -1147,7 +1140,7 @@ export const PreviewPane = React.memo(function PreviewPane({
     >
       <div className="flex-1">
         <div
-          className={`w-full h-full prose prose-sm max-w-none prose-headings:font-bold prose-a:underline prose-a:underline-offset-2 prose-code:px-1 prose-code:rounded-sm prose-pre:rounded-none prose-code:before:content-none prose-code:after:content-none ${
+          className={`w-full h-full prose prose-sm max-w-none prose-headings:font-bold prose-a:underline prose-a:underline-offset-2 prose-code:px-1 prose-code:rounded-sm prose-pre:rounded-[4px] prose-code:before:content-none prose-code:after:content-none ${
             isDark
               ? 'text-[var(--ink-on-dark,#F9F9F7)] prose-headings:text-[var(--ink-on-dark,#F9F9F7)] prose-p:text-[var(--ink-on-dark,#F9F9F7)] prose-li:text-[var(--ink-on-dark,#F9F9F7)] prose-em:text-[var(--ink-on-dark,#F9F9F7)] prose-blockquote:text-[var(--ink-on-dark,#F9F9F7)] prose-ol:text-[var(--ink-on-dark,#F9F9F7)] prose-ul:text-[var(--ink-on-dark,#F9F9F7)] prose-a:text-[var(--accent-color,#CC7D5E)] prose-pre:text-[var(--ink-on-dark,#F9F9F7)] prose-code:text-[var(--accent-color,#CC7D5E)] prose-code:bg-[color-mix(in_srgb,var(--accent-color,#CC7D5E)_10%,transparent)] prose-pre:[&_code]:bg-transparent prose-pre:[&_code]:text-[var(--ink-on-dark,#F9F9F7)] prose-hr:border-[var(--divider-subtle)] prose-th:text-[var(--ink-on-dark,#F9F9F7)] prose-td:text-[var(--ink-on-dark,#F9F9F7)]'
               : 'text-[var(--text-primary,#2D2D2B)] prose-headings:text-[var(--text-primary,#2D2D2B)] prose-a:text-[var(--accent-color,#CC7D5E)] prose-pre:text-[var(--text-primary,#2D2D2B)] prose-code:text-[var(--accent-color,#CC7D5E)] prose-code:bg-[color-mix(in_srgb,var(--accent-color,#CC7D5E)_15%,transparent)] prose-pre:[&_code]:bg-transparent prose-pre:[&_code]:text-[var(--text-primary,#2D2D2B)]'
@@ -1169,6 +1162,7 @@ export const PreviewPane = React.memo(function PreviewPane({
             depth={0}
             visitedIds={visitedIds}
             printMode={printMode}
+            onToggleTask={printMode ? undefined : onToggleTask}
           />
         </div>
       </div>

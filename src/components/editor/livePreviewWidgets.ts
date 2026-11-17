@@ -32,6 +32,7 @@ export class CheckboxWidget extends WidgetType {
     el.className = this.checked ? 'cm-lp-checkbox cm-lp-checkbox-checked' : 'cm-lp-checkbox';
     el.setAttribute('role', 'checkbox');
     el.setAttribute('aria-checked', String(this.checked));
+    if (this.checked) el.innerHTML = '<svg width="70%" height="70%" viewBox="0 0 9 7" fill="none" aria-hidden="true"><path d="M1 3L3.5 5.5L8 1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     // mousedown, not click: a click would first move the caret into the hidden markup.
     el.addEventListener('mousedown', (e) => {
       e.preventDefault();
@@ -39,6 +40,37 @@ export class CheckboxWidget extends WidgetType {
       // Only the space or x inside "[ ]" changes; the rest of the line is untouched.
       view.dispatch({ changes: { from: this.pos + 1, to: this.pos + 2, insert: this.checked ? ' ' : 'x' } });
     });
+    return el;
+  }
+}
+
+// A callout's "[!type]" off the cursor: its icon, and the type's label when the callout has no title.
+export class CalloutLabelWidget extends WidgetType {
+  constructor(readonly icon: string, readonly label: string) { super(); }
+  eq(other: CalloutLabelWidget) { return other.icon === this.icon && other.label === this.label; }
+  toDOM(view: EditorView) {
+    const el = document.createElement('span');
+    el.className = 'cm-lp-callout-title cm-lp-callout-label';
+    el.textContent = this.label ? `${this.icon} ${this.label}` : `${this.icon} `;
+    editWidgetOnMouseDown(el, view, () => 0);
+    return el;
+  }
+}
+
+// The Reading view's placeholder for an image that is missing or fails to load.
+function missingImage(label: string) {
+  const el = document.createElement('span');
+  el.className = 'noa-image-missing';
+  el.textContent = `[${label || 'Image failed to load'}]`;
+  return el;
+}
+
+export class MissingImageWidget extends WidgetType {
+  constructor(readonly label: string) { super(); }
+  eq(other: MissingImageWidget) { return other.label === this.label; }
+  toDOM(view: EditorView) {
+    const el = missingImage(this.label);
+    editWidgetOnMouseDown(el, view, () => 1);
     return el;
   }
 }
@@ -55,7 +87,7 @@ export class ImageWidget extends WidgetType {
     if (this.width) img.style.width = `${this.width}px`;
     // A broken image falls back to its alt text rather than a broken-image icon.
     img.addEventListener('error', () => {
-      wrap.textContent = this.alt || 'image';
+      wrap.replaceChildren(missingImage(this.alt));
     });
     wrap.appendChild(img);
     // Inside the "![" puts the caret in the source, which reveals it, as clicking an embed does in Obsidian.
@@ -82,7 +114,7 @@ export class InlineMathWidget extends WidgetType {
     const el = document.createElement('span');
     el.className = 'cm-lp-math';
     // KaTeX escapes its input and marks bad TeX inline instead of throwing.
-    el.innerHTML = katex.renderToString(this.tex, { throwOnError: false });
+    el.innerHTML = katex.renderToString(this.tex, { throwOnError: false, errorColor: '#CC7D5E' });
     if (view) editWidgetOnMouseDown(el, view, () => 1);
     return el;
   }
