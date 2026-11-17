@@ -840,13 +840,14 @@ export async function scanDirectory(
   rootHandle: FileSystemDirectoryHandle,
   folders: Folder[],
   options?: ScanDirectoryOptions
-): Promise<{ notes: Note[]; folders: Folder[]; newFolders: Folder[]; manifestIds: Set<string> }> {
+): Promise<{ notes: Note[]; folders: Folder[]; newFolders: Folder[]; manifestIds: Set<string>; stats: Map<string, string> }> {
   const manifest = await readVaultManifest(rootHandle);
   const notes: Note[] = [];
   const scannedFolders: Folder[] = [];
   const newFolders: Folder[] = [];
   const attachmentsByNoteId = new Map<string, Attachment[]>();
   const imageFiles = new Map<string, FileSystemFileHandle>();
+  const stats = new Map<string, string>();
   // Folder names aren't unique across ownership domains: only vault folders may
   // be reused for a disk directory; a same-named Noa folder stays a distinct row.
   const allFolders = folders.filter((folder) => folder.origin === 'vault');
@@ -861,9 +862,16 @@ export async function scanDirectory(
     for await (const [name, handle] of dir.entries()) {
       if (name.startsWith('.')) continue;
       const segments = [...path, name];
-      if (isDirectoryHandle(handle)) await readImageHandles(handle, segments, depth + 1);
-      else if (isFileHandle(handle) && inferAttachmentMimeType({ name, type: '' }).startsWith('image/')) {
-        imageFiles.set(segments.join('/'), handle);
+      const key = segments.join('/');
+      if (isDirectoryHandle(handle)) {
+        stats.set(`${key}/`, '');
+        await readImageHandles(handle, segments, depth + 1);
+      } else if (isFileHandle(handle)) {
+        const file = await handle.getFile();
+        stats.set(key, `${file.lastModified}:${file.size}`);
+        if (inferAttachmentMimeType({ name, type: '' }).startsWith('image/')) {
+          imageFiles.set(key, handle);
+        }
       }
     }
   }
@@ -879,6 +887,8 @@ export async function scanDirectory(
       if (name.startsWith('.')) continue;
       if (isFileHandle(handle) && name.endsWith('.md')) {
         const file = await handle.getFile();
+        // Record stat before reading bytes so mid-scan external writes remain detectable on the next poll.
+        stats.set(currentPathKey, `${file.lastModified}:${file.size}`);
         const exactText = await readUtf8TextPreservingBom(file);
         const text = exactText.startsWith('\uFEFF') ? exactText.slice(1) : exactText;
         const { meta, rawBlock, content, eol } = parseFrontMatter(text);
@@ -926,6 +936,7 @@ export async function scanDirectory(
           ...(eol ? { rawFrontmatter: preservedFrontmatter, frontmatterEol: eol } : {}),
         });
       } else if (isDirectoryHandle(handle)) {
+        stats.set(`${currentPathKey}/`, '');
         if (name === 'attachments') {
           await readImageHandles(handle, currentPath, depth + 1);
           // Noa layout: attachments/{noteId}/{uuid}-{filename}; both must look like UUIDs.
@@ -1017,5 +1028,5 @@ export async function scanDirectory(
   // Note ids the manifest tracked when the scan started: any of these whose
   // file is now missing was deleted externally (see mergeScannedNotes).
   const manifestIds = new Set(Object.values(manifest.notes).filter((entry) => !entry.pendingCreate).map((entry) => entry.id));
-  return { notes, folders: scannedFolders, newFolders, manifestIds };
+  return { notes, folders: scannedFolders, newFolders, manifestIds, stats };
 }

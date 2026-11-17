@@ -1,6 +1,6 @@
 import { BackupHealthStatus } from '../types';
 
-export interface BackupHealth {
+interface BackupHealth {
   status: BackupHealthStatus;
   daysSinceExport: number | null;
   lastExportAt: string | null;

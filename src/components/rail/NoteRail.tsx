@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { STORAGE_KEYS } from '../../constants/storageKeys';
 import { lsGetBoolean, lsGetJson, lsSetBoolean, lsSetJson } from '../../lib/safeLocalStorage';
 import { GlobalTask, Note } from '../../types';
@@ -45,7 +45,7 @@ function usePersistedCollapse(key: string): [boolean, () => void] {
  * in the editor scroller's right margin (the text gives way, the scrollbar stays at the window edge), is shown
  * and hidden from the titlebar in one frame, and each card collapses from its own header.
  */
-export function NoteRail({ notes, tasks, activeNoteId, searchQuery, dateFormat, onOpenDailyNote, onSearchQuery, onSearchTag, overlay = false, onDismiss }: NoteRailProps) {
+export const NoteRail = memo(function NoteRail({ notes, tasks, activeNoteId, searchQuery, dateFormat, onOpenDailyNote, onSearchQuery, onSearchTag, overlay = false, onDismiss }: NoteRailProps) {
   const asideRef = useRef<HTMLElement>(null);
   // Flat cards sit edge to edge, divided by a rule, so there's no gap to account for in a drag.
   const gap = overlay ? 0 : GAP;
@@ -237,4 +237,4 @@ export function NoteRail({ notes, tasks, activeNoteId, searchQuery, dateFormat, 
       )}
     </aside>
   );
-}
+});

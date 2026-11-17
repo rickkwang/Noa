@@ -63,16 +63,8 @@ export default function SettingsModal({
     // remembered tab; the modal remounts per open, so this only steers that one.
     if (initialTab) return initialTab;
     const saved = lsGet(STORAGE_KEYS.SETTINGS_ACTIVE_TAB);
-    // Maps tab ids saved by earlier layouts to their current equivalents.
-    const legacyMap: Record<string, SettingsTab> = {
-      data: 'workspace',
-      updates: 'about',
-      editor: 'general',
-      backup: 'data',
-    };
-    const mapped = saved ? (legacyMap[saved] ?? saved) : null;
     const validTabs = SETTINGS_TABS.map((tab) => tab.id);
-    return mapped && validTabs.includes(mapped as SettingsTab) ? (mapped as SettingsTab) : 'general';
+    return saved && validTabs.includes(saved as SettingsTab) ? (saved as SettingsTab) : 'general';
   });
   const [mounted, setMounted] = useState(false);
   const [diagnosticsState, setDiagnosticsState] = useState<'idle' | 'exporting' | 'success' | 'error'>('idle');

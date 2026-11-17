@@ -12,7 +12,7 @@ interface FileSyncDiagnostics {
   handleName: string | null;
 }
 
-export interface DiagnosticsPayload {
+interface DiagnosticsPayload {
   generatedAt: string;
   appVersion: string;
   backup: {

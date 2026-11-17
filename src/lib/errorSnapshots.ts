@@ -5,7 +5,7 @@ import { lsGetJson, lsSetJson } from './safeLocalStorage';
 const KEY = STORAGE_KEYS.ERROR_SNAPSHOTS;
 const MAX = 20;
 
-export interface ErrorSnapshot {
+interface ErrorSnapshot {
   at: string;
   operation: string;
   code: AppErrorCode;

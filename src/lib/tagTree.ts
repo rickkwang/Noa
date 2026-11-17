@@ -26,7 +26,7 @@ const similarityKey = (path: string) => {
 
 const byName = (a: TagNode, b: TagNode) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
 
-export function buildTagTree(notes: Note[]): TagNode[] {
+export function buildTagTree(notes: Pick<Note, 'id' | 'tags'>[]): TagNode[] {
   const nodes = new Map<string, TagNode & { noteIds: Set<string>; ownIds: Set<string> }>();
   const roots: TagNode[] = [];
 

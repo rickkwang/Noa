@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { useOutgoingLinks } from '../../hooks/useOutgoingLinks';
 import { Note, Folder } from '../../types';
 import { LinkNoNoteState, LinkRow, LinkSectionHeader, linkSubtitle } from './LinkList';
@@ -10,7 +11,7 @@ interface OutgoingLinksPanelProps {
   onNavigateToNoteById: (id: string) => void;
 }
 
-export function OutgoingLinksPanel({ activeNote, notes, folders, onNavigateToNoteById }: OutgoingLinksPanelProps) {
+export const OutgoingLinksPanel = memo(function OutgoingLinksPanel({ activeNote, notes, folders, onNavigateToNoteById }: OutgoingLinksPanelProps) {
   const { resolved, unresolvedTitles } = useOutgoingLinks(activeNote, notes, folders);
 
   // "Links" is always on the page, count and all — a note with none isn't an
@@ -59,4 +60,4 @@ export function OutgoingLinksPanel({ activeNote, notes, folders, onNavigateToNot
       )}
     </div>
   );
-}
+});

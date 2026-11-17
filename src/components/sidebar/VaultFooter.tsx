@@ -40,7 +40,7 @@ function syncLabel(status: SyncStatus, lastSyncAt?: string | null): string {
 }
 
 /** Shared by the gear and the Calendar/Tags toggles. Swaps the colour class, not an inline style: ThemeInjector's !important rules would beat it. */
-export const footerIconButton = (active = false) =>
+const footerIconButton = (active = false) =>
   `p-1.5 shrink-0 rounded-lg noa-sidebar-hover-surface ${active ? 'text-[#CC7D5E]' : 'text-[var(--sidebar-text,#52514E)] hover:text-[#2D2D2B]'} noa-press transition-colors cursor-pointer`;
 
 const DOT_CLASS: Record<SyncStatus, string> = {

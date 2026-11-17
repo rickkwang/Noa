@@ -4,7 +4,7 @@ import { getFolderParentPath } from '../../lib/pathUtils';
 import { Folder as FolderType } from '../../types';
 import { ChevronRight, FileText, Plus, Trash2, Folder, FolderOpen, FolderPlus } from '@/src/lib/icons';
 
-export interface FileNodeProps {
+interface FileNodeProps {
   name: string;
   isFolder?: boolean;
   showFolderChevron?: boolean;

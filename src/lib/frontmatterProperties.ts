@@ -119,7 +119,7 @@ export function parseProperties(block: string): FrontmatterProperty[] {
 
 const RESERVED_WORDS = /^(?:true|false|yes|no|on|off|null|~)$/i;
 
-export function yamlScalar(value: string): string {
+function yamlScalar(value: string): string {
   if (value === '') return '""';
   const needsQuotes = /^[\s\-?:,[\]{}#&*!|>'"%@`]/.test(value)
     || /\s$/.test(value)

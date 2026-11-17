@@ -1,7 +1,7 @@
 // Colours LaTeX source the way Obsidian does: its editor runs CodeMirror 5's stex mode inside `$…$` and `$$…$$`.
 // These are that mode's math-mode rules; operators, spaces and anything unrecognised stay uncoloured.
 export type TexTokenType = 'command' | 'variable' | 'number' | 'bracket' | 'comment';
-export type TexToken = { from: number; to: number; type: TexTokenType };
+type TexToken = { from: number; to: number; type: TexTokenType };
 
 const RULES: [RegExp, TexTokenType | null][] = [
   [/^\\[a-zA-Z@]+/, 'command'],

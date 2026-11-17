@@ -33,7 +33,7 @@ export function inferAttachmentMimeType(file: Pick<File, 'name' | 'type'>): stri
   return 'application/octet-stream';
 }
 
-export function canDecodeBase64(value: string): boolean {
+function canDecodeBase64(value: string): boolean {
   const trimmed = value.trim();
   if (!trimmed) return false;
   try {

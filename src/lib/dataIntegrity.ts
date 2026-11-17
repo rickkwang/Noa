@@ -1,6 +1,6 @@
 import { Attachment, Folder, Note } from '../types';
 
-export const REQUIRED_NOTE_FIELDS = ['id', 'title', 'content', 'createdAt', 'updatedAt'] as const;
+const REQUIRED_NOTE_FIELDS = ['id', 'title', 'content', 'createdAt', 'updatedAt'] as const;
 
 interface IntegrityIssue {
   level: 'error' | 'warning';

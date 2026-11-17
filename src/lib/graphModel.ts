@@ -1,9 +1,9 @@
 import { Folder, Note } from '../types';
 import { buildLinkIndex, normalizeLinkKey, resolveLinkTarget } from './noteUtils';
 
-export type GraphModelNote = Pick<Note, 'id' | 'title' | 'links' | 'tags' | 'folder' | 'createdAt'>;
+type GraphModelNote = Pick<Note, 'id' | 'title' | 'links' | 'tags' | 'folder' | 'createdAt'>;
 
-export interface GraphModelNode {
+interface GraphModelNode {
   id: string;
   title: string;
   degree: number;
@@ -19,13 +19,13 @@ export interface GraphGroup {
   color: string;
 }
 
-export interface GraphModelLink {
+interface GraphModelLink {
   source: string;
   target: string;
   bidirectional: boolean;
 }
 
-export interface GraphModelOptions {
+interface GraphModelOptions {
   activeNoteId?: string;
   hideIsolated?: boolean;
   localDepth?: number;
@@ -36,7 +36,7 @@ export interface GraphModelOptions {
   showUnresolved?: boolean;
 }
 
-export interface GraphModel {
+interface GraphModel {
   nodes: GraphModelNode[];
   links: GraphModelLink[];
   stats: {

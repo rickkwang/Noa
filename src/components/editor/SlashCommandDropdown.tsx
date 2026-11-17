@@ -14,7 +14,7 @@ export interface SlashCommand {
   insert: string; // text to insert; {cursor} marks cursor position
 }
 
-export const SLASH_COMMANDS: SlashCommand[] = [
+const SLASH_COMMANDS: SlashCommand[] = [
   { id: 'h1',     label: 'Heading 1',   description: 'Large section heading',  insert: '# '          },
   { id: 'h2',     label: 'Heading 2',   description: 'Medium section heading', insert: '## '         },
   { id: 'h3',     label: 'Heading 3',   description: 'Small section heading',  insert: '### '        },

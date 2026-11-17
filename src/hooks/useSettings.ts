@@ -62,7 +62,7 @@ function isUserTemplate(value: unknown): boolean {
   return ['id', 'name', 'content', 'createdAt'].every((key) => typeof value[key] === 'string');
 }
 
-export interface LoadedSettings {
+interface LoadedSettings {
   settings: AppSettings;
   /** False when the existing value could not be read safely. */
   canPersist: boolean;

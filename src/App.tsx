@@ -930,7 +930,11 @@ export default function App() {
     })();
   }, [discardDeletedNotes, handleRestoreNotes, handleSidebarSelectNote]);
 
-  const workspaceNoteIds = useMemo(() => new Set(workspaceNotes.map((note) => note.id)), [workspaceNotes]);
+  const workspaceNoteIdKey = workspaceNotes.map((note) => note.id).join('\0');
+  const workspaceNoteIds = useMemo(
+    () => new Set(workspaceNoteIdKey ? workspaceNoteIdKey.split('\0') : []),
+    [workspaceNoteIdKey],
+  );
   const navigateHistory = useCallback((dir: -1 | 1) => {
     noteHistory.go(dir, workspaceNoteIds, handleSidebarSelectNote);
   }, [noteHistory, workspaceNoteIds, handleSidebarSelectNote]);
@@ -984,6 +988,92 @@ export default function App() {
     onNavigateHistory: navigateHistory,
     onCaptureWindow: windowCapture.isAvailable ? () => { void captureWindow(); } : undefined,
   });
+
+  const topBarNoteHistory = useMemo(
+    () => (isMobile ? undefined : { history: noteHistory, liveIds: workspaceNoteIds, navigate: navigateHistory }),
+    [isMobile, noteHistory, workspaceNoteIds, navigateHistory],
+  );
+  const handleToggleRightPanel = useCallback(
+    () => setIsRightPanelOpen((open) => !open),
+    [setIsRightPanelOpen],
+  );
+  const handleToggleNoteRailOverlay = useCallback(
+    () => setIsNoteRailOverlayOpen((open) => !open),
+    [],
+  );
+  const handleCloseSearch = useCallback(() => {
+    setSearchQuery('');
+    setIsSearchOpen(false);
+  }, []);
+  const handleSearchBlur = useCallback(() => {
+    if (searchQuery) return;
+    setIsSearchOpen(false);
+  }, [searchQuery]);
+  const handleClearSearch = useCallback(() => setSearchQuery(''), []);
+  const handleOpenWorkspaceSettings = useCallback(() => {
+    setSettingsInitialTab('workspace');
+    setIsSettingsOpen(true);
+  }, []);
+  const handleOpenGeneralSettings = useCallback(() => {
+    setSettingsInitialTab(undefined);
+    setIsSettingsOpen(true);
+  }, []);
+  const sidebarVault = useMemo(() => ({
+    workspaceName,
+    vaultName: fsHandle?.name ?? null,
+    syncStatus,
+    lastSyncAt: fsLastSyncAt,
+    syncError: fsSyncError,
+    busy: vaultActionBusy,
+    // Undefined on browsers without the File System Access API, so
+    // the menu drops the vault actions instead of offering dead ones.
+    onConnectVault: canPickVaultFolder
+      ? () => { void handleConnectVaultFolder(); }
+      : undefined,
+    onSwitchVault: canPickVaultFolder
+      ? () => { void handleSwitchVaultFolder(); }
+      : undefined,
+    onDisconnectVault: canPickVaultFolder
+      ? () => { void handleDisconnectVaultFolder(); }
+      : undefined,
+    onRetrySync: retry,
+    onOpenWorkspaceSettings: handleOpenWorkspaceSettings,
+    onOpenSettings: handleOpenGeneralSettings,
+  }), [
+    workspaceName,
+    fsHandle,
+    syncStatus,
+    fsLastSyncAt,
+    fsSyncError,
+    vaultActionBusy,
+    canPickVaultFolder,
+    handleConnectVaultFolder,
+    handleSwitchVaultFolder,
+    handleDisconnectVaultFolder,
+    retry,
+    handleOpenWorkspaceSettings,
+    handleOpenGeneralSettings,
+  ]);
+  const handleActiveNoteUpdate = useCallback((content: string) => {
+    if (activeNoteId) handleUpdateNote(activeNoteId, content);
+  }, [activeNoteId, handleUpdateNote]);
+  const handleActiveNoteFrontmatterChange = useCallback((raw: string | undefined) => {
+    if (activeNoteId) handleUpdateFrontmatter(activeNoteId, raw);
+  }, [activeNoteId, handleUpdateFrontmatter]);
+  const handleActiveNoteRename = useCallback((title: string) => {
+    if (activeNoteId) handleRenameNote(activeNoteId, title);
+  }, [activeNoteId, handleRenameNote]);
+  const handleActiveNoteClose = useCallback(() => {
+    if (activeNoteId) handleTabClose(activeNoteId);
+  }, [activeNoteId, handleTabClose]);
+  const handleRailSearchQuery = useCallback((query: string) => {
+    setSearchQuery(query);
+    setIsSearchOpen(Boolean(query));
+  }, []);
+  const handleRailSearchTag = useCallback((tag: string) => {
+    setSearchQuery(`tag:${tag}`);
+    setIsSearchOpen(true);
+  }, []);
 
   if (!isLoaded) {
     // Theme background only: a placeholder layout here goes stale whenever the
@@ -1091,13 +1181,13 @@ export default function App() {
       {!isFocusMode && <TopBar
         settings={settings}
         onToggleSidebar={toggleSidebar}
-        noteHistory={isMobile ? undefined : { history: noteHistory, liveIds: workspaceNoteIds, navigate: navigateHistory }}
+        noteHistory={topBarNoteHistory}
         sidebarToggleRef={sidebarToggleRef}
         onSidebarPreviewEnter={openSidebarPreview}
         onSidebarPreviewLeave={scheduleSidebarPreviewClose}
-        onToggleRightPanel={() => setIsRightPanelOpen(!isRightPanelOpen)}
+        onToggleRightPanel={handleToggleRightPanel}
         isNoteRailOpen={showNoteRail || showNoteRailOverlay}
-        onToggleNoteRail={isRightPanelOpen ? () => setIsNoteRailOverlayOpen(open => !open) : toggleNoteRail}
+        onToggleNoteRail={isRightPanelOpen ? handleToggleNoteRailOverlay : toggleNoteRail}
         isSidebarOpen={isSidebarOpen}
         isSidebarMaterialActive={isSidebarMaterialActive}
         isRightPanelOpen={isRightPanelOpen}
@@ -1113,15 +1203,9 @@ export default function App() {
         onSearchChange={setSearchQuery}
         isSearchOpen={isSearchOpen}
         onToggleSearch={toggleSearch}
-        onCloseSearch={() => {
-          setSearchQuery('');
-          setIsSearchOpen(false);
-        }}
+        onCloseSearch={handleCloseSearch}
         // Blur fires on mousedown, before click; tearing results down there would swallow the click. Only explicit exits clear the search.
-        onSearchBlur={() => {
-          if (searchQuery) return;
-          setIsSearchOpen(false);
-        }}
+        onSearchBlur={handleSearchBlur}
         searchInputRef={searchInputRef}
         hideSearch={searchInSidebar}
       />}
@@ -1221,36 +1305,9 @@ export default function App() {
                 onDeleteFolder={handleDeleteFolder}
                 onOpenDailyNote={handleSidebarOpenDailyNote}
                 dailyNotesEnabled={settings.corePlugins.dailyNotes}
-                vault={{
-                  workspaceName,
-                  vaultName: fsHandle?.name ?? null,
-                  syncStatus,
-                  lastSyncAt: fsLastSyncAt,
-                  syncError: fsSyncError,
-                  busy: vaultActionBusy,
-                  // Undefined on browsers without the File System Access API, so
-                  // the menu drops the vault actions instead of offering dead ones.
-                  onConnectVault: canPickVaultFolder
-                    ? () => { void handleConnectVaultFolder(); }
-                    : undefined,
-                  onSwitchVault: canPickVaultFolder
-                    ? () => { void handleSwitchVaultFolder(); }
-                    : undefined,
-                  onDisconnectVault: canPickVaultFolder
-                    ? () => { void handleDisconnectVaultFolder(); }
-                    : undefined,
-                  onRetrySync: retry,
-                  onOpenWorkspaceSettings: () => {
-                    setSettingsInitialTab('workspace');
-                    setIsSettingsOpen(true);
-                  },
-                  onOpenSettings: () => {
-                    setSettingsInitialTab(undefined);
-                    setIsSettingsOpen(true);
-                  },
-                }}
+                vault={sidebarVault}
                 onImportNote={handleImportNoteGuarded}
-                onClearSearch={() => setSearchQuery('')}
+                onClearSearch={handleClearSearch}
                 caseSensitive={settings.search.caseSensitive}
                 fuzzySearch={settings.search.fuzzySearch}
               />
@@ -1291,11 +1348,11 @@ export default function App() {
                 note={activeNote}
                 allNotes={workspaceNotes}
                 folders={workspaceFolders}
-                onUpdate={(content) => { if (activeNoteId) handleUpdateNote(activeNoteId, content); }}
+                onUpdate={handleActiveNoteUpdate}
                 onNoteUpdate={handleSaveNoteGuarded}
-                onFrontmatterChange={(raw) => { if (activeNoteId) handleUpdateFrontmatter(activeNoteId, raw); }}
-                onRename={(title) => { if (activeNoteId) handleRenameNote(activeNoteId, title); }}
-                onClose={() => handleTabClose(activeNoteId)}
+                onFrontmatterChange={handleActiveNoteFrontmatterChange}
+                onRename={handleActiveNoteRename}
+                onClose={handleActiveNoteClose}
                 onNavigateToNoteLegacy={navigateByTitle}
                 onNavigateToNoteById={navigateById}
                 viewMode={editorViewMode}
@@ -1352,14 +1409,8 @@ export default function App() {
             dateFormat={settings.dailyNotes.dateFormat}
             onOpenDailyNote={handleSidebarOpenDailyNote}
             // Both replace the file tree with a result list, so the query must be visible.
-            onSearchQuery={(query) => {
-              setSearchQuery(query);
-              setIsSearchOpen(Boolean(query));
-            }}
-            onSearchTag={(tag) => {
-              setSearchQuery(`tag:${tag}`);
-              setIsSearchOpen(true);
-            }}
+            onSearchQuery={handleRailSearchQuery}
+            onSearchTag={handleRailSearchTag}
           />
           </Suspense>
         )}
@@ -1472,8 +1523,8 @@ export default function App() {
                   folders={workspaceFolders}
                   settings={settings}
                   activeNoteId={activeNote?.id}
-                  onUpdateNote={(content) => { if (activeNoteId) handleUpdateNote(activeNoteId, content); }}
-                  onFrontmatterChange={(raw) => { if (activeNoteId) handleUpdateFrontmatter(activeNoteId, raw); }}
+                  onUpdateNote={handleActiveNoteUpdate}
+                  onFrontmatterChange={handleActiveNoteFrontmatterChange}
                 />
               </Suspense>
               </ErrorBoundary>

@@ -1,7 +1,6 @@
 export const STORAGE_KEYS = {
   OPEN_TABS: 'redaction-diary-open-tabs',
   SIDEBAR_OPEN: 'app-sidebar-open',
-  RIGHT_TAB: 'app-right-tab',
   RIGHT_PANES: 'app-right-panes',
   DEFAULT_EDITOR_VIEW_MODE: 'app-editor-view-mode',
   SETTINGS_ACTIVE_TAB: 'app-settings-active-tab',

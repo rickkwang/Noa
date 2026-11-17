@@ -1,4 +1,3 @@
-import DOMPurify from 'dompurify';
 import { useEffect, useId, useRef, useState } from 'react';
 
 interface MermaidBlockProps {
@@ -24,7 +23,10 @@ export function MermaidBlock({ code, isDark }: MermaidBlockProps) {
 
     async function render() {
       try {
-        const mermaid = (await import('mermaid')).default;
+        const [{ default: mermaid }, { default: DOMPurify }] = await Promise.all([
+          import('mermaid'),
+          import('dompurify'),
+        ]);
         // 'neutral' (greys) sits on the warm paper surface; mermaid's 'default' is lavender.
         const theme = isDark ? 'dark' : 'neutral';
 

@@ -24,12 +24,11 @@ describe('right-column pane state', () => {
       .toEqual({ open: true, panes: ['tasks'] });
   });
 
-  it('reads the saved list, and migrates the single tab stored before cards', () => {
-    expect(parseOpenPanes('["graph","tasks"]', 'backlinks')).toEqual(['graph', 'tasks']);
-    expect(parseOpenPanes(null, 'graph')).toEqual(['graph']);
-    expect(parseOpenPanes(null, null)).toEqual(['tasks']);
-    expect(parseOpenPanes('not json', 'outgoing')).toEqual(['outgoing']);
-    expect(parseOpenPanes('["nope","graph","graph","tasks","backlinks"]', null)).toEqual(['tasks', 'backlinks']);
-    expect(parseOpenPanes('[]', 'properties')).toEqual(['properties']);
+  it('reads the saved list and falls back to the default card when invalid', () => {
+    expect(parseOpenPanes('["graph","tasks"]')).toEqual(['graph', 'tasks']);
+    expect(parseOpenPanes(null)).toEqual(['tasks']);
+    expect(parseOpenPanes('not json')).toEqual(['tasks']);
+    expect(parseOpenPanes('["nope","graph","graph","tasks","backlinks"]')).toEqual(['tasks', 'backlinks']);
+    expect(parseOpenPanes('[]')).toEqual(['tasks']);
   });
 });

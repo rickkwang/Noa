@@ -127,7 +127,7 @@ export const extractTags = (content: string): string[] => {
   return Array.from(new Set([...(eol ? tagsFromProperties(rawBlock) : []), ...matches.map(m => m[1])]));
 };
 
-export type InlineRefToken =
+type InlineRefToken =
   | { kind: 'text'; text: string }
   | { kind: 'link'; text: string }
   | { kind: 'tag'; text: string };
@@ -179,7 +179,7 @@ interface LinkCandidate {
   folderId: string;
 }
 
-export interface LinkIndex {
+interface LinkIndex {
   byTitle: Map<string, LinkCandidate[]>;
   folderKeyToIds: Map<string, Set<string>>;
   folderIdToKey: Map<string, string>;
@@ -284,7 +284,7 @@ export const resolveLinkTarget = (rawTarget: string, index: LinkIndex, sourceFol
   return null;
 };
 
-export const computeLinkRefs = (note: Note, index: LinkIndex): string[] => {
+const computeLinkRefs = (note: Note, index: LinkIndex): string[] => {
   const refs = new Set<string>();
   (note.links ?? []).forEach((target) => {
     const id = resolveLinkTarget(target, index, note.folder ?? '');
@@ -418,7 +418,7 @@ export const headingSlug = (text: string): string =>
 export const headingMatches = (text: string, anchor: string): boolean =>
   text.trim().toLowerCase() === anchor.trim().toLowerCase() || headingSlug(text) === headingSlug(anchor);
 
-export interface HeadingLine {
+interface HeadingLine {
   level: number;
   text: string;
   lineIndex: number;

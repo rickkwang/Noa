@@ -59,7 +59,7 @@ export async function pruneOldBackups(
   return { deleted: stale.length - failed, failed };
 }
 
-export type AutoBackupResult =
+type AutoBackupResult =
   | { ok: true; filename: string; pruned: number }
   | { ok: false; reason: 'validation_failed' | 'write_failed' | 'permission_denied'; detail?: string };
 

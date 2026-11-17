@@ -1,5 +1,5 @@
 import { forceCollide, forceCenter, forceX, forceY } from 'd3-force';
-import { useMemo, useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
+import { memo, useMemo, useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import ForceGraph2D, { type ForceGraphMethods, type LinkObject, type NodeObject } from 'react-force-graph-2d';
 import { useIsDark } from '../hooks/useIsDark';
 import { resolveFontFamily } from '../lib/fontFamily';
@@ -307,7 +307,7 @@ function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 }
 
-export default function GraphView({
+export default memo(function GraphView({
   notes,
   folders,
   onNavigateToNoteById,
@@ -1108,4 +1108,4 @@ export default function GraphView({
       </nav>
     </div>
   );
-}
+});

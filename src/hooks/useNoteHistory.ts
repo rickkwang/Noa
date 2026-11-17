@@ -10,7 +10,7 @@ export type NoteHistory = ReturnType<typeof createNoteHistory>;
  * tab strip picking a neighbour after a close) overwrites the current entry, so Back never resurrects a closed tab.
  * Entries for notes no longer shown are skipped rather than pruned, so they come back with their workspace.
  */
-export function createNoteHistory() {
+function createNoteHistory() {
   let entries: string[] = [];
   let index = -1;
   let shown = '';

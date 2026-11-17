@@ -1,4 +1,4 @@
-export type UpdateStatusState =
+type UpdateStatusState =
   | 'idle'
   | 'checking'
   | 'available'

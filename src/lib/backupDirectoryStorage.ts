@@ -37,7 +37,7 @@ export async function clearBackupHandle(): Promise<void> {
   await backupHandleStore.removeItem(BACKUP_HANDLE_KEY);
 }
 
-export type BackupPermissionState = 'granted' | 'prompt' | 'denied' | 'unsupported';
+type BackupPermissionState = 'granted' | 'prompt' | 'denied' | 'unsupported';
 
 interface PermissionOpts { mode: 'read' | 'readwrite' }
 

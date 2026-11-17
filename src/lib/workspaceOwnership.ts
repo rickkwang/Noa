@@ -7,7 +7,7 @@ import type { Folder, Note } from '../types';
  */
 export const VAULT_ROOT_FOLDER_ID = '__vault_root__';
 
-export interface NoaOwnedWorkspace {
+interface NoaOwnedWorkspace {
   notes: Note[];
   folders: Folder[];
 }

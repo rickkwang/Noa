@@ -3,7 +3,7 @@ import { getFolderLeafName, getFolderParentPath, isDescendantPath } from './path
 
 export type TreeDragItem = { kind: 'note' | 'folder'; id: string; name: string };
 
-export type TreeDropResolution =
+type TreeDropResolution =
   | { kind: 'none' }
   | { kind: 'noop' }
   | { kind: 'note'; noteId: string; folderId: string }

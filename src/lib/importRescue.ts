@@ -85,8 +85,10 @@ export function setRescuedPendingDeletes(noteIds: readonly string[], pending: bo
  */
 export function unparkRescuedNote(noteId: string): void {
   const parked = lsGetJson<Note[]>(STORAGE_KEYS.RESCUED_IMPORT_EDITS);
-  if (!parked || !Array.isArray(parked)) return;
-  lsSetJson(STORAGE_KEYS.RESCUED_IMPORT_EDITS, parked.filter((note) => note?.id !== noteId));
+  if (!parked || !Array.isArray(parked) || parked.length === 0) return;
+  const next = parked.filter((note) => note?.id !== noteId);
+  if (next.length === parked.length) return;
+  lsSetJson(STORAGE_KEYS.RESCUED_IMPORT_EDITS, next);
 }
 
 /**

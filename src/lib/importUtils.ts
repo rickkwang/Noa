@@ -2,13 +2,13 @@ import { Folder, Note } from '../types';
 import { findInvalidAttachmentPayload, type ImportedNote } from './attachmentUtils';
 import { extractLinks, extractTags } from './noteUtils';
 
-export const TEXT_IMPORT_EXTENSIONS = new Set([
+const TEXT_IMPORT_EXTENSIONS = new Set([
   'md', 'markdown', 'mdown', 'txt', 'text', 'csv', 'tsv', 'json', 'xml',
   'yaml', 'yml', 'html', 'htm', 'css', 'js', 'jsx', 'ts', 'tsx', 'mjs',
   'cjs', 'ini', 'toml', 'log',
 ]);
 
-export const ATTACHMENT_IMPORT_EXTENSIONS = new Set([
+const ATTACHMENT_IMPORT_EXTENSIONS = new Set([
   'jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'avif', 'bmp', 'ico', 'tif', 'tiff',
 ]);
 

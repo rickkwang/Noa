@@ -116,7 +116,7 @@ const normalizeLabel = (label: string) => label.trim().replace(/\s+/g, ' ').toLo
 // Reference definitions, `[label]: url`. The first definition of a label wins, as in CommonMark.
 // Cached per document: the plugin rebuilds on every cursor move, and a document never changes in place.
 const definitionsByDoc = new WeakMap<EditorState['doc'], Map<string, string>>();
-export function linkDefinitions(doc: EditorState['doc']): Map<string, string> {
+function linkDefinitions(doc: EditorState['doc']): Map<string, string> {
   const cached = definitionsByDoc.get(doc);
   if (cached) return cached;
   const defs = new Map<string, string>();

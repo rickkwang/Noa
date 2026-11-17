@@ -1,6 +1,6 @@
 import { AppErrorCode, RecoveryAction } from '../types';
 
-export interface AppError {
+interface AppError {
   code: AppErrorCode;
   userMessage: string;
   suggestedAction: RecoveryAction;

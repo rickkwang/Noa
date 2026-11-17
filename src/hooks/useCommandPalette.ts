@@ -62,6 +62,7 @@ export function useCommandPalette({
   }, [close]);
 
   const items = useMemo(() => {
+    if (!isOpen) return [];
     const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
     const shift = mod === '⌘' ? '⇧' : 'Shift+';
     const base: CommandItem[] = [
@@ -104,7 +105,7 @@ export function useCommandPalette({
       : [];
 
     return [...filteredBase, ...noteCommands, ...createCommand];
-  }, [folders, notes, onCaptureWindow, onCreateNote, onCreateNoteWithTitle, onFocusSearch, onOpenDailyNote, onOpenNoteById, onOpenSettings, query]);
+  }, [folders, isOpen, notes, onCaptureWindow, onCreateNote, onCreateNoteWithTitle, onFocusSearch, onOpenDailyNote, onOpenNoteById, onOpenSettings, query]);
 
   // Wraps at both ends. Steps from the clamped index: the list can shrink while open.
   const moveSelection = useCallback((delta: number) => {

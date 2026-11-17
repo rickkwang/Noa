@@ -37,7 +37,22 @@ export function TagBrowser({ notes, onSearchTag, searchQuery, isOpen: isTagsOpen
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [showRest, setShowRest] = useState(false);
 
-  const tree = useMemo(() => buildTagTree(notes), [notes]);
+  const tagSignature = notes
+    .map((note) => `${note.id}:${(note.tags ?? []).join('\u0001')}`)
+    .join('\0');
+  const tagNotes = useMemo(
+    () => tagSignature
+      ? tagSignature.split('\0').map((entry) => {
+          const sep = entry.indexOf(':');
+          const id = entry.slice(0, sep);
+          const rawTags = entry.slice(sep + 1);
+          return { id, tags: rawTags ? rawTags.split('\u0001') : [] };
+        })
+      : [],
+    [tagSignature],
+  );
+
+  const tree = useMemo(() => buildTagTree(tagNotes), [tagNotes]);
   const tagCount = useMemo(() => {
     const countTags = (list: TagNode[]): number => list.reduce((n, t) => n + (t.isTag ? 1 : 0) + countTags(t.children), 0);
     return countTags(tree);
@@ -63,7 +78,10 @@ export function TagBrowser({ notes, onSearchTag, searchQuery, isOpen: isTagsOpen
   flatten(shaped, 0);
 
   // Leaders are ranked by usage whatever the list's sort, so a tag keeps its colour when the order changes.
-  const taggedNotes = notes.reduce((n, note) => n + ((note.tags?.length ?? 0) > 0 ? 1 : 0), 0);
+  const taggedNotes = useMemo(
+    () => tagNotes.reduce((n, note) => n + (note.tags.length > 0 ? 1 : 0), 0),
+    [tagNotes],
+  );
   const leaders = useMemo(() => [...tree].sort((x, y) => y.count - x.count).slice(0, LEADER_COLOURS), [tree]);
   const leaderIndex = new Map(leaders.map((node, i) => [node.path, i]));
   const barTotal = tree.reduce((n, t) => n + t.count, 0);

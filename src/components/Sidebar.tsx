@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { memo, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { STORAGE_KEYS } from '../constants/storageKeys';
 import { useSidebarDrag } from '../hooks/useSidebarDrag';
@@ -13,7 +13,7 @@ import { FileNode, buildFolderTree, FolderTreeNode } from './sidebar/FileNode';
 import { VaultFooter, VaultFooterProps } from './sidebar/VaultFooter';
 import { FileText, Plus, Folder, FolderPlus, BookOpen, Calendar, SquarePen, Users, ChevronsUpDown, ChevronsDownUp, Dices, X, MoreHorizontal, Check, Search } from '@/src/lib/icons';
 
-export interface SidebarSearchField {
+interface SidebarSearchField {
   inputRef: React.RefObject<HTMLInputElement | null>;
   onChange: (query: string) => void;
   onFocus: () => void;
@@ -142,7 +142,7 @@ interface SidebarProps {
   fuzzySearch?: boolean;
 }
 
-export default function Sidebar({
+export default memo(function Sidebar({
   notes, folders, searchQuery, activeNoteId,
   onSelectNote, onCreateNote, onDeleteNote, onDeleteNotes, onRenameNote, onDuplicateNote,
   onMoveNote, onCreateFolder, onRenameFolder, onDeleteFolder,
@@ -895,4 +895,4 @@ export default function Sidebar({
       />
     </div>
   );
-}
+});

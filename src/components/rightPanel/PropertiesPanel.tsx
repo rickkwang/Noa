@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { useNoteProperties } from '../../hooks/useNoteProperties';
 import { buildLinkIndex, resolveLinkTarget } from '../../lib/noteUtils';
 import { Folder, Note } from '../../types';
@@ -15,7 +16,7 @@ interface PropertiesPanelProps {
 }
 
 // Same editor as the one under the note title, so both stay in sync and write through the same paths.
-export function PropertiesPanel({ activeNote, notes, folders, onNavigateToNoteById, onUpdateNote, onFrontmatterChange, fontSize }: PropertiesPanelProps) {
+export const PropertiesPanel = memo(function PropertiesPanel({ activeNote, notes, folders, onNavigateToNoteById, onUpdateNote, onFrontmatterChange, fontSize }: PropertiesPanelProps) {
   const { frontmatter, onChange, canWrite, getSuggestions } = useNoteProperties(activeNote, notes, {
     onUpdate: onUpdateNote,
     onFrontmatterChange,
@@ -44,4 +45,4 @@ export function PropertiesPanel({ activeNote, notes, folders, onNavigateToNoteBy
       />
     </div>
   );
-}
+});

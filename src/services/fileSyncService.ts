@@ -230,9 +230,11 @@ export function mergeVaultNotes(
     return [n];
   });
   // Add notes found in vault that don't exist in Noa yet.
+  const mergedIds = new Set(merged.map((n) => n.id));
   for (const sn of uniqueScanned) {
-    if (!merged.find((n) => n.id === sn.id)) {
+    if (!mergedIds.has(sn.id)) {
       merged.push(sn);
+      mergedIds.add(sn.id);
       updatedNoteIds.push(sn.id);
     }
   }
@@ -249,10 +251,6 @@ export async function mergeScannedNotes(
   // disk as authoritative, so scanning past a pending write would revert the
   // note to its stale on-disk content.
   await flushAllPendingNoteWrites();
-  // Prime the poller's stat snapshot BEFORE reading contents: any external write
-  // that lands mid-scan keeps an older mtime in the snapshot and is re-detected
-  // on the next poll instead of being silently missed.
-  const stats = await withTimeout(scanNoteFileStats(handle), SCAN_TIMEOUT_MS, 'Vault stat scan');
   // Reuse cached attachment bytes only while their disk metadata is unchanged.
   let existingAttachmentBlobIds: ReadonlySet<string> | undefined;
   try {
@@ -260,7 +258,7 @@ export async function mergeScannedNotes(
   } catch {
     existingAttachmentBlobIds = undefined; // storage unavailable → scan reads payloads as before
   }
-  const { notes: scanned, folders: scannedFolders, newFolders, manifestIds } = await withTimeout(
+  const { notes: scanned, folders: scannedFolders, newFolders, manifestIds, stats } = await withTimeout(
     scanDirectory(handle, folders, {
       existingAttachmentBlobIds,
       existingAttachments: new Map(notes.flatMap(note => (note.attachments ?? []).map(attachment => [attachment.id, attachment] as const))),

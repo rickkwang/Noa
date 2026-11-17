@@ -319,7 +319,6 @@ export function useNoteImport({
       // Same rule as the Settings JSON import: a backup must not carry vault ownership markers.
       const importedFolders = Array.isArray(parsed.folders) ? stripVaultMetadataFromImportedFolders(parsed.folders) : [];
       await handleImportData(normalizedWithPayloads, importedFolders, parsed.workspaceName || 'Recovered Workspace', true);
-      storage.clearLegacyLocalStorage();
       setLoadError(null);
     } catch (error) {
       const importErrorCode = error instanceof Error && error.message.startsWith('Attachment payload is invalid')

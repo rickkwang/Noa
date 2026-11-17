@@ -3,7 +3,7 @@ import { DEFAULT_RIGHT_TAB, isRightTab, type RightTab } from '../constants/right
 /** Two cards share the right column; a third would leave each under 250px tall. */
 export const MAX_OPEN_PANES = 2;
 
-export interface PaneState {
+interface PaneState {
   /** Whether the right column is showing at all. */
   open: boolean;
   /** Cards in the column, oldest first. Never empty, so the column always has
@@ -27,8 +27,8 @@ export function togglePane(state: PaneState, id: RightTab): PaneState {
   return { open: true, panes: [...state.panes, id].slice(-MAX_OPEN_PANES) };
 }
 
-/** Reads the persisted card list; falls back to the legacy single-tab key. */
-export function parseOpenPanes(saved: string | null, legacyTab: string | null): RightTab[] {
+/** Reads the persisted card list, falling back to the default card. */
+export function parseOpenPanes(saved: string | null): RightTab[] {
   if (saved) {
     try {
       const parsed: unknown = JSON.parse(saved);
@@ -37,8 +37,8 @@ export function parseOpenPanes(saved: string | null, legacyTab: string | null): 
         if (panes.length > 0) return panes;
       }
     } catch {
-      // Unreadable value: fall through to the legacy key.
+      // Unreadable value: fall back to the default card.
     }
   }
-  return [isRightTab(legacyTab) ? legacyTab : DEFAULT_RIGHT_TAB];
+  return [DEFAULT_RIGHT_TAB];
 }

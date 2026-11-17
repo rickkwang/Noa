@@ -6,7 +6,7 @@ const SIDEBAR_DOCK_MOTION_MS = 500;
 const SIDEBAR_PROMOTION_MS = 500;
 const SIDEBAR_MOTION_FALLBACK_SLACK_MS = 80;
 
-export type SidebarPreviewPhase = 'idle' | 'open' | 'closing' | 'promoting-open' | 'promoting-close' | 'settling-close';
+type SidebarPreviewPhase = 'idle' | 'open' | 'closing' | 'promoting-open' | 'promoting-close' | 'settling-close';
 
 interface UseSidebarPreviewOptions {
   isMobile: boolean;

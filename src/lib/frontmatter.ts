@@ -1,4 +1,4 @@
-export function parseFrontmatter(content: string): { meta: Record<string, string>; body: string } {
+function parseFrontmatter(content: string): { meta: Record<string, string>; body: string } {
   const { rawBlock, body, eol } = splitFrontmatter(content);
   if (!eol) return { meta: {}, body: content };
   return { meta: parseFrontmatterBlock(rawBlock), body };
@@ -76,7 +76,7 @@ export function parseFrontmatterBlock(block: string): Record<string, string> {
   return meta;
 }
 
-export function hasFrontmatter(content: string): boolean {
+function hasFrontmatter(content: string): boolean {
   return /^---\r?\n[\s\S]*?\r?\n---/.test(content);
 }
 

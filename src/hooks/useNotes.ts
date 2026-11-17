@@ -341,8 +341,6 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
     const loadData = async () => {
       try {
         await storage.verifyAccess();
-        await storage.migrateFromLocalStorage();
-        await storage.migrateToPerNoteStorage();
 
         const [savedWorkspace, savedFolders, savedNotes] = await Promise.all([
           storage.getWorkspaceName(),
@@ -484,8 +482,8 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
     // Update notesRef synchronously: React may defer the updater, and an overlapping save must not persist stale content.
     const eagerPrevious = notesRef.current;
     const eagerCurrent = eagerPrevious.find((note) => note.id === id);
-    if (eagerCurrent) {
-      const eagerNext = updateTarget(eagerCurrent);
+    const eagerNext = eagerCurrent ? updateTarget(eagerCurrent) : undefined;
+    if (eagerCurrent && eagerNext) {
       const eagerUpdated = eagerPrevious.map((note) => note.id === id ? eagerNext : note);
       notesRef.current = sameStringArray(eagerCurrent.links ?? [], eagerNext.links ?? [])
         ? eagerUpdated
@@ -498,7 +496,7 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
       const updated = prev.map(n => {
         if (n.id !== id) return n;
         prevLinks = n.links;
-        nextNote = updateTarget(n);
+        nextNote = n === eagerCurrent && eagerNext ? eagerNext : updateTarget(n);
         return nextNote;
       });
       if (!nextNote) return prev;

@@ -5,7 +5,7 @@ import {
   type StoragePersistenceStatus,
 } from '../lib/storagePersistence';
 
-export interface UseStoragePersistenceResult {
+interface UseStoragePersistenceResult {
   /** null while the initial probe runs. */
   status: StoragePersistenceStatus | null;
   requesting: boolean;

@@ -1,4 +1,4 @@
-import React, { CSSProperties, useSyncExternalStore } from 'react';
+import React, { CSSProperties, memo, useSyncExternalStore } from 'react';
 import { TITLEBAR_NOTE_ACTIONS_SLOT_ID, TITLEBAR_PANEL_TABS_SLOT_ID, type PaneBadges, type RightTab } from '../constants/rightTabs';
 import { useIsDark } from '../hooks/useIsDark';
 import type { NoteHistory } from '../hooks/useNoteHistory';
@@ -72,7 +72,7 @@ function HistoryButtons({ history, liveIds, navigate, buttonClass }: NonNullable
   );
 }
 
-export default function TopBar({ settings, onToggleSidebar, sidebarToggleRef, onSidebarPreviewEnter, onSidebarPreviewLeave, onToggleRightPanel, activePanes, onTogglePane, paneBadges, isRightPanelCovering, isSidebarOpen, isSidebarMaterialActive, isRightPanelOpen, isNoteRailOpen = false, onToggleNoteRail, rightPanelEdgeTransition, isMobile, searchQuery, onSearchChange, isSearchOpen, onToggleSearch, onCloseSearch, onSearchBlur, searchInputRef, hideSearch = false, noteHistory }: TopBarProps) {
+export default memo(function TopBar({ settings, onToggleSidebar, sidebarToggleRef, onSidebarPreviewEnter, onSidebarPreviewLeave, onToggleRightPanel, activePanes, onTogglePane, paneBadges, isRightPanelCovering, isSidebarOpen, isSidebarMaterialActive, isRightPanelOpen, isNoteRailOpen = false, onToggleNoteRail, rightPanelEdgeTransition, isMobile, searchQuery, onSearchChange, isSearchOpen, onToggleSearch, onCloseSearch, onSearchBlur, searchInputRef, hideSearch = false, noteHistory }: TopBarProps) {
   const isDark = useIsDark(settings.appearance.theme);
   const titlebarBaseColor = themeSurfaces(isDark).primary;
   // Titlebar buttons only answer the pointer: a 7.5% ink block on hover, never a lasting "open" fill or colour.
@@ -229,4 +229,4 @@ export default function TopBar({ settings, onToggleSidebar, sidebarToggleRef, on
       </div>
     </div>
   );
-}
+});

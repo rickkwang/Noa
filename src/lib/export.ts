@@ -90,7 +90,7 @@ function downloadFile(content: string, filename: string, type: string) {
   URL.revokeObjectURL(url);
 }
 
-export function escapeHtml(value: string): string {
+function escapeHtml(value: string): string {
   return value
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
@@ -114,7 +114,7 @@ function safeHref(raw: string): string {
 
 // Safe-by-default markdown to HTML transformer.
 // It intentionally supports a minimal subset and escapes all raw HTML.
-export function mdToHtml(md: string): string {
+function mdToHtml(md: string): string {
   const escaped = escapeHtml(md);
   const lines = escaped.split('\n');
   const out: string[] = [];

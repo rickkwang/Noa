@@ -9,7 +9,7 @@ export interface Attachment {
   vaultPath?: string;
 }
 
-export type NoteSource = 'noa' | 'obsidian-import';
+type NoteSource = 'noa' | 'obsidian-import';
 
 export interface Note {
   id: string;

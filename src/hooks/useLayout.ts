@@ -58,7 +58,7 @@ export function useLayout() {
     return saved !== null ? saved === 'true' : true;
   });
   const [openPanes, setOpenPanes] = useState<readonly RightTab[]>(() => (
-    parseOpenPanes(lsGet(STORAGE_KEYS.RIGHT_PANES), lsGet(STORAGE_KEYS.RIGHT_TAB))
+    parseOpenPanes(lsGet(STORAGE_KEYS.RIGHT_PANES))
   ));
   // One card can take over the editor's area. Not persisted: a restart should
   // land on the note, not on a panel covering it.

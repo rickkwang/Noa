@@ -1,4 +1,4 @@
-import React, { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { RIGHT_TABS, RIGHT_TAB_LABELS, type PaneBadges, type RightTab } from '../constants/rightTabs';
 import { STORAGE_KEYS } from '../constants/storageKeys';
@@ -224,7 +224,7 @@ interface RightPanelProps {
   onFrontmatterChange?: (rawFrontmatter: string | undefined) => void;
 }
 
-export default function RightPanel({
+export default memo(function RightPanel({
   tasks, onToggleTask, onNavigateToNoteById, activeNote,
   openPanes, onTogglePane, onSwapPanes, onShowOnlyPane, badges, single = false,
   expandedPane, onToggleExpandPane,
@@ -288,6 +288,11 @@ export default function RightPanel({
   }
   const topologyNotes = stableTopologyRef.current.notes;
   const topologyFolders = stableTopologyRef.current.folders;
+  const topologyActiveNote = useMemo(
+    () => (activeNoteId ? topologyNotes.find((n) => n.id === activeNoteId) : undefined),
+    [topologyNotes, activeNoteId],
+  );
+  const handleEnableHideIsolated = useCallback(() => setHideIsolated(true), []);
 
   // All tags across notes (ordered by first appearance for stable chip order).
   const allTags = useMemo(() => {
@@ -555,19 +560,19 @@ export default function RightPanel({
       case 'backlinks':
         return (
           <PaneCard key={id} {...card}>
-            <BacklinksPanel activeNote={activeNote} notes={notes} folders={folders} onNavigateToNoteById={onNavigateToNoteById} />
+            <BacklinksPanel activeNote={topologyActiveNote} notes={topologyNotes} folders={topologyFolders} onNavigateToNoteById={onNavigateToNoteById} />
           </PaneCard>
         );
       case 'outgoing':
         return (
           <PaneCard key={id} {...card}>
-            <OutgoingLinksPanel activeNote={activeNote} notes={notes} folders={folders} onNavigateToNoteById={onNavigateToNoteById} />
+            <OutgoingLinksPanel activeNote={topologyActiveNote} notes={topologyNotes} folders={topologyFolders} onNavigateToNoteById={onNavigateToNoteById} />
           </PaneCard>
         );
       case 'properties':
         return (
           <PaneCard key={id} {...card}>
-            <PropertiesPanel fontSize={settings.editor.fontSize} activeNote={activeNote} notes={notes} folders={folders} onNavigateToNoteById={onNavigateToNoteById} onUpdateNote={onUpdateNote} onFrontmatterChange={onFrontmatterChange} />
+            <PropertiesPanel fontSize={settings.editor.fontSize} activeNote={activeNote} notes={topologyNotes} folders={topologyFolders} onNavigateToNoteById={onNavigateToNoteById} onUpdateNote={onUpdateNote} onFrontmatterChange={onFrontmatterChange} />
           </PaneCard>
         );
       case 'graph':
@@ -706,7 +711,7 @@ export default function RightPanel({
                   arrows={arrows} nodeSize={nodeSize} linkThickness={linkThickness} groups={graphGroups}
                   animateKey={animateKey}
                   forces={graphForces} labelFadeThreshold={labelFadeThreshold}
-                  onClearFilters={clearGraphFilters} onEnableHideIsolated={() => setHideIsolated(true)} />
+                  onClearFilters={clearGraphFilters} onEnableHideIsolated={handleEnableHideIsolated} />
               </div>
               <GraphInfoPanel
                 notes={topologyNotes}
@@ -774,7 +779,7 @@ export default function RightPanel({
       </div>
     </div>
   );
-}
+});
 
 // ── Graph Info Panel ──────────────────────────────────────────────────────────
 
@@ -803,23 +808,16 @@ function GraphInfoPanel({
   searchQuery,
   showUnresolved = true,
 }: GraphInfoPanelProps) {
-  // Same guard as GraphView: content-only edits don't rebuild the graph model.
-  const topologyKey = useMemo(() => computeTopologySignature(notes, folders), [notes, folders]);
-  const stableNotesRef = useRef<{ key: string; notes: Note[]; folders: Folder[] }>({ key: '', notes: [], folders: [] });
-  if (stableNotesRef.current.key !== topologyKey) {
-    stableNotesRef.current = { key: topologyKey, notes, folders: folders ?? [] };
-  }
-  const graphModel = useMemo(() => buildGraphModel(stableNotesRef.current.notes, {
+  // Callers already pass topology-stabilized notes and folders.
+  const graphModel = useMemo(() => buildGraphModel(notes, {
     activeNoteId,
     hideIsolated,
     localDepth,
     tagFilter,
     searchQuery,
-    folders: stableNotesRef.current.folders,
+    folders: folders ?? [],
     showUnresolved,
-  // topologyKey stands in for the notes/folders arrays (see stableNotesRef above).
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [topologyKey, activeNoteId, hideIsolated, localDepth, tagFilter, searchQuery, showUnresolved]);
+  }), [notes, folders, activeNoteId, hideIsolated, localDepth, tagFilter, searchQuery, showUnresolved]);
   const { stats } = graphModel;
   // Lookup map so per-row title resolution is O(1) instead of scanning `notes`
   // for every connection / ranked entry on each render.

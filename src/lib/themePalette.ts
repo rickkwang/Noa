@@ -30,7 +30,7 @@ export const THEME_SURFACES = {
   },
 } as const;
 
-export type ThemeSurfaces = (typeof THEME_SURFACES)[keyof typeof THEME_SURFACES];
+type ThemeSurfaces = (typeof THEME_SURFACES)[keyof typeof THEME_SURFACES];
 
 export const themeSurfaces = (isDark: boolean): ThemeSurfaces =>
   isDark ? THEME_SURFACES.dark : THEME_SURFACES.light;

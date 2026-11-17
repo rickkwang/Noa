@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, useDeferredValue } from 'react';
+import React, { Suspense, lazy, memo, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, useDeferredValue } from 'react';
 import { createPortal } from 'react-dom';
 import { TITLEBAR_NOTE_ACTIONS_SLOT_ID } from '../constants/rightTabs';
 import { useAttachments } from '../hooks/useAttachments';
@@ -18,13 +18,13 @@ import { HistoryPanel } from './editor/HistoryPanel';
 import { remeasureTitle } from './editor/inlineTitle';
 import { type OpenableLink } from './editor/livePreview';
 import { MentionDropdown } from './editor/MentionDropdown';
-import { PreviewPane } from './editor/PreviewPane';
 import { PropertiesBlock } from './editor/PropertiesBlock';
 import { getPreviewScrollAnchor, restorePreviewScrollAnchor, scrollPreviewToLine, type ScrollAnchor } from './editor/scrollAnchor';
 import { SlashCommandDropdown, type SlashCommand } from './editor/SlashCommandDropdown';
 import { useCodeMirror } from './editor/useCodeMirror';
 
 const ATTACHMENT_PASTE_TYPES = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
+const PreviewPane = lazy(() => import('./editor/PreviewPane').then((m) => ({ default: m.PreviewPane })));
 
 interface EditorTab {
   id: string;
@@ -84,7 +84,7 @@ interface EditorProps {
   onFocusRequestHandled?: (requestId: number) => void;
 }
 
-export default function Editor({
+export default memo(function Editor({
   note,
   allNotes,
   folders,
@@ -522,11 +522,11 @@ export default function Editor({
     }
   }, [editorViewRef, handleTitleSubmit, note?.title, readOnly, viewMode]);
 
-  const editorStyle: React.CSSProperties = {
+  const editorStyle: React.CSSProperties = useMemo(() => ({
     fontSize: `${settings.editor.fontSize}px`,
     lineHeight: settings.editor.lineHeight,
     fontFamily: resolveFontFamily(settings.appearance.fontFamily),
-  };
+  }), [settings.editor.fontSize, settings.editor.lineHeight, settings.appearance.fontFamily]);
 
   // The editor shows Properties only once a note has some, or while the first
   // one is being named (--- / Cmd+;); abandoning that leaves no block.
@@ -550,10 +550,10 @@ export default function Editor({
     );
   };
 
-  const contentMaxWidthStyle: React.CSSProperties = {
+  const contentMaxWidthStyle: React.CSSProperties = useMemo(() => ({
     maxWidth: `${settings.appearance.maxWidth}px`,
     margin: '0 auto',
-  };
+  }), [settings.appearance.maxWidth]);
 
   // PDF export: force the light theme so the printed page is white regardless
   // of the app theme.
@@ -580,6 +580,10 @@ export default function Editor({
       setPrintNote(null);
     };
     const run = async () => {
+      // Ensure lazy PreviewPane chunk is loaded and committed into #noa-print-root before querying images or printing.
+      await import('./editor/PreviewPane');
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      if (cancelled) return;
       try {
         await document.fonts.ready;
       } catch {
@@ -790,39 +794,43 @@ export default function Editor({
         </div>
 
         {viewMode === 'preview' && previewNote && (
-          <PreviewPane
-            note={previewNote}
-            scrollContainerRef={previewScrollRef}
-            allNotes={deferredAllNotes}
-            folders={folders}
-            settings={settings}
-            onNavigateToNoteLegacy={onNavigateToNoteLegacy}
-            onNavigateToNoteById={onNavigateToNoteById}
-            editorStyle={editorStyle}
-            contentMaxWidthStyle={contentMaxWidthStyle}
-            objectUrls={objectUrls}
-            lineJumpRequest={lineJumpRequest}
-            onLineJumpHandled={onLineJumpHandled}
-            properties={renderProperties('preview')}
-            onToggleTask={handlePreviewTaskToggle}
-          />
+          <Suspense fallback={null}>
+            <PreviewPane
+              note={previewNote}
+              scrollContainerRef={previewScrollRef}
+              allNotes={deferredAllNotes}
+              folders={folders}
+              settings={settings}
+              onNavigateToNoteLegacy={onNavigateToNoteLegacy}
+              onNavigateToNoteById={onNavigateToNoteById}
+              editorStyle={editorStyle}
+              contentMaxWidthStyle={contentMaxWidthStyle}
+              objectUrls={objectUrls}
+              lineJumpRequest={lineJumpRequest}
+              onLineJumpHandled={onLineJumpHandled}
+              properties={renderProperties('preview')}
+              onToggleTask={handlePreviewTaskToggle}
+            />
+          </Suspense>
         )}
       </div>
 
       {printNote && createPortal(
         <div id="noa-print-root">
-          <PreviewPane
-            note={printNote}
-            allNotes={allNotes}
-            folders={folders}
-            settings={printSettings}
-            onNavigateToNoteLegacy={() => {}}
-            onNavigateToNoteById={() => {}}
-            editorStyle={editorStyle}
-            contentMaxWidthStyle={{ maxWidth: '100%' }}
-            objectUrls={objectUrls}
-            printMode
-          />
+          <Suspense fallback={null}>
+            <PreviewPane
+              note={printNote}
+              allNotes={allNotes}
+              folders={folders}
+              settings={printSettings}
+              onNavigateToNoteLegacy={() => {}}
+              onNavigateToNoteById={() => {}}
+              editorStyle={editorStyle}
+              contentMaxWidthStyle={{ maxWidth: '100%' }}
+              objectUrls={objectUrls}
+              printMode
+            />
+          </Suspense>
         </div>,
         document.body
       )}
@@ -843,4 +851,4 @@ export default function Editor({
       )}
     </div>
   );
-}
+});
