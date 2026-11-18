@@ -67,7 +67,7 @@ describe('sidebar search result layout', () => {
 
     expect(vaultSection).toContain('Markdown folder');
     expect(vaultSection).not.toContain('border-t');
-    expect(vaultSection).toContain('className={`mx-2 pl-2 pr-2 pb-3 ${');
+    expect(vaultSection).toContain('className="mx-2 pl-2 pr-2 pb-3 pt-3"');
     expect(fileNode).toContain("paddingLeft: `${depth === 0 ? 7 : 3.5}px`");
   });
 
