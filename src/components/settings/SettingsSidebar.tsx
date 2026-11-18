@@ -15,7 +15,7 @@ const TAB_META: Record<SettingsTab, { label: string; icon: typeof Palette }> = {
 
 export const SETTINGS_TABS = SETTINGS_TAB_IDS.map((id) => ({ id, ...TAB_META[id] }));
 
-// Two groups: app preferences, then what lives on this computer.
+// Two groups split by a hairline: app preferences, then what lives on this computer.
 // Tab order stays SETTINGS_TABS order, which the arrow-key handling depends on.
 const SETTINGS_TAB_GROUPS: { label: string; tabs: SettingsTab[] }[] = [
   { label: 'Settings', tabs: ['general', 'notes', 'appearance'] },
@@ -95,16 +95,14 @@ export default function SettingsSidebar({ activeTab, setActiveTab, onRevealSetti
   };
 
   return (
-    // Same plane step the app shell uses: the settings sidebar sits on
-    // --bg-sidebar, one notch under the content pane's --bg-primary, so the
-    // two columns read as different surfaces without a heavier divider.
-    <div className="w-full border-b border-[var(--divider-subtle)] bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_2%,var(--bg-primary,#FCFCFB))] shrink-0 md:w-48 md:border-b-0 md:border-r md:overflow-y-auto">
-      <div className="px-3 pt-3 pb-2">
+    // Same surface as the content pane; the right hairline alone splits the columns.
+    <div className="w-full border-b border-[var(--divider-subtle)] bg-[var(--bg-primary,#FCFCFB)] shrink-0 md:w-[200px] md:border-b-0 md:border-r md:overflow-y-auto">
+      <div className="px-4 pt-4 pb-3">
         <div className="relative">
           <Search
-            size={16}
+            size={17}
             aria-hidden="true"
-            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--settings-text-muted)]"
+            className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[var(--settings-text-muted)]"
           />
           <input
             type="search"
@@ -113,13 +111,13 @@ export default function SettingsSidebar({ activeTab, setActiveTab, onRevealSetti
             onKeyDown={handleSearchKeyDown}
             placeholder="Search"
             aria-label="Search settings"
-            className="noa-settings-field h-8 w-full rounded-lg pl-9 pr-2.5 text-sm outline-none transition-shadow placeholder:text-[var(--settings-text-muted)] [&::-webkit-search-cancel-button]:appearance-none"
+            className="noa-settings-field h-8 w-full rounded-lg pl-[37px] pr-2 text-sm outline-none transition-shadow placeholder:text-[var(--settings-text-muted)] [&::-webkit-search-cancel-button]:appearance-none"
           />
         </div>
       </div>
 
       {searching ? (
-        <div className="flex flex-col gap-px px-3 pb-3" role="group" aria-label="Search results">
+        <div className="flex flex-col gap-px px-4 pb-3" role="group" aria-label="Search results">
           {results.map((entry) => (
             <button
               key={`${entry.tab}-${entry.label}`}
@@ -136,10 +134,12 @@ export default function SettingsSidebar({ activeTab, setActiveTab, onRevealSetti
           )}
         </div>
       ) : (
-        <div className="flex min-w-max flex-row gap-px overflow-x-auto px-3 pb-3 md:min-w-0 md:flex-col md:overflow-x-visible">
+        <div className="flex min-w-max flex-row gap-px overflow-x-auto px-4 pb-3 md:min-w-0 md:flex-col md:overflow-x-visible">
           {SETTINGS_TAB_GROUPS.map((group) => (
             <div key={group.label} role="group" aria-label={group.label} className="flex flex-row gap-px md:flex-col">
-              <div aria-hidden="true" className="hidden px-2 pb-1 pt-2.5 text-xs leading-4 text-[var(--settings-text-muted)] md:block">{group.label}</div>
+              {group !== SETTINGS_TAB_GROUPS[0] && (
+                <div aria-hidden="true" className="mx-2 my-3 hidden border-t border-[var(--divider-subtle)] md:block" />
+              )}
               <div role="tablist" className="flex flex-row gap-px md:flex-col">
                 {group.tabs.map((tabId) => {
                   const index = SETTINGS_TABS.findIndex((t) => t.id === tabId);
@@ -160,20 +160,20 @@ export default function SettingsSidebar({ activeTab, setActiveTab, onRevealSetti
                       // label's glyphs visibly thickened or thinned at the same
                       // instant the background changed, reading as a flicker rather
                       // than a state change. One weight for both states removes that;
-                      // the background fill and shadow are enough hierarchy on their
+                      // the background fill is enough hierarchy on their
                       // own without needing text to change shape.
                       // No active:opacity press-fade either: it dims the label and
                       // icon for the mousedown-to-mouseup gap, right before the
                       // background swap lands, so the two changes stacked into the
                       // same "fade then flicker" this was meant to fix. The
                       // background fill already answers "did my click register".
-                      className={`flex h-8 min-w-[9.5rem] items-center space-x-2.5 px-2 rounded-lg text-left transition-colors text-sm md:min-w-0 md:w-full ${
+                      className={`flex h-[30px] min-w-[9.5rem] items-center space-x-3 px-2 rounded-lg text-left transition-colors text-sm md:min-w-0 md:w-full ${
                         activeTab === tab.id
                           ? 'bg-[var(--settings-fill-active)] text-[var(--text-primary)]'
                           : 'text-[var(--settings-text-secondary)] hover:bg-[var(--settings-fill-hover)] hover:text-[var(--text-primary)]'
                       }`}
                     >
-                      <tab.icon size={16} />
+                      <tab.icon size={17} />
                       <span>{tab.label}</span>
                     </button>
                   );

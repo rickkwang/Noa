@@ -411,15 +411,15 @@ body {
 }
 
 /* Settings dialog: fills are ink washes (5% hover, 10% selected), rows are split by a 5%
-   rule, secondary text is #52514E and descriptions #898782; fields are a half-white well with a 1px inset ring. */
+   rule, secondary text is #52514E and descriptions #898782; fields and secondary buttons are a borderless ink well. */
 [data-settings-surface="true"] {
   --settings-fill-hover: rgba(11,11,11,0.05);
   --settings-fill-active: rgba(11,11,11,0.10);
   --settings-row-rule: rgba(11,11,11,0.05);
   --settings-text-secondary: #52514E;
   --settings-text-muted: #898781;
-  --settings-field-bg: rgba(255,255,255,0.5);
-  --settings-field-ring: rgba(11,11,11,0.10);
+  --settings-field-bg: rgba(11,11,11,0.045);
+  --settings-field-ring: transparent;
   --settings-switch-off: rgba(11,11,11,0.15);
 }
 [data-theme="dark"] [data-settings-surface="true"] {
@@ -428,8 +428,8 @@ body {
   --settings-row-rule: color-mix(in srgb, var(--text-primary) 6%, transparent);
   --settings-text-secondary: #C3C2B7;
   --settings-text-muted: #898781;
-  --settings-field-bg: rgba(0,0,0,0.12);
-  --settings-field-ring: color-mix(in srgb, var(--text-primary) 10%, transparent);
+  --settings-field-bg: color-mix(in srgb, var(--text-primary) 6%, transparent);
+  --settings-field-ring: transparent;
   --settings-switch-off: color-mix(in srgb, var(--text-primary) 18%, transparent);
 }
 
@@ -462,13 +462,6 @@ body {
 
 [data-settings-surface="true"] .rounded {
   border-radius: 8px;
-}
-
-/* The settings pane scrolls its full height under the 40px top fade, but its
-   scrollbar track starts at the fade's lower edge, so the thumb never runs
-   up into the gradient. */
-.noa-settings-scroll::-webkit-scrollbar-track {
-  margin-top: 40px;
 }
 
 /* Flash for a setting reached from the search. Colour, not motion: the row is

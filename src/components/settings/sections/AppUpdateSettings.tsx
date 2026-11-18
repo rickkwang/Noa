@@ -10,7 +10,7 @@ export default function AppUpdateSettings() {
   const statusColor =
     status.state === 'error' ? 'text-[#C24444]' :
     status.state === 'available' || status.state === 'downloaded' || status.state === 'ready' ? 'text-[#37876B]' :
-    'text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_70%,transparent)]';
+    'text-[var(--settings-text-secondary)]';
 
   const installLabel =
     status.downloadUrl ? 'Open Release Page' :
@@ -28,7 +28,7 @@ export default function AppUpdateSettings() {
   return (
     <SettingSection title="App Update" description="Desktop app version and update channel status.">
       {!isDesktop && (
-        <div className="border border-[var(--divider-subtle)] rounded-chip px-3 py-2 text-xs text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_70%,transparent)]">
+        <div className="border border-[var(--divider-subtle)] rounded-chip px-3 py-2 text-xs text-[var(--settings-text-secondary)]">
           You are using web mode. In-app updates are available in the Electron desktop build.
         </div>
       )}

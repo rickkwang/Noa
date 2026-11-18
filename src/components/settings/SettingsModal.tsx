@@ -243,26 +243,27 @@ export default function SettingsModal({
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleFocusTrap}
       >
-        {/* No title bar; close floats over the content pane. */}
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close settings"
-          className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-lg text-[var(--settings-text-secondary)] transition-colors hover:bg-[var(--settings-fill-hover)] hover:text-[var(--text-primary)] noa-press"
-        >
-          <X size={18} />
-        </button>
+        {/* Title bar: "Settings" on the left, close on the right, one hairline under it. */}
+        <div className="flex h-11 shrink-0 items-center justify-between border-b border-[var(--divider-subtle)] pl-4 pr-3">
+          <h1 className="text-[15px] font-medium text-[var(--text-primary,#2D2D2B)]">Settings</h1>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close settings"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--settings-text-secondary)] transition-colors hover:bg-[var(--settings-fill-hover)] hover:text-[var(--text-primary)] noa-press"
+          >
+            <X size={18} />
+          </button>
+        </div>
 
         <div className="flex flex-1 flex-col overflow-hidden md:flex-row">
           <SettingsSidebar activeTab={activeTab} setActiveTab={setActiveTab} onRevealSetting={revealSetting} />
 
-          {/* Wrapper lets a top fade sit over the content so it dissolves under the close button rather than cutting off. */}
-          <div className="relative flex-1 min-h-0 flex">
           <div
             id={`settings-panel-${activeTab}`}
             role="tabpanel"
             aria-labelledby={`settings-tab-${activeTab}`}
-            className="noa-settings-scroll flex-1 px-6 pb-4 pt-14 bg-[var(--bg-primary,#FCFCFB)] overflow-y-auto [scrollbar-gutter:stable]"
+            className="noa-settings-scroll flex-1 px-6 pb-6 pt-4 bg-[var(--bg-primary,#FCFCFB)] overflow-y-auto [scrollbar-gutter:stable]"
           >
             {activeTab === 'appearance' && (
               <AppearanceSettings settings={settings} updateSettings={updateSettings} />
@@ -293,7 +294,7 @@ export default function SettingsModal({
                       ].map(([key, desc]) => (
                         <tr key={key}>
                           <td className="py-1.5 pr-4 font-medium text-[var(--accent-color,#CC7D5E)] whitespace-nowrap w-44 align-top">{key}</td>
-                          <td className="py-1.5 text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_60%,transparent)]">{desc}</td>
+                          <td className="py-1.5 text-[var(--settings-text-muted)]">{desc}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -371,7 +372,7 @@ export default function SettingsModal({
                       <span>{diagnosticsState === 'exporting' ? 'Preparing…' : 'Export Diagnostics'}</span>
                     </SettingsButton>
                     {diagnosticsState === 'success' && (
-                      <span className="text-xs text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_70%,transparent)]">Saved to your downloads.</span>
+                      <span className="text-xs text-[var(--settings-text-secondary)]">Saved to your downloads.</span>
                     )}
                     {diagnosticsState === 'error' && (
                       <span className="text-xs text-[#A93B3B]">Export failed. Try again.</span>
@@ -380,16 +381,6 @@ export default function SettingsModal({
                 </SettingSection>
               </div>
             )}
-          </div>
-            <div
-              aria-hidden="true"
-              // Opaque to 24px, then fades out over 16px, so content (from 56px, below the close button) sits clear of it. The only always-on fade in the app; it shields the close button.
-              // Stops at the 6px scrollbar strip.
-              className="pointer-events-none absolute left-0 right-[6px] top-0 h-[40px]"
-              style={{
-                background: 'linear-gradient(to bottom, color-mix(in srgb, var(--bg-primary, #FCFCFB) 100%, transparent) 24px, color-mix(in srgb, var(--bg-primary, #FCFCFB) 96%, transparent) 26px, color-mix(in srgb, var(--bg-primary, #FCFCFB) 84%, transparent) 28px, color-mix(in srgb, var(--bg-primary, #FCFCFB) 68%, transparent) 30px, color-mix(in srgb, var(--bg-primary, #FCFCFB) 50%, transparent) 32px, color-mix(in srgb, var(--bg-primary, #FCFCFB) 32%, transparent) 34px, color-mix(in srgb, var(--bg-primary, #FCFCFB) 16%, transparent) 36px, color-mix(in srgb, var(--bg-primary, #FCFCFB) 4%, transparent) 38px, color-mix(in srgb, var(--bg-primary, #FCFCFB) 0%, transparent) 40px)',
-              }}
-            />
           </div>
         </div>
       </div>

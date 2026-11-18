@@ -109,10 +109,10 @@ export default function SettingsSelect<T extends string>({ value, options, onCha
         aria-controls={open ? `${baseId}-listbox` : undefined}
         onClick={() => (open ? closeList(false) : openList())}
         onKeyDown={onTriggerKeyDown}
-        className={`flex items-center max-w-full border border-[#2D2D2B] rounded-chip pl-3 pr-9 py-1.5 text-sm font-medium text-left outline-none relative hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_5%,transparent)] ${open ? 'bg-[var(--bg-sidebar-raised,#ECEBE8)]' : 'bg-[var(--bg-primary,#F9F9F7)]'}`}
+        className={`flex h-8 min-w-[10rem] items-center max-w-full rounded-lg pl-3 pr-9 text-sm text-left outline-none relative hover:bg-[var(--settings-fill-active)] ${open ? 'bg-[var(--settings-fill-active)]' : 'bg-[var(--settings-field-bg)]'}`}
       >
         <span className="min-w-0 truncate">{current?.label ?? value}</span>
-        <ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_70%,transparent)]" />
+        <ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--settings-text-secondary)]" />
       </button>
 
       {open && (

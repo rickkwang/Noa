@@ -46,17 +46,17 @@ export default function BackupSection({
   return (
     <SettingSection title="Backup" description="Export Noa’s local notes for safekeeping. Connected folders need a separate backup.">
       <div className="pb-2 space-y-1 text-xs">
-        <div className={`font-bold ${healthColor}`}>Local backup health: {healthLabel}</div>
-        <div className="text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_60%,transparent)]">
+        <div className={`font-medium ${healthColor}`}>Local backup health: {healthLabel}</div>
+        <div className="text-[var(--settings-text-muted)]">
           Last export: {formatExportTimestamp(lastExportAt)}
           {daysSinceExport !== null ? ` (${daysSinceExport} day(s) ago)` : ''}
         </div>
-        <div className="text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_60%,transparent)]">Local backup health is based on JSON or Vault exports of Noa’s local notes.</div>
-        <div className="text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_60%,transparent)]">Recommended cadence: export JSON or Vault at least every 7 days.</div>
+        <div className="text-[var(--settings-text-muted)]">Local backup health is based on JSON or Vault exports of Noa’s local notes.</div>
+        <div className="text-[var(--settings-text-muted)]">Recommended cadence: export JSON or Vault at least every 7 days.</div>
       </div>
       {showStorage && storageEstimate && (
         <div className="pb-2 space-y-1">
-          <div className="text-xs text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_60%,transparent)] font-ui">
+          <div className="text-xs text-[var(--settings-text-muted)] font-ui">
             Storage used: {formatBytes(storageEstimate.usageBytes)} / ~{formatBytes(storageEstimate.quotaBytes)} (estimated)
           </div>
           <div className="h-1 w-full bg-[#2D2D2B]/10 rounded-full overflow-hidden">
@@ -76,11 +76,11 @@ export default function BackupSection({
         </div>
       )}
       {persistence.status === 'persisted' && (
-        <div className="pb-2 text-xs text-[#37876B] font-bold">Local storage is protected from automatic cleanup.</div>
+        <div className="pb-2 text-xs text-[#37876B] font-medium">Local storage is protected from automatic cleanup.</div>
       )}
       {persistence.status === 'not-persisted' && (
         <div className="pb-2 space-y-1.5">
-          <p className="text-xs text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_60%,transparent)] font-ui">
+          <p className="text-xs text-[var(--settings-text-muted)] font-ui">
             Browsers can evict local notes when disk space runs low. Protect storage to keep them.
           </p>
           <SettingsButton size="compact" onClick={() => { void persistence.protect(); }} disabled={persistence.requesting}>

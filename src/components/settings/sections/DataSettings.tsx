@@ -162,7 +162,7 @@ export default function DataSettings({
           </div>
           {confirmState.conflictSummary && (
             <div className="mt-2 space-y-2">
-              <p className="text-xs text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_70%,transparent)]">
+              <p className="text-xs text-[var(--settings-text-secondary)]">
                 {confirmState.conflictSummary.sameIdCount + confirmState.conflictSummary.dupeTitleCount} conflict(s) —{' '}
                 {confirmState.conflictSummary.sameIdCount} same ID,{' '}
                 {confirmState.conflictSummary.dupeTitleCount} similar title,{' '}
@@ -194,8 +194,8 @@ export default function DataSettings({
                         className="mt-0.5 accent-[#CC7D5E]"
                       />
                       <span className="text-xs text-[var(--text-primary,#2D2D2B)]">
-                        <span className="font-bold">{labels[s]}</span>
-                        <span className="text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_60%,transparent)] ml-1">— {descriptions[s]}</span>
+                        <span className="font-medium">{labels[s]}</span>
+                        <span className="text-[var(--settings-text-muted)] ml-1">— {descriptions[s]}</span>
                       </span>
                     </label>
                   );
@@ -205,7 +205,7 @@ export default function DataSettings({
           )}
           {confirmState.inputLabel && (
             <div className="flex items-center gap-2 mt-1">
-              <label className="text-xs text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_70%,transparent)] shrink-0">{confirmState.inputLabel}</label>
+              <label className="text-xs text-[var(--settings-text-secondary)] shrink-0">{confirmState.inputLabel}</label>
               <input
                 type="text"
                 value={confirmState.inputValue ?? ''}

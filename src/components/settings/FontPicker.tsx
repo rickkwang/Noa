@@ -213,10 +213,10 @@ export default function FontPicker({ value, onChange }: FontPickerProps) {
         aria-controls={open ? listboxId : undefined}
         onClick={() => (open ? closePicker(false) : openPicker())}
         onKeyDown={onTriggerKeyDown}
-        className={`flex items-center max-w-full border border-[#2D2D2B] rounded-chip pl-3 pr-9 py-1.5 text-sm font-medium text-left outline-none relative hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_5%,transparent)] ${open ? 'bg-[var(--bg-sidebar-raised,#ECEBE8)]' : 'bg-[var(--bg-primary,#F9F9F7)]'}`}
+        className={`flex h-8 min-w-[10rem] items-center max-w-full rounded-lg pl-3 pr-9 text-sm text-left outline-none relative hover:bg-[var(--settings-fill-active)] ${open ? 'bg-[var(--settings-fill-active)]' : 'bg-[var(--settings-field-bg)]'}`}
       >
         <span className="min-w-0 truncate">{currentLabel}</span>
-        <ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_70%,transparent)]" />
+        <ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--settings-text-secondary)]" />
       </button>
 
       {open && (
@@ -273,7 +273,7 @@ export default function FontPicker({ value, onChange }: FontPickerProps) {
             })}
 
             {filtered.length === 0 && (
-              <li role="presentation" className="px-2 py-2 text-xs text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_50%,transparent)]">
+              <li role="presentation" className="px-2 py-2 text-xs text-[var(--settings-text-muted)]">
                 {loading ? 'Reading installed fonts…' : 'No matching fonts.'}
               </li>
             )}
@@ -281,7 +281,7 @@ export default function FontPicker({ value, onChange }: FontPickerProps) {
 
           {/* A stored list is already usable, so only a first-ever read shows progress. */}
           {(error || (loading && systemFonts.length === 0)) && filtered.length > 0 && (
-            <div className="px-3 py-1.5 border-t border-[var(--divider-subtle)] text-caption text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_50%,transparent)]">
+            <div className="px-3 py-1.5 border-t border-[var(--divider-subtle)] text-caption text-[var(--settings-text-muted)]">
               {error ?? 'Reading installed fonts…'}
             </div>
           )}

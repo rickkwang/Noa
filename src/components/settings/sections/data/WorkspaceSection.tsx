@@ -146,7 +146,7 @@ export default function WorkspaceSection({
               </SettingsButton>
             )}
 
-            <p className="text-xs text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_60%,transparent)] leading-relaxed">
+            <p className="text-xs text-[var(--settings-text-muted)] leading-relaxed">
               {fsLastSyncAt && `Last successful sync: ${new Date(fsLastSyncAt).toLocaleString()}. `}
               {fsHandle
                 ? 'Edits to notes from this folder write to disk. External changes are checked when Noa regains focus and every 60 seconds while visible. Retry Sync refreshes now.'
