@@ -230,7 +230,7 @@ function createWindow() {
     hasShadow: true,
     // Light-theme default; the renderer re-syncs it via 'window:set-sidebar-translucency'.
     // macOS paints this at the edges during live resize, so a mismatch with the page shows as ghosting.
-    backgroundColor: '#FCFCFB',
+    backgroundColor: '#F9F9F7',
     // Shown on first paint, after the theme bootstrap has darkened the page; otherwise the light backdrop flashes on dark launches.
     show: false,
     titleBarStyle: 'hidden',

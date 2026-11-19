@@ -37,7 +37,6 @@ function applyInlineFormat(view: EditorView, before: string, after: string, plac
   return true;
 }
 
-// Warm dark palette: bg #2D2D2B, text #F0EFEC (matches --text-primary), accent #CC7D5E
 // Callout lines take their tone from callouts.ts, as the Reading view's callouts do (PreviewPane).
 function calloutTheme(isDark: boolean) {
   const rules: Record<string, Record<string, string>> = {
@@ -53,8 +52,8 @@ function calloutTheme(isDark: boolean) {
 }
 
 const darkTheme = EditorView.theme({
-  '&': { height: '100%', backgroundColor: 'transparent', color: '#F0EFEC' },
-  '.cm-content': { caretColor: '#F0EFEC', fontFamily: 'inherit', fontSize: 'inherit', lineHeight: 'inherit', padding: '2rem 2rem 3.5rem 0.375rem' },
+  '&': { height: '100%', backgroundColor: 'transparent', color: 'var(--text-primary, #F9F9F7)' },
+  '.cm-content': { caretColor: 'var(--text-primary, #F9F9F7)', fontFamily: 'inherit', fontSize: 'inherit', lineHeight: 'inherit', padding: '2rem 2rem 3.5rem 0.375rem' },
   '.cm-focused': { outline: 'none !important' },
   '&.cm-focused': { outline: 'none !important' },
   // CodeMirror's base theme pins the scroller at 1.4, which .cm-content then
@@ -73,7 +72,7 @@ const darkTheme = EditorView.theme({
   '.cm-lp-h5': { fontSize: '1.076em', lineHeight: '1.5' },
   '.cm-lp-h6': { lineHeight: '1.5' },
   '.cm-lp-heading': { paddingTop: '1rem' },
-  '.cm-code-line': { background: 'rgba(204,125,94,0.06)', borderLeft: '2px solid rgba(204,125,94,0.45)', color: '#F0EFEC' },
+  '.cm-code-line': { background: 'rgba(204,125,94,0.06)', borderLeft: '2px solid rgba(204,125,94,0.45)', color: 'var(--text-primary, #F9F9F7)' },
   '.cm-inline-code': { background: 'rgba(204,125,94,0.10)', color: '#CC7D5E' },
   '.cm-lp-table code': { background: 'rgba(204,125,94,0.10)', color: '#CC7D5E' },
   '.cm-lp-table mark': { backgroundColor: 'rgba(204,125,94,0.25)', color: 'inherit', borderRadius: '2px', padding: '0 2px' },
@@ -128,7 +127,7 @@ const darkTheme = EditorView.theme({
   '.cm-lp-fold': { color: 'rgba(249,249,247,0.45)', cursor: 'pointer', opacity: '0', userSelect: 'none' },
   '.cm-lp-fold-closed': { opacity: '1' },
   '.cm-gutterElement:hover .cm-lp-fold': { opacity: '1' },
-  '.cm-cursor': { borderLeftColor: '#F0EFEC' },
+  '.cm-cursor': { borderLeftColor: 'var(--text-primary, #F9F9F7)' },
   '.cm-selectionBackground': { backgroundColor: 'rgba(204,125,94,0.25)' },
   '&.cm-focused .cm-selectionBackground': { backgroundColor: 'rgba(204,125,94,0.38)' },
   '.cm-activeLine': { backgroundColor: 'rgba(249,249,247,0.03)' },
