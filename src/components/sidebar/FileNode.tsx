@@ -183,7 +183,7 @@ export const FileNode = React.memo(({
            hover class too would hand the background to the hover wash, whose
            `!important` out-specifies the fill (and Chromium freezes :hover at
            dragstart, so it never comes back mid-drag). */
-        className={`noa-sidebar-tree-row mb-px flex min-h-[26px] items-center justify-between py-0 px-2 ${depth === 0 ? 'mx-2' : 'mr-2'} rounded-lg cursor-pointer select-none group ${
+        className={`noa-sidebar-tree-row mb-px relative mx-2 flex min-h-[26px] items-center justify-between py-0 pr-2 rounded-lg cursor-pointer select-none group ${
           isDragging
             ? 'noa-sidebar-row-dragging'
             : isDropTarget
@@ -192,9 +192,7 @@ export const FileNode = React.memo(({
                 ? 'noa-ink-selected'
                 : (isActive ? 'noa-sidebar-active-surface' : 'noa-sidebar-hover-surface-subtle')
         }`}
-        style={{
-          paddingLeft: `${depth === 0 ? 7 : 3.5}px`,
-        }}
+        style={{ paddingLeft: 7 + depth * 16 }}
         draggable={draggable}
         tabIndex={0}
         aria-haspopup="menu"
@@ -234,9 +232,7 @@ export const FileNode = React.memo(({
               <ChevronRight size={14} style={{ transition: 'transform var(--dur-base) var(--ease-out)', transform: isOpen ? 'rotate(90deg)' : 'rotate(0deg)' }} />
             </span>
           )}
-          {/* The active accent would fight the solid fill the dragged row
-              carries, so the icon just inherits while dragging. */}
-          <span className={`mr-2 shrink-0 ${isActive && !isDragging ? 'text-[var(--text-primary,#2D2D2B)]' : ''}`}>
+          <span className={`mr-[7px] flex size-3.5 shrink-0 items-center justify-center ${isDragging || isSelected ? '' : isActive ? 'text-[var(--text-primary,#2D2D2B)]' : 'opacity-75'}`}>
             {(() => {
               const RenderIcon = isFolder ? (isOpen ? FolderOpen : Folder) : Icon;
               return <RenderIcon size={14} />;
@@ -338,14 +334,13 @@ export const FileNode = React.memo(({
           style={{
             display: 'grid',
             gridTemplateRows: isOpen ? '1fr' : '0fr',
-            // Anchor the child branch's guide to this row's 14px icon center. The guide is a 1px border on the branch,
-            // so the branch's rows start 1px inside it: root rows sit at 22px (8px margin + 7px padding + 7px half-icon).
-            // Nested rows use a 3.5px padding and a 10px branch margin, which steps each level 11px (half icon + 4px).
-            marginLeft: depth === 0 ? '21.5px' : '10px',
           }}
         >
           {/* Guides show only while the tree is hovered or focused; at rest the tree stays quiet. */}
-          <div className={`overflow-hidden border-l-[0.5px] transition-colors duration-200 ${hasActiveDescendant ? 'border-[var(--divider-subtle)]' : 'border-transparent group-hover/tree:border-[var(--divider-subtle)]'}`}>
+          <div
+            style={{ '--branch-guide-x': `${22 + depth * 16}px` } as React.CSSProperties}
+            className={`relative overflow-hidden before:pointer-events-none before:absolute before:inset-y-1 before:left-[var(--branch-guide-x)] before:w-px before:bg-[var(--divider-subtle)] before:transition-opacity before:duration-200 ${hasActiveDescendant ? 'before:opacity-100' : 'before:opacity-0 group-hover/tree:before:opacity-100 group-focus-within/tree:before:opacity-100'}`}
+          >
             {children}
           </div>
         </div>

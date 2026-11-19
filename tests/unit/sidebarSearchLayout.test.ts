@@ -68,7 +68,7 @@ describe('sidebar search result layout', () => {
     expect(vaultSection).toContain('Markdown folder');
     expect(vaultSection).not.toContain('border-t');
     expect(vaultSection).toContain('className="mx-2 pl-2 pr-2 pb-3 pt-3"');
-    expect(fileNode).toContain("paddingLeft: `${depth === 0 ? 7 : 3.5}px`");
+    expect(fileNode).toContain('paddingLeft: 7 + depth * 16');
   });
 
   it('keeps the sidebar scrollbar gutter, its pull-back, and the row margin all at 6px', async () => {
@@ -81,7 +81,7 @@ describe('sidebar search result layout', () => {
     expect(styles).toContain('.noa-sidebar-scroll {\n  scrollbar-gutter: stable;\n}');
     expect(styles).toContain('.noa-sidebar-scroll > * {\n  margin-right: -6px;\n}');
     expect(styles).toContain('::-webkit-scrollbar {\n  width: 6px;');
-    expect(fileNode).toContain("py-0 px-2 ${depth === 0 ? 'mx-2' : 'mr-2'} rounded-lg");
+    expect(fileNode).toMatch(/noa-sidebar-tree-row[^`]*\bmx-2\b[^`]*\brounded-lg\b/);
   });
 
   it('does not retain a right-edge scrollbar-gutter compensation on file rows', async () => {
@@ -94,9 +94,9 @@ describe('sidebar search result layout', () => {
   it('uses a subtle semantic branch line and one resting text weight for folders and notes', async () => {
     const fileNode = await readFile(fileNodePath, 'utf8');
 
-    expect(fileNode).toContain('border-l-[0.5px] transition-colors duration-200');
-    expect(fileNode).toContain("hasActiveDescendant ? 'border-[var(--divider-subtle)]' : 'border-transparent");
-    expect(fileNode).toContain('group-hover/tree:border-[var(--divider-subtle)]');
+    expect(fileNode).toContain('before:w-px before:bg-[var(--divider-subtle)]');
+    expect(fileNode).toContain("hasActiveDescendant ? 'before:opacity-100' : 'before:opacity-0");
+    expect(fileNode).toContain('group-hover/tree:before:opacity-100 group-focus-within/tree:before:opacity-100');
     expect(fileNode).not.toContain('border-l border-[#2D2D2B]/15');
     // 425 vs 400 is not visibly different; rows keep one resting weight and active is marked by background alone.
     expect(fileNode).not.toContain("font-bold");
@@ -123,7 +123,8 @@ describe('sidebar search result layout', () => {
   it('anchors each branch line to its folder icon center at every depth', async () => {
     const fileNode = await readFile(fileNodePath, 'utf8');
 
-    expect(fileNode).toContain("marginLeft: depth === 0 ? '21.5px' : '10px'");
+    expect(fileNode).toContain("'--branch-guide-x': `${22 + depth * 16}px`");
+    expect(fileNode).toContain('before:left-[var(--branch-guide-x)]');
     expect(fileNode).not.toContain("marginLeft: '18px'");
   });
 
