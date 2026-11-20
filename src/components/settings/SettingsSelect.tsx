@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { Check, ChevronDown } from '@/src/lib/icons';
+import { SettingsCheck as Check, SettingsChevronDown as ChevronDown } from '@/src/lib/icons';
 
 interface SettingsSelectOption<T extends string> {
   value: T;

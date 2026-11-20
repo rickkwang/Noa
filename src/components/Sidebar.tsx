@@ -328,7 +328,7 @@ export default memo(function Sidebar({
                     setTemplateMenuFolderId(null);
                   }}
                 >
-                  <TemplateIcon size={13} className="shrink-0 text-[var(--sidebar-text-muted,#898781)]" />
+                  <TemplateIcon size={16} className="shrink-0 text-[var(--sidebar-text-muted,#898781)]" />
                   <span className="truncate">{t.name}</span>
                 </button>
               );
@@ -492,7 +492,7 @@ export default memo(function Sidebar({
         // button: Escape clears, and so does the results header's ×.
         <div className="noa-sidebar-search mx-2 mb-[9px] mt-[3px] flex h-[26px] shrink-0 cursor-text items-center gap-0.5 rounded-[6px]" onClick={() => search.inputRef.current?.focus()}>
           <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center text-[var(--sidebar-text-muted,#898781)]">
-            <Search size={14} />
+            <Search size={16} />
           </span>
           <input
             ref={search.inputRef}
@@ -527,7 +527,7 @@ export default memo(function Sidebar({
           title="New note  ⌘N"
           aria-label="New note"
         >
-          <SquarePen size={14} />
+          <SquarePen size={16} />
         </button>
         <button
           onClick={() => onCreateFolder(blankCreateTarget === VAULT_ROOT_FOLDER_ID ? VAULT_ROOT_FOLDER_ID : undefined)}
@@ -535,7 +535,7 @@ export default memo(function Sidebar({
           title="New folder"
           aria-label="New folder"
         >
-          <FolderPlus size={14} />
+          <FolderPlus size={16} />
         </button>
         <div className="relative">
           <button
@@ -546,7 +546,7 @@ export default memo(function Sidebar({
             aria-haspopup="menu"
             aria-expanded={isActionsMenuOpen}
           >
-            <MoreHorizontal size={14} />
+            <MoreHorizontal size={16} />
           </button>
           {isActionsMenuOpen && (
             <div
@@ -563,7 +563,7 @@ export default memo(function Sidebar({
                   onClick={() => { setIsActionsMenuOpen(false); onOpenDailyNote?.(); }}
                   aria-label="Open today's daily note"
                 >
-                  <Calendar size={14} className="shrink-0 text-[var(--sidebar-text-muted,#898781)]" />
+                  <Calendar size={16} className="shrink-0 text-[var(--sidebar-text-muted,#898781)]" />
                   <span className="flex-1">Today's note</span>
                   <span className="text-xs text-[var(--sidebar-text-muted,#898781)]">⌘⇧K</span>
                 </button>
@@ -578,7 +578,7 @@ export default memo(function Sidebar({
                   onSelectNote(notes[Math.floor(Math.random() * notes.length)].id);
                 }}
               >
-                <Dices size={14} className="shrink-0 text-[var(--sidebar-text-muted,#898781)]" />
+                <Dices size={16} className="shrink-0 text-[var(--sidebar-text-muted,#898781)]" />
                 Random note
               </button>
               <button
@@ -592,8 +592,8 @@ export default memo(function Sidebar({
                 }}
               >
                 {foldersExpandedByDefault
-                  ? <ChevronsDownUp size={14} className="shrink-0 text-[var(--sidebar-text-muted,#898781)]" />
-                  : <ChevronsUpDown size={14} className="shrink-0 text-[var(--sidebar-text-muted,#898781)]" />}
+                  ? <ChevronsDownUp size={16} className="shrink-0 text-[var(--sidebar-text-muted,#898781)]" />
+                  : <ChevronsUpDown size={16} className="shrink-0 text-[var(--sidebar-text-muted,#898781)]" />}
                 {foldersExpandedByDefault ? 'Collapse all folders' : 'Expand all folders'}
               </button>
               <div className="mx-2.5 my-1 h-px bg-[var(--divider-subtle)]" />
@@ -607,7 +607,7 @@ export default memo(function Sidebar({
                   onClick={() => { setNoteSortOrder(option.value); setIsActionsMenuOpen(false); }}
                 >
                   <span className="flex w-3.5 shrink-0 justify-center">
-                    {option.value === noteSortOrder && <Check size={13} />}
+                    {option.value === noteSortOrder && <Check size={16} />}
                   </span>
                   {option.label}
                 </button>
@@ -783,7 +783,7 @@ export default memo(function Sidebar({
                       className="noa-sidebar-hover-surface text-[var(--sidebar-text-muted,#898781)] hover:text-[var(--sidebar-text,#52514E)] noa-press shrink-0 flex size-5 items-center justify-center rounded-md"
                       title="Close search"
                     >
-                      <X size={13} />
+                      <X size={16} />
                     </button>
                   )}
                 </div>
@@ -796,7 +796,7 @@ export default memo(function Sidebar({
                     onClick={() => onSelectNote(result.note.id)}
                   >
                     <div className="noa-search-hit-title flex h-5 items-center gap-2 text-sm">
-                      <FileText size={14} className="shrink-0 text-[var(--sidebar-text-muted,#898781)]" />
+                      <FileText size={16} className="shrink-0 text-[var(--sidebar-text-muted,#898781)]" />
                       <span className="truncate" data-capture-redact={activeNoteId === result.note.id ? undefined : ''}>
                         {result.titleSnippet ? <HighlightedText text={result.titleSnippet} /> : 'Untitled'}
                       </span>

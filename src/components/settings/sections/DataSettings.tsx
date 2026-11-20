@@ -14,7 +14,7 @@ import BackupSection from './data/BackupSection';
 import ImportSection from './data/ImportSection';
 import { ConfirmState } from './data/types';
 import WorkspaceSection from './data/WorkspaceSection';
-import { X } from '@/src/lib/icons';
+import { SettingsX as X } from '@/src/lib/icons';
 
 interface DataSettingsProps {
   group: 'workspace' | 'backup';

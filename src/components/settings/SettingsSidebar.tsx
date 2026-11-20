@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { SETTINGS_TAB_IDS, SettingsIndexEntry, SettingsTab, searchSettings } from './settingsIndex';
-import { Palette, FileText, HardDrive, Database, Info, Search, SlidersHorizontal } from '@/src/lib/icons';
+import { SettingsPalette as Palette, SettingsFileText as FileText, SettingsHardDrive as HardDrive, SettingsDatabase as Database, SettingsInfo as Info, SettingsSearch as Search, SettingsSlidersHorizontal as SlidersHorizontal } from '@/src/lib/icons';
 
 // Record, not a literal array: TypeScript then requires an entry for every id
 // in SETTINGS_TAB_IDS, so a tab added to the index cannot go unrendered here.

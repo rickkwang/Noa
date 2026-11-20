@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Note } from '../../types';
-import { X, Plus } from '@/src/lib/icons';
+import { X, SettingsPlus } from '@/src/lib/icons';
 
 const noDragRegion: React.CSSProperties & { WebkitAppRegion: string } = { WebkitAppRegion: 'no-drag' };
 const dragRegion: React.CSSProperties & { WebkitAppRegion: string } = { WebkitAppRegion: 'drag' };
@@ -615,7 +615,7 @@ export function EditorHeader({
             title="New tab"
             aria-label="New tab"
           >
-            <Plus size={13} stroke={2} />
+            <SettingsPlus size={13} stroke={1.33} />
           </button>
         )}
       </div>

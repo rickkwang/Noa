@@ -13,7 +13,7 @@ import SettingsButton, { settingsButtonClass } from './SettingsButton';
 import SettingSection from './SettingSection';
 import { SettingsIndexEntry, settingAnchorId } from './settingsIndex';
 import SettingsSidebar, { SETTINGS_TABS, SettingsTab } from './SettingsSidebar';
-import { X } from '@/src/lib/icons';
+import { SettingsX as X } from '@/src/lib/icons';
 
 interface SettingsModalProps {
   onClose: () => void;

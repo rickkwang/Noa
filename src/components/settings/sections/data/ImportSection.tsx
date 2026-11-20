@@ -2,7 +2,7 @@ import React, { RefObject } from 'react';
 import SettingItem from '../../SettingItem';
 import SettingsButton from '../../SettingsButton';
 import SettingSection from '../../SettingSection';
-import { Upload } from '@/src/lib/icons';
+import { SettingsUpload as Upload } from '@/src/lib/icons';
 
 interface ImportSectionProps {
   jsonInputRef: RefObject<HTMLInputElement | null>;

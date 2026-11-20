@@ -3,7 +3,7 @@ import SettingItem from '../../SettingItem';
 import SettingsButton from '../../SettingsButton';
 import SettingSection from '../../SettingSection';
 import { settingsFieldClass } from '../../settingsField';
-import { FolderOpen, HardDrive, Loader2, PlusSquare, Unlink } from '@/src/lib/icons';
+import { SettingsFolderOpen as FolderOpen, SettingsHardDrive as HardDrive, SettingsLoader2 as Loader2, SettingsPlusSquare as PlusSquare, SettingsUnlink as Unlink } from '@/src/lib/icons';
 
 interface WorkspaceSectionProps {
   workspaceName: string;

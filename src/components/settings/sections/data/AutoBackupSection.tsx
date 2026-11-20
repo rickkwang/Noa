@@ -5,7 +5,7 @@ import { DEFAULT_KEEP_BACKUPS } from '../../../../services/autoBackupService';
 import SettingItem from '../../SettingItem';
 import SettingsButton from '../../SettingsButton';
 import SettingSection from '../../SettingSection';
-import { AlertTriangle, CheckCircle2, FolderOpen, Loader2 } from '@/src/lib/icons';
+import { SettingsAlertTriangle as AlertTriangle, SettingsCheckCircle2 as CheckCircle2, SettingsFolderOpen as FolderOpen, SettingsLoader2 as Loader2 } from '@/src/lib/icons';
 
 interface AutoBackupSectionProps {
   status: AutoBackupStatus;

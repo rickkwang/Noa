@@ -2,7 +2,7 @@ import { useDesktopUpdater } from '../../../hooks/useDesktopUpdater';
 import SettingItem from '../SettingItem';
 import SettingsButton from '../SettingsButton';
 import SettingSection from '../SettingSection';
-import { RefreshCcw, Download } from '@/src/lib/icons';
+import { SettingsRefreshCcw as RefreshCcw, SettingsDownload as Download } from '@/src/lib/icons';
 
 export default function AppUpdateSettings() {
   const { isDesktop, version, status, busy, checkForUpdates, installUpdate } = useDesktopUpdater();

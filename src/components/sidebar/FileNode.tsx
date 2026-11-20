@@ -183,7 +183,7 @@ export const FileNode = React.memo(({
            hover class too would hand the background to the hover wash, whose
            `!important` out-specifies the fill (and Chromium freezes :hover at
            dragstart, so it never comes back mid-drag). */
-        className={`noa-sidebar-tree-row mb-px relative mx-2 flex min-h-[26px] items-center justify-between py-0 pr-2 rounded-lg cursor-pointer select-none group ${
+        className={`noa-sidebar-tree-row mb-px relative mx-2 flex min-h-7 items-center justify-between py-0 pr-2 rounded-lg cursor-pointer select-none group ${
           isDragging
             ? 'noa-sidebar-row-dragging'
             : isDropTarget
@@ -192,7 +192,7 @@ export const FileNode = React.memo(({
                 ? 'noa-ink-selected'
                 : (isActive ? 'noa-sidebar-active-surface' : 'noa-sidebar-hover-surface-subtle')
         }`}
-        style={{ paddingLeft: 7 + depth * 16 }}
+        style={{ paddingLeft: 6 + depth * 16 }}
         draggable={draggable}
         tabIndex={0}
         aria-haspopup="menu"
@@ -229,13 +229,13 @@ export const FileNode = React.memo(({
         <div className="flex items-center overflow-hidden flex-1">
           {isFolder && showFolderChevron && (
             <span className="w-4 flex justify-center mr-1 shrink-0">
-              <ChevronRight size={14} style={{ transition: 'transform var(--dur-base) var(--ease-out)', transform: isOpen ? 'rotate(90deg)' : 'rotate(0deg)' }} />
+              <ChevronRight size={16} style={{ transition: 'transform var(--dur-base) var(--ease-out)', transform: isOpen ? 'rotate(90deg)' : 'rotate(0deg)' }} />
             </span>
           )}
-          <span className={`mr-[7px] flex size-3.5 shrink-0 items-center justify-center ${isDragging || isSelected ? '' : isActive ? 'text-[var(--text-primary,#2D2D2B)]' : 'opacity-75'}`}>
+          <span className={`mr-2.5 flex size-4 shrink-0 items-center justify-center ${isDragging || isSelected ? '' : isActive ? 'text-[var(--text-primary,#2D2D2B)]' : 'opacity-75'}`}>
             {(() => {
               const RenderIcon = isFolder ? (isOpen ? FolderOpen : Folder) : Icon;
-              return <RenderIcon size={14} />;
+              return <RenderIcon size={16} />;
             })()}
           </span>
           {isEditing ? (
@@ -264,7 +264,7 @@ export const FileNode = React.memo(({
               className="hover:text-[var(--accent-color,#CC7D5E)] p-1"
               title="Add subfolder"
             >
-              <FolderPlus size={14} />
+              <FolderPlus size={16} />
             </button>
           )}
           {isFolder && onAdd && (
@@ -274,7 +274,7 @@ export const FileNode = React.memo(({
               className="hover:text-[var(--accent-color,#CC7D5E)] p-1"
               title="Add"
             >
-              <Plus size={14} />
+              <Plus size={16} />
             </button>
           )}
           {onDelete && (
@@ -283,7 +283,7 @@ export const FileNode = React.memo(({
               className="hover:text-[#D45555] p-1"
               title="Delete"
             >
-              <Trash2 size={14} />
+              <Trash2 size={16} />
             </button>
           )}
         </div>

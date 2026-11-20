@@ -68,7 +68,7 @@ describe('sidebar search result layout', () => {
     expect(vaultSection).toContain('Markdown folder');
     expect(vaultSection).not.toContain('border-t');
     expect(vaultSection).toContain('className="mx-2 pl-2 pr-2 pb-3 pt-3"');
-    expect(fileNode).toContain('paddingLeft: 7 + depth * 16');
+    expect(fileNode).toContain('paddingLeft: 6 + depth * 16');
   });
 
   it('keeps the sidebar scrollbar gutter, its pull-back, and the row margin all at 6px', async () => {

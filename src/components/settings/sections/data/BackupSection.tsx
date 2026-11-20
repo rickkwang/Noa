@@ -6,7 +6,7 @@ import { BackupHealthStatus } from '../../../../types';
 import SettingItem from '../../SettingItem';
 import SettingsButton from '../../SettingsButton';
 import SettingSection from '../../SettingSection';
-import { Download, FileArchive, FileText, HardDrive, Loader2 } from '@/src/lib/icons';
+import { SettingsDownload as Download, SettingsFileArchive as FileArchive, SettingsFileText as FileText, SettingsHardDrive as HardDrive, SettingsLoader2 as Loader2 } from '@/src/lib/icons';
 
 interface BackupSectionProps {
   exportingZip: boolean;

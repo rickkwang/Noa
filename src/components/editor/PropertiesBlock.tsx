@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { parseProperties, removeProperty, setProperty, type FrontmatterProperty, type PropertyValue } from '../../lib/frontmatterProperties';
-import { AlignLeft, Calendar, CheckSquare, ExternalLink, List, Plus, Tag, X } from '@/src/lib/icons';
+import { AlignLeft, Calendar, CheckSquare, ExternalLink, List, Plus, SettingsX, Tag, X } from '@/src/lib/icons';
 
 interface PropertiesBlockProps {
   /** Raw YAML between the --- delimiters. */
@@ -195,7 +195,7 @@ function ListValue({ items, isTags, readOnly, autoFocus, onCommit, onOpenLink }:
           {isTags ? item : <LinkedText value={item} onOpenLink={onOpenLink} />}
           {!readOnly && (
             <button type="button" aria-label={`Remove ${item}`} onMouseDown={(e) => e.preventDefault()} onClick={() => onCommit(items.filter((i) => i !== item))} className={`${isTags ? 'flex' : 'inline-flex align-middle ml-1'} items-center opacity-45 hover:opacity-100`}>
-              <X size="0.8em" stroke={2.5} />
+              <SettingsX size="0.8em" stroke={1.75} />
             </button>
           )}
         </span>

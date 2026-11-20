@@ -146,9 +146,9 @@ export function PaneMenu({ activePanes, onSelect, badges, isDark, triggerClassNa
                 {/* Leading, as in a macOS menu, and in every row while shown so the icons line up; the count then
                     sits flush with the right edge instead of floating left of an empty check column. */}
                 {showChecks && (
-                  <Check size={13} className={`-mr-1 shrink-0 text-[var(--accent-color,#CC7D5E)] ${isActive ? '' : 'invisible'}`} />
+                  <Check size={16} className={`-mr-1 shrink-0 text-[var(--accent-color,#CC7D5E)] ${isActive ? '' : 'invisible'}`} />
                 )}
-                <tab.icon size={15} className={`shrink-0 ${muted}`} stroke={1.75} />
+                <tab.icon size={16} className={`shrink-0 ${muted}`} stroke={1.75} />
                 <span className="mr-auto truncate">{RIGHT_TAB_LABELS[tab.id]}</span>
                 {badge > 0 && (
                   <span aria-hidden="true" className={`text-caption tabular-nums ${muted}`}>{badge > 99 ? '99+' : badge}</span>
@@ -166,8 +166,8 @@ export function PaneMenu({ activePanes, onSelect, badges, isDark, triggerClassNa
             }}
             className={rowClass}
           >
-            {showChecks && <span aria-hidden="true" className="-mr-1 w-[13px] shrink-0" />}
-            <PanelRight size={15} className={`shrink-0 ${muted}`} />
+            {showChecks && <span aria-hidden="true" className="-mr-1 w-4 shrink-0" />}
+            <PanelRight size={16} className={`shrink-0 ${muted}`} />
             <span className="mr-auto truncate">{isPanelOpen ? 'Hide panels' : 'Show panels'}</span>
           </button>
         </div>

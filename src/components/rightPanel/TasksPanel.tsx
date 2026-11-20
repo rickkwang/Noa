@@ -3,7 +3,7 @@ import { STORAGE_KEYS } from '../../constants/storageKeys';
 import { tokenizeInlineRefs } from '../../lib/noteUtils';
 import { lsGetBoolean, lsSetBoolean } from '../../lib/safeLocalStorage';
 import { GlobalTask } from '../../types';
-import { Check, ChevronRight, ExternalLink } from '@/src/lib/icons';
+import { ChevronRight, ExternalLink, SettingsCheck } from '@/src/lib/icons';
 
 // Parse 'YYYY-MM-DD' as LOCAL midnight. `new Date('YYYY-MM-DD')` parses as UTC
 // midnight, which shifts the date a day earlier for users west of UTC.
@@ -172,7 +172,7 @@ export const TasksPanel = React.memo(function TasksPanel({ tasks, onToggleTask, 
   function renderCheckbox(done: boolean, justChecked = false) {
     return done ? (
       <div className={`w-[15px] h-[15px] rounded-full flex items-center justify-center bg-[var(--accent-color,#CC7D5E)] transition-colors duration-200 ${justChecked ? 'noa-task-check-in' : ''}`}>
-        <Check size={9} stroke={2.5} className={`text-[var(--bg-primary,#FCFCFB)] ${justChecked ? 'noa-task-check-glyph' : ''}`} />
+        <SettingsCheck size={9} stroke={1.75} className={`text-[var(--bg-primary,#FCFCFB)] ${justChecked ? 'noa-task-check-glyph' : ''}`} />
       </div>
     ) : (
       <div className={`w-[15px] h-[15px] rounded-full border transition-colors duration-200 hover:border-[var(--accent-color,#CC7D5E)] hover:bg-[color-mix(in_srgb,var(--accent-color,#CC7D5E)_10%,transparent)] ${checkboxBorder}`} />

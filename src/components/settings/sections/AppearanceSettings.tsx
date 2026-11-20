@@ -7,7 +7,7 @@ import SettingItem from '../SettingItem';
 import SettingSection from '../SettingSection';
 import SettingsSelect from '../SettingsSelect';
 import SettingsToggle from '../SettingsToggle';
-import { Monitor, Moon, Sun } from '@/src/lib/icons';
+import { SettingsMonitor as Monitor, SettingsMoon as Moon, SettingsSun as Sun } from '@/src/lib/icons';
 
 interface AppearanceSettingsProps {
   settings: AppSettings;

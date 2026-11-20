@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { STORAGE_KEYS } from '../../constants/storageKeys';
 import { SYSTEM_DEFAULT_FONT, isSafeFontFamilyName, resolveFontFamily } from '../../lib/fontFamily';
-import { Check, ChevronDown, Search } from '@/src/lib/icons';
+import { SettingsCheck as Check, SettingsChevronDown as ChevronDown, SettingsSearch as Search } from '@/src/lib/icons';
 
 const SYSTEM_DEFAULT_LABEL = 'System Default';
 
