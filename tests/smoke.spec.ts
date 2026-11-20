@@ -1795,7 +1795,8 @@ test('a note created inside a vault folder is written to that folder on disk', a
   await folderRow.focus();
   await page.keyboard.press('ContextMenu');
   await page.getByRole('menuitem', { name: 'New folder' }).click();
-  await expect(page.getByTestId('sidebar-file-tree').getByText('New Folder', { exact: true })).toBeVisible();
+  // A new folder opens straight into its rename field.
+  await expect(page.getByTestId('sidebar-file-tree').locator('input:focus')).toHaveValue('New Folder');
   await expect(page.getByText('Folder sync failed')).toHaveCount(0);
 });
 
@@ -1806,7 +1807,8 @@ test('right-clicking blank sidebar space offers New note and New folder', async 
   await scroller.click({ button: 'right', position: { x: 20, y: (box?.height ?? 300) - 10 } });
   await expect(page.getByRole('menuitem', { name: 'New folder' })).toBeVisible();
   await page.getByRole('menuitem', { name: 'New folder' }).click();
-  await expect(page.getByTestId('sidebar-file-tree').getByText('New Folder', { exact: true })).toBeVisible();
+  // A new folder opens straight into its rename field.
+  await expect(page.getByTestId('sidebar-file-tree').locator('input:focus')).toHaveValue('New Folder');
 });
 
 test('blank-space create lands in the vault root once a vault is connected', async ({ page }) => {

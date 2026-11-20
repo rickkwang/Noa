@@ -34,6 +34,9 @@ interface FileNodeProps {
   depth?: number;
   // The active note sits somewhere below this folder: its branch guide stays visible.
   hasActiveDescendant?: boolean;
+  // A just-created folder opens straight into rename; the parent clears the flag in onAutoRenameStart.
+  autoRename?: boolean;
+  onAutoRenameStart?: () => void;
 }
 
 export interface FolderTreeNode {
@@ -82,6 +85,7 @@ export const FileNode = React.memo(({
   onClick, onDelete, onRename, icon: Icon = FileText,
   onAdd, onAddFolder, onNewNote, onDuplicate, onCopyLink, draggable, onDragStart, onDragEnter, onDragOver,
   onDrop, onDragEnd, isDropTarget, isDragging, addButtonProps = {}, depth = 0, hasActiveDescendant = false,
+  autoRename = false, onAutoRenameStart,
 }: FileNodeProps) => {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [isEditing, setIsEditing] = useState(false);
@@ -138,30 +142,42 @@ export const FileNode = React.memo(({
     setRenameError(null);
   };
 
+  useEffect(() => {
+    if (!autoRename) return;
+    startRename();
+    onAutoRenameStart?.();
+  }, [autoRename]); // eslint-disable-line react-hooks/exhaustive-deps -- fires once when the flag arrives
+
+  // Returns false when the name was rejected and the field stays open with the error.
   const handleRenameSubmit = () => {
     const nextName = editName.trim();
     if (!nextName) {
       setRenameError('Name cannot be empty.');
-      return;
+      return false;
     }
     if (nextName !== name) {
       const error = onRename?.(nextName);
       if (typeof error === 'string' && error.length > 0) {
         setRenameError(error);
-        return;
+        return false;
       }
     }
     setRenameError(null);
     setIsEditing(false);
+    return true;
+  };
+
+  const cancelRename = () => {
+    setIsEditing(false);
+    setEditName(name);
+    setRenameError(null);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') {
       handleRenameSubmit();
     } else if (e.key === 'Escape') {
-      setIsEditing(false);
-      setEditName(name);
-      setRenameError(null);
+      cancelRename();
     }
   };
 
@@ -194,7 +210,12 @@ export const FileNode = React.memo(({
         }`}
         style={{ paddingLeft: 6 + depth * 16 }}
         draggable={draggable}
-        tabIndex={0}
+        // Roving focus: the tree (Sidebar) moves focus between rows with the arrow keys, so rows sit out of the Tab order.
+        tabIndex={-1}
+        role="treeitem"
+        aria-level={depth + 1}
+        aria-expanded={isFolder ? isOpen : undefined}
+        aria-selected={!!isActive}
         aria-haspopup="menu"
         onDragStart={onDragStart}
         onDragEnd={onDragEnd}
@@ -218,6 +239,13 @@ export const FileNode = React.memo(({
             if (e.repeat) return;
             if (isFolder) setIsOpen(!isOpen);
             if (onClick) onClick(e);
+            return;
+          }
+          // Right opens a closed folder and Left closes an open one; otherwise the key bubbles to the tree's navigation.
+          if (isFolder && e.target === e.currentTarget && (e.key === 'ArrowRight' ? !isOpen : e.key === 'ArrowLeft' && isOpen)) {
+            e.preventDefault();
+            e.stopPropagation();
+            setIsOpen(!isOpen);
             return;
           }
           if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return;
@@ -246,13 +274,14 @@ export const FileNode = React.memo(({
                 setEditName(e.target.value);
                 if (renameError) setRenameError(null);
               }}
-              onBlur={handleRenameSubmit}
+              // Clicking away from a rejected name abandons the rename instead of leaving the row stuck in edit mode.
+              onBlur={() => { if (!handleRenameSubmit()) cancelRename(); }}
               onKeyDown={handleKeyDown}
               className="bg-transparent border-b border-[#2D2D2B] outline-none w-full text-[var(--text-primary,#2D2D2B)] font-ui"
               onClick={(e) => e.stopPropagation()}
             />
           ) : (
-            <span className={`noa-fade-truncate ${isActive && !isDragging ? 'text-[var(--text-primary,#2D2D2B)]' : ''}`} data-capture-redact={isActive && !isFolder ? undefined : ''}>
+            <span className={`noa-fade-truncate ${isActive && !isDragging ? 'text-[var(--text-primary,#2D2D2B)]' : ''}`} data-capture-redact={isActive && !isFolder ? undefined : ''} title={name}>
               {name}
             </span>
           )}
@@ -263,6 +292,8 @@ export const FileNode = React.memo(({
               onClick={(e) => { e.stopPropagation(); onAddFolder(); }}
               className="hover:text-[var(--accent-color,#CC7D5E)] p-1"
               title="Add subfolder"
+              tabIndex={-1}
+              aria-label={`Add subfolder in ${name}`}
             >
               <FolderPlus size={16} />
             </button>
@@ -273,6 +304,8 @@ export const FileNode = React.memo(({
               onClick={(e) => { e.stopPropagation(); onAdd(); }}
               className="hover:text-[var(--accent-color,#CC7D5E)] p-1"
               title="Add"
+              tabIndex={-1}
+              aria-label={`New note in ${name}`}
             >
               <Plus size={16} />
             </button>
@@ -282,6 +315,8 @@ export const FileNode = React.memo(({
               onClick={(e) => { e.stopPropagation(); onDelete(); }}
               className="hover:text-[#D45555] p-1"
               title="Delete"
+              tabIndex={-1}
+              aria-label={`Delete ${name}`}
             >
               <Trash2 size={16} />
             </button>
@@ -331,6 +366,9 @@ export const FileNode = React.memo(({
       {isFolder && children && (
         <div
           className="transition-[grid-template-rows] duration-200 ease-out"
+          role="group"
+          // A collapsed branch stays mounted for the height animation; inert keeps its rows out of focus and the a11y tree.
+          inert={isOpen ? undefined : true}
           style={{
             display: 'grid',
             gridTemplateRows: isOpen ? '1fr' : '0fr',

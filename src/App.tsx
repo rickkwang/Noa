@@ -466,9 +466,10 @@ export default function App() {
   const handleCreateFolder = useCallback((parentFolderId?: string) => {
     const parentFolder = parentFolderId ? folders.find((folder) => folder.id === parentFolderId) : undefined;
     const targetsVault = parentFolderId === VAULT_ROOT_FOLDER_ID || parentFolder?.origin === 'vault';
-    if (blockVaultCacheWrite(targetsVault)) return;
+    if (blockVaultCacheWrite(targetsVault)) return undefined;
     const createdName = _handleCreateFolder(parentFolderId);
     if (createdName && targetsVault) syncFolderOnCreate(createdName);
+    return createdName;
   }, [_handleCreateFolder, blockVaultCacheWrite, folders, syncFolderOnCreate]);
 
   const {

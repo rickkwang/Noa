@@ -212,7 +212,7 @@ test('search returns a note by title and content', async ({ page }) => {
   // The default view is Live Preview, where the title is the editor's inline title rather than a heading.
   await expect(page.locator('.cm-noa-inline-title', { hasText: 'Welcome to Noa' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Search notes' }).fill('"Welcome to Noa"');
-  await expect(page.getByText(/^Search results [1-9]\d*$/)).toBeVisible();
+  await expect(page.getByText(/^[1-9]\d* results?$/)).toBeVisible();
 });
 
 test('search result cards keep visible scroll chrome without changing horizontal rhythm', async ({ page }) => {
@@ -259,7 +259,7 @@ test('clicking a search result opens that note', async ({ page }) => {
   await expect(page.locator('.cm-noa-inline-title', { hasText: 'Welcome to Noa' })).toHaveCount(0);
 
   await page.getByRole('textbox', { name: 'Search notes' }).fill('"Welcome to Noa"');
-  await expect(page.getByText(/^Search results [1-9]\d*$/)).toBeVisible();
+  await expect(page.getByText(/^[1-9]\d* results?$/)).toBeVisible();
 
   // Click the result row, not the file tree (which also lists the note and would pass vacuously).
   const resultRow = page.getByTestId('search-result').first();
@@ -273,11 +273,11 @@ test('search survives focus leaving the search field', async ({ page }) => {
   const searchInput = page.getByRole('textbox', { name: 'Search notes' });
 
   await searchInput.fill('Welcome');
-  await expect(page.getByText(/^Search results [1-9]\d*$/)).toBeVisible();
+  await expect(page.getByText(/^[1-9]\d* results?$/)).toBeVisible();
 
   await page.locator('.cm-content').last().click();
   await expect(searchInput).toHaveValue('Welcome');
-  await expect(page.getByText(/^Search results [1-9]\d*$/)).toBeVisible();
+  await expect(page.getByText(/^[1-9]\d* results?$/)).toBeVisible();
 });
 
 test('expanding mobile search never scrolls its own icon sideways', async ({ page }) => {
@@ -314,11 +314,11 @@ test('mobile search icon closes an open search field on a second click', async (
   const searchInput = page.getByRole('textbox', { name: 'Search notes' });
   await searchButton.click();
   await searchInput.fill('Welcome');
-  await expect(page.getByText(/^Search results [1-9]\d*$/)).toBeVisible();
+  await expect(page.getByText(/^[1-9]\d* results?$/)).toBeVisible();
 
   await searchButton.click();
   await expect(searchInput).toBeHidden();
-  await expect(page.getByText(/^Search results [1-9]\d*$/)).toHaveCount(0);
+  await expect(page.getByText(/^[1-9]\d* results?$/)).toHaveCount(0);
 });
 
 test('tab strip occupies the title-bar row instead of leaving a second header row', async ({ page }) => {

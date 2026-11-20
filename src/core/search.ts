@@ -60,6 +60,19 @@ export const parseQuery = (queryString: string, caseSensitive: boolean = false):
   return { tags, exactPhrases, keywords, folder, before, after };
 };
 
+// Snippets read as prose: drop Markdown syntax (headings, list/quote markers, table rules and pipes, emphasis, link
+// targets) and fold line breaks, so the visible window is spent on words rather than `##` and `|---|`.
+const toSnippetText = (markdown: string): string => markdown
+  .replace(/^\s*(```|~~~).*$/gm, '')
+  .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+  .replace(/\[\[([^\]|]*\|)?([^\]]*)\]\]/g, '$2')
+  .replace(/^\s*\|?[\s:|-]*-[\s:|-]*$/gm, '')
+  .replace(/^\s{0,3}(#{1,6}\s+|>\s?|(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)/gm, '')
+  .replace(/\*\*|__|~~|`/g, '')
+  .replace(/\s*\|\s*/g, ' ')
+  .replace(/\s+/g, ' ')
+  .trim();
+
 export interface SearchResult {
   note: Note;
   titleSnippet: string;
@@ -204,7 +217,7 @@ export class SearchEngine {
         .flatMap((match) => match.indices as readonly [number, number][]);
 
       const { title, content } = result.item;
-      const displayContent = stripTaskMarkers(content);
+      const displayContent = toSnippetText(stripTaskMarkers(content));
       return {
         note: result.item,
         titleSnippet: hasLiteral(title)
@@ -273,7 +286,7 @@ export class SearchEngine {
   }
 
   private getSnippet(content: string, phrases: string[], caseSensitive: boolean = false): string {
-    content = stripTaskMarkers(content);
+    content = toSnippetText(stripTaskMarkers(content));
     if (phrases.length === 0) {
       if (!content.trim()) return '';
       const plainSnippet = content.slice(0, 120) + (content.length > 120 ? '...' : '');

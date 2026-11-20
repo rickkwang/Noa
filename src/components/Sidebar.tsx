@@ -72,6 +72,30 @@ function subtreeHoldsNote(node: FolderTreeNode, notesByFolderId: Map<string, Not
 }
 const IMPORT_ROOT_DROP_TARGET_ID = '__root_import__';
 
+// Rows a keyboard user can reach: those inside a collapsed (inert) branch are skipped.
+const VISIBLE_TREE_ROWS = '[role="treeitem"]:not([inert] *)';
+
+// Arrow-key navigation over the visible rows, by aria-level: Up/Down/Home/End move, Right steps into an open folder,
+// Left climbs to the parent. Opening and closing a folder with Right/Left is FileNode's, which stops the event first.
+function handleTreeKeyDown(e: React.KeyboardEvent<HTMLElement>) {
+  const row = e.target as HTMLElement;
+  if (row.getAttribute('role') !== 'treeitem') return;
+  const rows = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(VISIBLE_TREE_ROWS));
+  const index = rows.indexOf(row);
+  const level = Number(row.getAttribute('aria-level'));
+  const levelAt = (i: number) => Number(rows[i]?.getAttribute('aria-level'));
+  let next: HTMLElement | undefined;
+  if (e.key === 'ArrowDown') next = rows[index + 1];
+  else if (e.key === 'ArrowUp') next = rows[index - 1];
+  else if (e.key === 'Home') next = rows[0];
+  else if (e.key === 'End') next = rows[rows.length - 1];
+  else if (e.key === 'ArrowRight') next = levelAt(index + 1) > level ? rows[index + 1] : undefined;
+  else if (e.key === 'ArrowLeft') next = rows.slice(0, index).reverse().find((candidate) => Number(candidate.getAttribute('aria-level')) < level);
+  else return;
+  e.preventDefault();
+  next?.focus();
+}
+
 interface SidebarNoteRowProps {
   note: Note;
   depth: number;
@@ -128,7 +152,7 @@ interface SidebarProps {
   onRenameNote: (id: string, newName: string) => void;
   onDuplicateNote: (id: string) => void;
   onMoveNote: (id: string, folderId: string) => void;
-  onCreateFolder: (parentFolderId?: string) => void;
+  onCreateFolder: (parentFolderId?: string) => string | undefined;
   onRenameFolder: (id: string, newName: string) => void;
   onDeleteFolder: (id: string) => void;
   onOpenDailyNote?: (targetDate?: string) => void;
@@ -158,6 +182,16 @@ export default memo(function Sidebar({
   const [blankMenu, setBlankMenu] = useState<{ x: number; y: number } | null>(null);
   const blankMenuRef = useRef<HTMLDivElement>(null);
   const [templateMenuFolderId, setTemplateMenuFolderId] = useState<string | null>(null);
+  // Path of the folder just created from the sidebar; its row opens in rename mode, and its ancestors open to show it.
+  const [renameFolderPath, setRenameFolderPath] = useState<string | null>(null);
+  const clearRenameFolderPath = useCallback(() => setRenameFolderPath(null), []);
+  // The tree is one Tab stop: Tab lands on the container, which hands focus to the open note's row (or the first row);
+  // it drops out of the Tab order while a row holds focus, so Shift+Tab leaves in one press.
+  const [treeHasFocus, setTreeHasFocus] = useState(false);
+  const createFolder = useCallback((parentFolderId?: string) => {
+    const created = onCreateFolder(parentFolderId);
+    if (created) setRenameFolderPath(created);
+  }, [onCreateFolder]);
   const isVaultFolder = useCallback((folder: FolderType) => folder.origin === 'vault', []);
 
   const searchResults = useSidebarSearch({ notes, folders, searchQuery, caseSensitive, fuzzySearch });
@@ -339,11 +373,11 @@ export default memo(function Sidebar({
         name={leafName}
         isFolder
         hasActiveDescendant={subtreeHoldsNote(node, notesByFolderId, activeId)}
-        defaultOpen={foldersExpandedByDefault || (revealActiveBranch && activeAncestorFolderIds.has(node.folder.id))}
+        defaultOpen={foldersExpandedByDefault || (revealActiveBranch && activeAncestorFolderIds.has(node.folder.id)) || !!renameFolderPath?.startsWith(`${node.folder.name}/`)}
         revealForNoteId={revealActiveBranch && activeAncestorFolderIds.has(node.folder.id) ? activeNoteId : undefined}
           icon={Folder}
           onAdd={() => setTemplateMenuFolderId(templateMenuFolderId === node.folder.id ? null : node.folder.id)}
-          onAddFolder={() => onCreateFolder(node.folder.id)}
+          onAddFolder={() => createFolder(node.folder.id)}
           onNewNote={() => onCreateNote(node.folder.id)}
           draggable
           onDragStart={handleDragStartItem('folder', node.folder.id, node.folder.name)}
@@ -357,6 +391,8 @@ export default memo(function Sidebar({
           onRename={(newName: string) => renameFolderWithValidation(node.folder.id, parentPath ? `${parentPath}/${newName}` : newName)}
           onDelete={() => setPendingDelete({ type: 'folder', id: node.folder.id, name: node.folder.name })}
           depth={depth}
+          autoRename={renameFolderPath === node.folder.name}
+          onAutoRenameStart={clearRenameFolderPath}
         >
           {node.children.map((child) => renderFolderNode(child, depth + 1, activeId, nextPath))}
           {childNotes.map((note) => (
@@ -380,7 +416,7 @@ export default memo(function Sidebar({
         </FileNode>
       </div>
     );
-  }, [activeAncestorFolderIds, activeNoteId, draggingId, dropTargetId, folderTreeResetKey, foldersExpandedByDefault, handleDragEndItem, handleDragTarget, handleDragStartItem, handleDropItem, handleNoteRowDelete, handleNoteRowSelect, notesByFolderId, onCreateFolder, onCreateNote, onDuplicateNote, onRenameNote, renameFolderWithValidation, revealActiveBranch, selectedNoteIds, templateMenuFolderId]);
+  }, [activeAncestorFolderIds, activeNoteId, clearRenameFolderPath, createFolder, draggingId, dropTargetId, folderTreeResetKey, foldersExpandedByDefault, handleDragEndItem, handleDragTarget, handleDragStartItem, handleDropItem, handleNoteRowDelete, handleNoteRowSelect, notesByFolderId, onCreateNote, onDuplicateNote, onRenameNote, renameFolderPath, renameFolderWithValidation, revealActiveBranch, selectedNoteIds, templateMenuFolderId]);
 
   useEffect(() => {
     if (!blankMenu) return;
@@ -530,7 +566,7 @@ export default memo(function Sidebar({
           <SquarePen size={16} />
         </button>
         <button
-          onClick={() => onCreateFolder(blankCreateTarget === VAULT_ROOT_FOLDER_ID ? VAULT_ROOT_FOLDER_ID : undefined)}
+          onClick={() => createFolder(blankCreateTarget === VAULT_ROOT_FOLDER_ID ? VAULT_ROOT_FOLDER_ID : undefined)}
           className="flex size-6 items-center justify-center rounded-md noa-sidebar-hover-surface text-[var(--sidebar-text-muted,#898781)] hover:text-[var(--text-primary,#2D2D2B)] transition-colors noa-press"
           title="New folder"
           aria-label="New folder"
@@ -751,7 +787,7 @@ export default memo(function Sidebar({
           <button
             role="menuitem"
             className="noa-sidebar-hover-surface flex h-8 w-full items-center rounded-lg px-2.5 text-left text-body text-[var(--text-primary,#2D2D2B)]"
-            onClick={() => { setBlankMenu(null); onCreateFolder(blankCreateTarget === VAULT_ROOT_FOLDER_ID ? VAULT_ROOT_FOLDER_ID : undefined); }}
+            onClick={() => { setBlankMenu(null); createFolder(blankCreateTarget === VAULT_ROOT_FOLDER_ID ? VAULT_ROOT_FOLDER_ID : undefined); }}
           >
             New folder
           </button>
@@ -776,7 +812,8 @@ export default memo(function Sidebar({
           {searchQuery ? (
               <div>
                 <div className="text-xs text-[var(--sidebar-text-muted,#898781)] mb-1 mx-2 pl-3 pr-1 h-6 font-ui flex items-center justify-between">
-                  <span>Search results <span className="tabular-nums">{searchResults.length}</span></span>
+                  {/* With no hits the list below says so; the header keeps only the close button. */}
+                  <span>{searchResults.length > 0 && <><span className="tabular-nums">{searchResults.length}</span> {searchResults.length === 1 ? 'result' : 'results'}</>}</span>
                   {onClearSearch && (
                     <button
                       onClick={onClearSearch}
@@ -821,7 +858,23 @@ export default memo(function Sidebar({
               </div>
             ) : (
               <>
-              <div data-testid="sidebar-file-tree" className="pt-0.5">
+              <div
+                data-testid="sidebar-file-tree"
+                className="pt-0.5 outline-none"
+                role="tree"
+                aria-label="Notes"
+                tabIndex={treeHasFocus ? -1 : 0}
+                onFocus={(e) => {
+                  setTreeHasFocus(true);
+                  if (e.target !== e.currentTarget) return;
+                  const rows = e.currentTarget.querySelectorAll<HTMLElement>(VISIBLE_TREE_ROWS);
+                  (Array.from(rows).find((row) => row.getAttribute('aria-selected') === 'true') ?? rows[0])?.focus();
+                }}
+                onBlur={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setTreeHasFocus(false);
+                }}
+                onKeyDown={handleTreeKeyDown}
+              >
                 {/* Noa-native notes — flat root, no wrapper node */}
                 <div
                   onDragEnter={markNoaRootTarget}
