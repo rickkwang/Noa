@@ -1453,10 +1453,15 @@ html[data-capture-redact="true"] [data-capture-redact]::after {
 .editor-tab-divider {
   transition: opacity 140ms ease-out;
 }
-/* Active tab: the shared ink scale's 10% wash (5% on hover for the rest), flat in both themes. Set here, not via a
-   colour utility, so the dark-mode remap can't flatten it. */
+/* Active tab takes the grabbed tab's surface (rules below) at rest: hairline, contact shadow and a soft 4px lift,
+   which the grab deepens. The rest take a 5% ink wash on hover. Set here, not via a colour utility, so the dark-mode remap can't flatten it. */
 .editor-tab[data-active-tab="true"] {
-  background-color: color-mix(in srgb, var(--text-primary, #2D2D2B) 10%, transparent);
+  background-color: #FFFFFF;
+  box-shadow: 0 0 0 0.5px rgba(45, 45, 43, 0.08), 0 1px 1px rgba(45, 45, 43, 0.04), 0 1px 4px rgba(45, 45, 43, 0.08);
+}
+[data-theme="dark"] .editor-tab[data-active-tab="true"] {
+  background-color: color-mix(in srgb, var(--text-primary, #F9F9F7) 12%, var(--bg-primary, #262624));
+  box-shadow: inset 0 0.5px 0 0 rgba(249, 249, 247, 0.12), 0 0 0 0.5px rgba(249, 249, 247, 0.10), 0 1px 1px rgba(0, 0, 0, 0.2), 0 1px 4px rgba(0, 0, 0, 0.25);
 }
 .editor-tab[data-active-tab="false"]:hover {
   background-color: color-mix(in srgb, var(--text-primary, #2D2D2B) 5%, transparent);
@@ -1469,7 +1474,7 @@ html[data-capture-redact="true"] [data-capture-redact]::after {
 .editor-tab[data-dragging-tab="true"][data-active-tab],
 .editor-tab[data-active-tab]:active:not(:has(button:active)) {
   background-color: #FFFFFF;
-  box-shadow: 0 0 0 0.5px rgba(45, 45, 43, 0.06), 0 2px 6px -1px rgba(45, 45, 43, 0.14);
+  box-shadow: 0 0 0 0.5px rgba(45, 45, 43, 0.08), 0 2px 6px -1px rgba(45, 45, 43, 0.14);
 }
 /* Picked-up feel from press, not the drag threshold, so the grab answers at once (the close button opts out): a slight scale and a slightly deeper shadow ease in on grab. Kept tight — a wide blur halos on dark
    and gets clipped by the strip's scroll mask. `scale` is its own property, so it
