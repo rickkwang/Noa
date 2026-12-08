@@ -54,3 +54,76 @@ it("reports an existing daily note as not created, so opening it doesn't edit it
   expect(setNotes).not.toHaveBeenCalled();
   expect(saveNote).not.toHaveBeenCalled();
 });
+
+it('uses local calendar time rather than UTC for daily note titles', () => {
+  // Simulate a UTC+1 wall-clock instant (2026-07-15 00:30 local == 2026-07-14T23:30:00.000Z UTC)
+  // so local and UTC dates always diverge even when tests run on TZ=UTC CI runners.
+  const RealDate = Date;
+  class OffsetMockDate extends RealDate {
+    constructor(...args: any[]) {
+      if (args.length === 0) {
+        super('2026-07-14T23:30:00.000Z');
+      } else {
+        super(...(args as [string | number | Date]));
+      }
+    }
+    override getFullYear() { return 2026; }
+    override getMonth() { return 6; }
+    override getDate() { return 15; }
+    override getHours() { return 0; }
+    override getMinutes() { return 30; }
+  }
+  vi.stubGlobal('Date', OffsetMockDate);
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn() });
+  vi.spyOn(storage, 'saveNote').mockResolvedValue(undefined);
+
+  let notes: Note[] = [];
+  let folders: Folder[] = [];
+  let openDaily!: () => { noteId: string; created: boolean } | undefined;
+  function Harness() {
+    openDaily = useDailyNotes({
+      notesRef: { current: notes },
+      foldersRef: { current: folders },
+      setNotes: value => { notes = typeof value === 'function' ? value(notes) : value; },
+      setFolders: value => { folders = typeof value === 'function' ? value(folders) : value; },
+      setActiveNoteIdWithRecent: vi.fn(),
+    }).handleOpenDailyNote;
+    return null;
+  }
+
+  renderToString(createElement(Harness));
+  const opened = openDaily();
+  expect(opened?.created).toBe(true);
+  // Local calendar date is 2026-07-15 while toISOString() is 2026-07-14T23:30:00.000Z.
+  expect(new Date().toISOString().slice(0, 10)).toBe('2026-07-14');
+  expect(notes[0].title).toBe('2026-07-15');
+});
+
+it('prevents duplicate creation when invoked rapidly before the microtask mutex releases', () => {
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn() });
+  const saveNote = vi.spyOn(storage, 'saveNote').mockResolvedValue(undefined);
+
+  let notes: Note[] = [];
+  let folders: Folder[] = [];
+  let openDaily!: () => { noteId: string; created: boolean } | undefined;
+  function Harness() {
+    openDaily = useDailyNotes({
+      notesRef: { current: notes },
+      foldersRef: { current: folders },
+      setNotes: value => { notes = typeof value === 'function' ? value(notes) : value; },
+      setFolders: value => { folders = typeof value === 'function' ? value(folders) : value; },
+      setActiveNoteIdWithRecent: vi.fn(),
+    }).handleOpenDailyNote;
+    return null;
+  }
+
+  renderToString(createElement(Harness));
+  const first = openDaily();
+  const second = openDaily();
+
+  expect(first?.created).toBe(true);
+  expect(second).toBeUndefined();
+  expect(notes).toHaveLength(1);
+  expect(folders).toHaveLength(1);
+  expect(saveNote).toHaveBeenCalledTimes(1);
+});

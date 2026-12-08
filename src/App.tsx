@@ -168,6 +168,7 @@ export default function App() {
     handleToggleTask,
     handleImportData,
     getIsImporting,
+    getNoteSnapshots,
     restoreSnapshot,
     loadError,
     saveError,
@@ -1371,6 +1372,7 @@ export default function App() {
                 liftTabStrip={!isMobile && !isFocusMode}
                 reserveTitlebarTraffic={!isMobile && !isFocusMode && !isSidebarOpen}
                 reserveTitlebarActions={!isMobile && !isFocusMode}
+                onLoadSnapshots={getNoteSnapshots}
                 onRestoreSnapshot={restoreSnapshotGuarded}
                 readOnly={(vaultCacheReadOnly || authoritativeSyncInProgress || hasPendingStructuralOperations) && activeNote?.origin === 'vault'}
                 attachmentMutationsDisabled={!isDataReady || activeNote?.origin === 'vault'}

@@ -1,24 +1,21 @@
 // dependency-cruiser configuration.
 //
-// AST-level enforcement of the App.tsx → hooks → services/lib layering. AST resolution
-// catches aliased imports, re-exports and dynamic import(), which a text scan would miss.
+// AST-level enforcement of the App.tsx / components → hooks → services/lib layering.
+// AST resolution catches aliased imports, re-exports and dynamic import(), which a text scan would miss.
 //
-// Key rules (matching CLAUDE.md):
-//   1. App.tsx must NOT import directly from:
-//      - lib/fileSystemStorage, lib/dataIntegrity, lib/exportTimestamp,
-//        lib/export, lib/storage, lib/backupDirectoryStorage
-//      - services/fileSyncService, services/autoBackupService
-//      UI must go through hooks (useFileSync, useDataTransfer, useAutoBackup, etc.).
-//   2. General layering: components/ may use hooks/, lib/, services/, core/.
-//      hooks/ may use lib/, services/, core/. lib/ should not reach back into
-//      hooks/ or components/ (no cycles upward).
+// Key rules:
+//   1. App.tsx must NOT import directly from storage, sync, or data-integrity modules.
+//   2. components/ must NOT import localforage, storage.ts, backupDirectoryStorage.ts, or fileSyncService.ts.
+//   3. storage.ts is only imported by mutex-aware persistence hooks and fileSyncService.
+//   4. lib/ and services/ must not reach back up into hooks/ or components/.
+//   5. core/ must stay pure: no UI, hooks, services, localforage, or storage modules.
 
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
   extends: 'dependency-cruiser/configs/recommended',
 
   forbidden: [
-    // ─── App.tsx must go through hooks — mirror of CLAUDE.md hard rule ───
+    // ─── App.tsx must go through hooks ───
     {
       name: 'app-shell-must-use-hooks',
       severity: 'error',
@@ -36,7 +33,49 @@ module.exports = {
         ],
       },
       comment:
-        'App.tsx must not import storage/sync/data-integrity modules directly — go through hooks (useFileSync, useDataTransfer, useAutoBackup). This is the CLAUDE.md hard rule.',
+        'App.tsx must not import storage/sync/data-integrity modules directly — go through hooks (useNotes, useFileSync, useDataTransfer, useAutoBackup).',
+    },
+
+    // ─── Components never touch storage/localforage/fileSyncService directly ───
+    {
+      name: 'components-no-direct-storage',
+      severity: 'error',
+      from: { path: '^src/components/' },
+      to: {
+        path: [
+          '^node_modules/localforage/',
+          '^src/lib/storage\\.ts$',
+          '^src/lib/backupDirectoryStorage\\.ts$',
+          '^src/services/fileSyncService\\.ts$',
+        ],
+      },
+      comment:
+        'Components must not access localforage, storage.ts, backupDirectoryStorage.ts, or fileSyncService.ts directly — route persistence and sync through domain hooks (useNotes, useFileSync, useAutoBackup).',
+    },
+
+    // ─── Storage access is restricted to lib/ and persistence hooks & fileSyncService ───
+    {
+      name: 'storage-access-owned-by-persistence-hooks',
+      severity: 'error',
+      from: {
+        path: '^src/',
+        pathNot: [
+          '^src/lib/',
+          '^src/hooks/useNotes\\.ts$',
+          '^src/hooks/useNoteImport\\.ts$',
+          '^src/hooks/useAttachments\\.ts$',
+          '^src/hooks/useDataTransfer\\.ts$',
+          '^src/hooks/useDailyNotes\\.ts$',
+          '^src/hooks/useFileSync\\.ts$',
+          '^src/hooks/useStorageEstimate\\.ts$',
+          '^src/services/fileSyncService\\.ts$',
+        ],
+      },
+      to: {
+        path: '^src/lib/storage\\.ts$',
+      },
+      comment:
+        'Direct storage.ts imports are restricted to mutex-aware persistence hooks (useNotes/useNoteImport/etc.) so note writes cannot bypass debounceSave and the import mutex.',
     },
 
     // ─── Override recommended's not-to-unresolvable to allow type-only and
@@ -74,13 +113,23 @@ module.exports = {
       to: { path: ['^src/hooks/', '^src/components/'] },
     },
 
-    // ─── core/ must stay pure: no UI, no hooks, no services ───
+    // ─── core/ must stay pure: no UI, hooks, services, localforage, or storage I/O ───
     {
       name: 'core-stays-pure',
       severity: 'error',
       from: { path: '^src/core/' },
-      to: { path: ['^src/hooks/', '^src/components/', '^src/services/'] },
-      comment: 'core/ (search engine) must remain UI- and side-effect-free.',
+      to: {
+        path: [
+          '^src/hooks/',
+          '^src/components/',
+          '^src/services/',
+          '^node_modules/localforage/',
+          '^src/lib/storage\\.ts$',
+          '^src/lib/fileSystemStorage\\.ts$',
+          '^src/lib/backupDirectoryStorage\\.ts$',
+        ],
+      },
+      comment: 'core/ must remain UI- and side-effect-free (no hooks, components, services, localforage, or storage modules).',
     },
 
     // ─── Orphan modules (not reachable from entry points) ───

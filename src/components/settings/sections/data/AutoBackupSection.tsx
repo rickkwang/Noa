@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AutoBackupStatus } from '../../../../hooks/useAutoBackup';
-import { isFileSystemSupported } from '../../../../lib/backupDirectoryStorage';
+import { isFileSystemSupported } from '../../../../lib/fileSystemStorage';
 import { DEFAULT_KEEP_BACKUPS } from '../../../../services/autoBackupService';
 import SettingItem from '../../SettingItem';
 import SettingsButton from '../../SettingsButton';

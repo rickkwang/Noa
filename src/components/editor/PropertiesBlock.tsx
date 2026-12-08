@@ -42,7 +42,7 @@ const KIND_ICON: Record<PropertyKind, React.ComponentType<{ size?: number | stri
   text: AlignLeft,
 };
 
-// Foreground colours go through the token (see CLAUDE.md "Theme colour remapping").
+// Foreground colours go through semantic CSS tokens (enforced by tests/unit/themeColorGuard.test.ts).
 const fg = 'text-[var(--text-primary,#2D2D2B)]';
 // One box for every value cell (inputs, chips, links) so rows share a height and text starts at one x.
 const valueBox = 'min-h-[1.9em] flex items-center px-1.5 rounded';

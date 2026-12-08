@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { storage } from '../../lib/storage';
 import { THEME_SURFACES } from '../../lib/themePalette';
 import { NoteSnapshot } from '../../types';
 import { X, RotateCcw, Clock } from '@/src/lib/icons';
@@ -7,6 +6,7 @@ import { X, RotateCcw, Clock } from '@/src/lib/icons';
 interface HistoryPanelProps {
   noteId: string;
   isDark: boolean;
+  loadSnapshots: (noteId: string) => Promise<NoteSnapshot[]>;
   onRestore: (snapshot: NoteSnapshot) => Promise<void>;
   onClose: () => void;
 }
@@ -23,7 +23,7 @@ function formatRelativeTime(isoString: string): string {
   return new Date(isoString).toLocaleDateString();
 }
 
-export function HistoryPanel({ noteId, isDark, onRestore, onClose }: HistoryPanelProps) {
+export function HistoryPanel({ noteId, isDark, loadSnapshots, onRestore, onClose }: HistoryPanelProps) {
   const [snapshots, setSnapshots] = useState<NoteSnapshot[]>([]);
   const [selected, setSelected] = useState<NoteSnapshot | null>(null);
   const [restoring, setRestoring] = useState(false);
@@ -38,10 +38,10 @@ export function HistoryPanel({ noteId, isDark, onRestore, onClose }: HistoryPane
   useEffect(() => {
     setSelected(null);
     setLoadError(null);
-    storage.getSnapshots(noteId)
+    loadSnapshots(noteId)
       .then(snaps => { if (mountedRef.current) setSnapshots(snaps); })
       .catch(() => { if (mountedRef.current) setLoadError('Failed to load history.'); });
-  }, [noteId]);
+  }, [loadSnapshots, noteId]);
 
   const handleRestore = useCallback(async () => {
     if (!selected) return;
@@ -51,7 +51,7 @@ export function HistoryPanel({ noteId, isDark, onRestore, onClose }: HistoryPane
       // onRestore closes the panel (unmounts this component), so guard all
       // subsequent state updates with mountedRef.
       if (mountedRef.current) {
-        const updated = await storage.getSnapshots(noteId);
+        const updated = await loadSnapshots(noteId);
         if (mountedRef.current) {
           setSnapshots(updated);
           setSelected(null);
@@ -60,7 +60,7 @@ export function HistoryPanel({ noteId, isDark, onRestore, onClose }: HistoryPane
     } finally {
       if (mountedRef.current) setRestoring(false);
     }
-  }, [selected, onRestore, noteId]);
+  }, [loadSnapshots, selected, onRestore, noteId]);
 
   const bg = isDark ? THEME_SURFACES.dark.secondary : THEME_SURFACES.light.primary;
   const border = 'var(--divider-subtle, #E6E2DA)';

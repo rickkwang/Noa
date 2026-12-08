@@ -60,6 +60,7 @@ interface EditorProps {
   onClose?: () => void;
   onNavigateToNoteLegacy: (title: string) => void;
   onNavigateToNoteById: (id: string, anchor?: string) => void;
+  onLoadSnapshots?: (noteId: string) => Promise<NoteSnapshot[]>;
   onRestoreSnapshot?: (snapshot: NoteSnapshot) => Promise<void>;
   viewMode: 'edit' | 'preview';
   setViewMode: (mode: 'edit' | 'preview') => void;
@@ -110,6 +111,7 @@ export default memo(function Editor({
   liftTabStrip = false,
   reserveTitlebarTraffic = false,
   reserveTitlebarActions = false,
+  onLoadSnapshots,
   onRestoreSnapshot,
   readOnly = false,
   attachmentMutationsDisabled = false,
@@ -661,7 +663,7 @@ export default memo(function Editor({
       onExportMd={() => exportNoteAsMd(note)}
       onExportHtml={() => exportNoteAsHtml(note)}
       onExportPdf={() => setPrintNote(note)}
-      onToggleHistory={onRestoreSnapshot ? () => setIsHistoryOpen(v => !v) : undefined}
+      onToggleHistory={onRestoreSnapshot && onLoadSnapshots ? () => setIsHistoryOpen(v => !v) : undefined}
       isHistoryOpen={isHistoryOpen}
       headings={tocHeadings}
       isTocOpen={isTocOpen}
@@ -733,10 +735,11 @@ export default memo(function Editor({
         >
           {editorActions}
         </div>
-        {isHistoryOpen && onRestoreSnapshot && (
+        {isHistoryOpen && onRestoreSnapshot && onLoadSnapshots && (
           <HistoryPanel
             noteId={note.id}
             isDark={isDark}
+            loadSnapshots={onLoadSnapshots}
             onRestore={async (snapshot) => {
               await onRestoreSnapshot(snapshot);
               setIsHistoryOpen(false);

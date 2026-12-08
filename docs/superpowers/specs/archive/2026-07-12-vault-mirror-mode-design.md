@@ -1,3 +1,5 @@
+> **Superseded**: The dual-section sidebar presentation and Noa-side daily-note rule described below were replaced by the single-active-workspace model (`src/lib/workspaceOwnership.ts`, `src/App.tsx`). Kept for historical context only.
+
 # Vault Mirror Mode — Design
 
 Date: 2026-07-12

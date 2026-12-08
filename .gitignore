@@ -12,8 +12,6 @@ coverage/
 test-results/
 .playwright-cli/
 .noa/
-CLAUDE.md
-AGENTS.md
 
 # Agent tooling — local to this machine, not shared via version control.
 # Deliberately not ignoring all of .claude/ so a shared settings.json can be

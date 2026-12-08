@@ -1350,6 +1350,8 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
     }
   }, []);
 
+  const getNoteSnapshots = useCallback((noteId: string) => storage.getSnapshots(noteId), []);
+
   return {
     isLoaded,
     isDataReady,
@@ -1392,6 +1394,7 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
     resetWorkspaceFromRecovery,
     clearWorkspaceAfterDisconnect,
     importBackupFromRecovery,
+    getNoteSnapshots,
     restoreSnapshot,
     markVaultNotesSynced,
     advanceVaultNoteBaseline,
