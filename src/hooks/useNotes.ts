@@ -10,7 +10,7 @@ import { serializeNoteForVault } from '../lib/fileSystemStorage';
 import { tagsFromProperties } from '../lib/frontmatterProperties';
 import { clearRescuedNotes, mergeRescuedNotes, parkRescuedNotes, peekRescuedNotes, peekRescuedPendingDeletes, setRescuedPendingDeletes, unparkRescuedNote } from '../lib/importRescue';
 import { sortNotesByRecent } from '../lib/noteSort';
-import { extractLinks, extractTags, nextAvailableTitle, recomputeLinkRefsForNotes, recomputeLinkRefsForSubset } from '../lib/noteUtils';
+import { buildLinkIndex, extractLinks, extractTags, linksFromProperties, nextAvailableTitle, recomputeLinkRefsForNotes, recomputeLinkRefsForSubset, resolveLinkTarget, rewriteWikiLinkTarget, rewriteWikiLinkTitle } from '../lib/noteUtils';
 import { addRecentNoteId, loadRecentNoteIds, saveRecentNoteIds } from '../lib/recentNotes';
 import { lsGet, lsGetJson, lsSet } from '../lib/safeLocalStorage';
 import { storage } from '../lib/storage';
@@ -102,9 +102,14 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
   const deferredSavesRef = useRef<Map<string, Note>>(new Map());
   const activeNoteWrites = useRef(new Set<Promise<void>>());
   const pendingSingleDeletes = useRef(new Set<string>());
+  const pendingSingleDeleteNeedsSave = useRef(new Set<string>());
   // Track whether a note being deleted needs a save if its deletion fails.
   const deletingFolderNotes = useRef(new Map<string, boolean>());
   const writeNote = useCallback(async (note: Note) => {
+    if (pendingSingleDeletes.current.has(note.id)) {
+      pendingSingleDeleteNeedsSave.current.add(note.id);
+      return false;
+    }
     if (deletingFolderNotes.current.has(note.id)) {
       deletingFolderNotes.current.set(note.id, true);
       return false;
@@ -341,6 +346,8 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
     const loadData = async () => {
       try {
         await storage.verifyAccess();
+        await storage.migrateFromLocalStorage();
+        await storage.migrateToPerNoteStorage();
 
         const [savedWorkspace, savedFolders, savedNotes] = await Promise.all([
           storage.getWorkspaceName(),
@@ -512,24 +519,39 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
     });
   }, [debounceSave, syncLinkRefs, sameStringArray]);
 
-  // Vault/imported notes keep frontmatter out of band; the `tags` property owns their tags.
+  // Vault/imported notes keep frontmatter out of band; the `tags` property owns imported notes' tags.
   const handleUpdateFrontmatter = useCallback((id: string, rawFrontmatter: string | undefined): Note | undefined => {
     const current = notesRef.current.find((note) => note.id === id);
     if (!current) return undefined;
-    const patch = {
-      rawFrontmatter,
-      ...(current.source === 'obsidian-import' ? { tags: tagsFromProperties(rawFrontmatter ?? '') } : {}),
+    const patchFor = (note: Note) => {
+      if (note.source !== 'obsidian-import') return { rawFrontmatter };
+      const previousPropertyLinks = new Set(linksFromProperties(note.rawFrontmatter ?? ''));
+      const nextPropertyLinks = linksFromProperties(rawFrontmatter ?? '');
+      const bodyLinks = new Set(extractLinks(note.content));
+      return {
+        rawFrontmatter,
+        links: [...new Set([
+          ...note.links.filter((target) => !previousPropertyLinks.has(target) || bodyLinks.has(target)),
+          ...nextPropertyLinks,
+        ])],
+        tags: tagsFromProperties(rawFrontmatter ?? ''),
+      };
     };
-    const next = markVaultDirty({ ...current, ...patch, updatedAt: new Date().toISOString() }, current);
-    notesRef.current = notesRef.current.map((note) => note.id === id ? next : note);
-    setNotes(prev => prev.map((note) => {
-      if (note.id !== id) return note;
-      const updated = markVaultDirty({ ...note, ...patch, updatedAt: next.updatedAt }, note);
-      debounceSave(updated);
-      return updated;
-    }));
-    return next;
-  }, [debounceSave]);
+    const next = markVaultDirty({ ...current, ...patchFor(current), updatedAt: new Date().toISOString() }, current);
+    const eagerUpdated = notesRef.current.map((note) => note.id === id ? next : note);
+    const eagerWithRefs = syncLinkRefs(eagerUpdated, notesRef.current, new Set([id]));
+    notesRef.current = eagerWithRefs;
+    setNotes(prev => {
+      const updated = prev.map((note) => note.id === id
+        ? markVaultDirty({ ...note, ...patchFor(note), updatedAt: next.updatedAt }, note)
+        : note);
+      const withRefs = syncLinkRefs(updated, prev, new Set([id]));
+      const updatedNote = withRefs.find((note) => note.id === id);
+      if (updatedNote) debounceSave(updatedNote);
+      return withRefs;
+    });
+    return eagerWithRefs.find((note) => note.id === id);
+  }, [debounceSave, syncLinkRefs]);
 
   const handleSaveNote = useCallback((note: Note, update?: (current: Note) => Note) => {
     setNotes(prev => {
@@ -547,38 +569,46 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
       const oldNote = prev.find(n => n.id === id);
       if (!oldNote) return prev;
       const oldTitle = oldNote.title;
-      // Match [[Title]], [[Title|alias]], [[Title#heading]], [[Title#^block]]
-      // but NOT [[TitlePrefix...]] where Title is only a prefix of the target.
-      const escapedOld = oldTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      // Case-insensitive, like resolveLinkTarget: [[note]] still points at "Note".
-      const renameRegex = new RegExp(`\\[\\[${escapedOld}(?=[\\]|#])`, 'gi');
+      const linkIndex = buildLinkIndex(prev, foldersRef.current);
+      // Sanitize newTitle so embedded "]]", "|" or "#" cannot break wiki-link syntax.
+      const safeNewTitle = newTitle
+        .replace(/\]\]/g, '] ]')
+        .replace(/\|/g, ' ')
+        .replace(/#/g, ' ');
       const updated = prev.map(n => {
         const isRenamed = n.id === id;
         // Link-text rewriting is a Noa-owned convenience. Never mutate vault
         // file content as a side effect of a rename: Obsidian owns those files,
         // and cross-domain links are intentionally resolution-only.
-        const rewritesLinks = oldNote.origin !== 'vault' && n.origin !== 'vault' && renameRegex.test(n.content);
-        if (!rewritesLinks) {
+        const canRewrite = oldNote.origin !== 'vault' && n.origin !== 'vault';
+        const shouldRewrite = (target: string) => resolveLinkTarget(target, linkIndex, n.folder) === id;
+        const updatedContent = canRewrite
+          ? rewriteWikiLinkTitle(n.content, oldTitle, safeNewTitle, shouldRewrite)
+          : n.content;
+        const updatedRawFrontmatter = canRewrite && n.source === 'obsidian-import' && n.rawFrontmatter !== undefined
+          ? rewriteWikiLinkTitle(n.rawFrontmatter, oldTitle, safeNewTitle, shouldRewrite)
+          : n.rawFrontmatter;
+        let nextLinks = n.links;
+        if (canRewrite && n.source === 'obsidian-import') {
+          nextLinks = n.links.map((target) => shouldRewrite(target)
+            ? rewriteWikiLinkTarget(target, oldTitle, safeNewTitle)
+            : target);
+        }
+        const linksChanged = nextLinks.some((target, index) => target !== n.links[index]);
+        if (updatedContent === n.content && updatedRawFrontmatter === n.rawFrontmatter && !linksChanged) {
           return isRenamed ? markVaultDirty({ ...n, title: newTitle, updatedAt: new Date().toISOString() }, n) : n;
         }
-        // Reset lastIndex because /g regexes retain state between test/exec calls.
-        renameRegex.lastIndex = 0;
-        // Sanitize newTitle so embedded "]]", "|" or "#" cannot break wiki-link syntax.
-        const safeNewTitle = newTitle
-          .replace(/\]\]/g, '] ]')
-          .replace(/\|/g, ' ')
-          .replace(/#/g, ' ');
-        // A function replacer: "$" in the new title must not be read as a replacement pattern.
-        const updatedContent = n.content.replace(renameRegex, () => `[[${safeNewTitle}`);
-        // For native notes, re-extract links from the rewritten content —
-        // this is the single source of truth. For Obsidian-imported notes we
-        // preserve the existing links array (frontmatter may carry aliases
-        // or hand-maintained link lists that extractLinks would overwrite)
-        // and just swap the old title for the new.
-        const nextLinks = n.source === 'obsidian-import'
-          ? n.links.map(l => l.toLowerCase() === oldTitle.toLowerCase() ? safeNewTitle : l)
-          : extractLinks(updatedContent);
-        const rewritten = { ...n, content: updatedContent, links: nextLinks, updatedAt: new Date().toISOString() };
+        // For native notes, re-extract links from the rewritten content. For
+        // Obsidian-imported notes, preserve frontmatter-owned links and update
+        // only targets that resolved to the renamed note.
+        if (n.source !== 'obsidian-import') nextLinks = extractLinks(updatedContent);
+        const rewritten = {
+          ...n,
+          content: updatedContent,
+          links: nextLinks,
+          ...(n.rawFrontmatter === undefined ? {} : { rawFrontmatter: updatedRawFrontmatter }),
+          updatedAt: new Date().toISOString(),
+        };
         // The renamed note's own [[OldTitle]] self-links follow the rename too, as in Obsidian.
         return isRenamed ? markVaultDirty({ ...rewritten, title: newTitle }, n) : rewritten;
       });
@@ -821,19 +851,27 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
     const note = notesRef.current.find((item) => item.id === id);
     const revision = workspaceRevisionRef.current;
     pendingSingleDeletes.current.add(id);
+    if (saveTimers.current.has(id)) pendingSingleDeleteNeedsSave.current.add(id);
     setRescuedPendingDeletes([id], true);
     try {
-      const deleting = storage.deleteNote(id);
+      const pendingWrites = Promise.allSettled([...activeNoteWrites.current]);
+      const deleting = pendingWrites.then(() => storage.deleteNote(id));
       activeNoteWrites.current.add(deleting);
       try { await deleting; }
       finally { activeNoteWrites.current.delete(deleting); }
     } catch {
       setRescuedPendingDeletes([id], false);
+      const needsSave = pendingSingleDeleteNeedsSave.current.delete(id);
       setSaveError('Failed to delete note.');
+      if (needsSave) {
+        const latest = notesRef.current.find((item) => item.id === id);
+        if (latest) debounceSave(latest);
+      }
       return false;
     } finally {
       pendingSingleDeletes.current.delete(id);
     }
+    pendingSingleDeleteNeedsSave.current.delete(id);
     if (revision !== workspaceRevisionRef.current) return false;
     if (note && note.origin !== 'vault') {
       deletedNotesRef.current.set(id, note);
@@ -865,7 +903,7 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
     if (note?.origin === 'vault') discardDeletedNotes([note]);
     setRecentNoteIds(prev => prev.filter(rid => rid !== id));
     return true;
-  }, [discardDeletedNotes, getRetainedAttachmentIds, syncLinkRefs]);
+  }, [debounceSave, discardDeletedNotes, getRetainedAttachmentIds, syncLinkRefs]);
 
   /**
    * Session Undo for the delete notice: put restored notes back into storage and

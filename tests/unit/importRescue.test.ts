@@ -1,3 +1,4 @@
+import fc from 'fast-check';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { STORAGE_KEYS } from '../../src/constants/storageKeys';
 import {
@@ -119,6 +120,28 @@ describe('mergeRescuedNotes', () => {
       [makeNote('a', 'rescued-stale')],
     );
     expect(merged.find((n) => n.id === 'a')?.content).toBe('stored-newer');
+  });
+
+  it('compares timestamp instants rather than ISO strings with different offsets', () => {
+    const merged = mergeRescuedNotes(
+      [makeNote('a', 'stored-newer', '2026-01-03T00:00:00.000Z')],
+      [makeNote('a', 'rescued-stale', '2026-01-03T00:30:00+01:00')],
+    );
+    expect(merged[0].content).toBe('stored-newer');
+  });
+
+  it('always keeps the newest timestamp for generated stored/rescued pairs', () => {
+    fc.assert(fc.property(
+      fc.integer({ min: Date.parse('2020-01-01T00:00:00.000Z'), max: Date.parse('2030-01-01T00:00:00.000Z') }),
+      fc.integer({ min: -10_000, max: 10_000 }),
+      (storedTime, rescuedDelta) => {
+        const merged = mergeRescuedNotes(
+          [makeNote('a', 'stored', new Date(storedTime).toISOString())],
+          [makeNote('a', 'rescued', new Date(storedTime + rescuedDelta).toISOString())],
+        );
+        expect(merged[0].content).toBe(rescuedDelta > 0 ? 'rescued' : 'stored');
+      },
+    ));
   });
 
   it('appends a rescued note whose stored copy is gone rather than dropping it', () => {

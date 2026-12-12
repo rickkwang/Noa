@@ -1,3 +1,5 @@
+import highlightDark from 'highlight.js/styles/github-dark.css?raw';
+import highlightLight from 'highlight.js/styles/github.css?raw';
 import React, { Suspense, lazy, memo, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, useDeferredValue } from 'react';
 import { createPortal } from 'react-dom';
 import { TITLEBAR_NOTE_ACTIONS_SLOT_ID } from '../constants/rightTabs';
@@ -326,21 +328,6 @@ export default memo(function Editor({
     return () => container.removeEventListener('keydown', handleKeyDown, true);
   }, [viewMode]);
 
-  // Inject highlight.js theme
-  useEffect(() => {
-    const id = 'hljs-theme';
-    let link = document.getElementById(id) as HTMLLinkElement | null;
-    if (!link) {
-      link = document.createElement('link');
-      link.id = id;
-      link.rel = 'stylesheet';
-      document.head.appendChild(link);
-    }
-    link.href = isDark
-      ? new URL('highlight.js/styles/github-dark.css', import.meta.url).href
-      : new URL('highlight.js/styles/github.css', import.meta.url).href;
-  }, [isDark]);
-
   useEffect(() => {
     const id = 'noa-hljs-overrides';
     let style = document.getElementById(id) as HTMLStyleElement | null;
@@ -349,10 +336,10 @@ export default memo(function Editor({
       style.id = id;
       document.head.appendChild(style);
     }
-    style.textContent = `
+    style.textContent = `${isDark ? highlightDark : highlightLight}
       .hljs-addition, .hljs-deletion { background-color: transparent !important; }
     `;
-  }, []);
+  }, [isDark]);
 
   // Word count and TOC scan the full document — ride the deferred note (same
   // one the preview uses) so these O(doc) passes run in the low-priority

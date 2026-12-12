@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "commit": "da78102",
+      "kind": "property",
+      "status": "covered",
+      "tests": ["tests/unit/noteUtils.test.ts"]
+    },
+    {
+      "commit": "9ca3735",
+      "kind": "property",
+      "status": "covered",
+      "tests": ["tests/unit/noteUtils.test.ts", "tests/unit/search.test.ts"]
+    },
+    {
+      "commit": "fb4e97b",
+      "kind": "model",
+      "status": "pending",
+      "tests": ["tests/unit/useNotesSave.test.ts", "tests/unit/storageRollback.test.ts", "tests/unit/importRescue.test.ts"]
+    },
+    {
+      "commit": "5ab7529",
+      "kind": "model",
+      "status": "pending",
+      "tests": ["tests/unit/workspaceImport.test.ts", "tests/unit/useNotesImportMutex.test.ts"]
+    },
+    {
+      "commit": "5437aac",
+      "kind": "model",
+      "status": "pending",
+      "tests": ["tests/unit/workspaceImport.test.ts", "tests/unit/dataTransfer.test.ts"]
+    },
+    {
+      "commit": "02cc12e",
+      "kind": "model",
+      "status": "pending",
+      "tests": ["tests/unit/vaultFileOps.test.ts"]
+    },
+    {
+      "commit": "32c2a61",
+      "kind": "model",
+      "status": "pending",
+      "tests": ["tests/unit/vaultFileOps.test.ts", "tests/unit/useVaultOperations.test.ts"]
+    },
+    {
+      "commit": "04c332d",
+      "kind": "model",
+      "status": "pending",
+      "tests": ["tests/unit/vaultFileOps.test.ts", "tests/unit/vaultPendingOperations.test.ts"]
+    },
+    {
+      "commit": "a0fe943",
+      "kind": "model",
+      "status": "pending",
+      "tests": ["tests/unit/vaultOps.test.ts", "tests/unit/useNotesUndo.test.ts"]
+    },
+    {
+      "commit": "2d32f78",
+      "kind": "model",
+      "status": "pending",
+      "tests": ["tests/unit/vaultOps.test.ts", "tests/unit/importRescue.test.ts"]
+    },
+    {
+      "commit": "d1ca625",
+      "kind": "property",
+      "status": "pending",
+      "tests": ["tests/unit/search.test.ts"]
+    },
+    {
+      "commit": "6dcb445",
+      "kind": "property",
+      "status": "pending",
+      "tests": ["tests/unit/headingAnchors.test.ts", "tests/unit/noteUtils.test.ts"]
+    },
+    {
+      "commit": "e0a1087",
+      "kind": "deterministic",
+      "status": "covered",
+      "reason": "Property-value rendering requires the Markdown/React surface; link extraction also has pure unit coverage.",
+      "tests": ["tests/unit/noteUtils.test.ts", "tests/smoke.spec.ts"]
+    },
+    {
+      "commit": "05b2597",
+      "kind": "deterministic",
+      "status": "covered",
+      "reason": "Electron traffic-light alignment under zoom requires real window layout.",
+      "tests": ["tests/e2e.spec.ts"]
+    },
+    {
+      "commit": "234de61",
+      "kind": "deterministic",
+      "status": "covered",
+      "reason": "Dark-launch flash is a paint-order behavior, not a pure state property.",
+      "tests": ["tests/e2e.spec.ts"]
+    },
+    {
+      "commit": "8291497",
+      "kind": "deterministic",
+      "status": "covered",
+      "reason": "Lazy-mounted palette focus requires browser focus and timing.",
+      "tests": ["tests/e2e.spec.ts"]
+    },
+    {
+      "commit": "ecd50fc",
+      "kind": "deterministic",
+      "status": "covered",
+      "reason": "Electron preload globals and zoom behavior require desktop integration coverage.",
+      "tests": ["tests/e2e.spec.ts"]
+    },
+    {
+      "commit": "d4a7f77",
+      "kind": "deterministic",
+      "status": "covered",
+      "reason": "Bundled icon packaging is checked by the production bundle budget.",
+      "tests": ["scripts/check-budgets.mjs"]
+    },
+    {
+      "commit": "8300bf9",
+      "kind": "deterministic",
+      "status": "covered",
+      "reason": "Dependency advisories are audited from the lockfile; no application property applies.",
+      "tests": ["package-lock.json"]
+    },
+    {
+      "commit": "55fca18",
+      "kind": "deterministic",
+      "status": "covered",
+      "reason": "Dependency advisories are audited from the lockfile; no application property applies.",
+      "tests": ["package-lock.json"]
+    }
+  ]
+}

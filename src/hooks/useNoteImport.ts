@@ -151,7 +151,10 @@ export function useNoteImport({
       }
 
       // Trust the origin marker: untrusted imports have it stripped upstream.
-      const { notes: normalizedNotes } = normalizeAndValidateNotes(importedNotes, { preserveVaultMetadata: true });
+      const { notes: normalizedNotes, report } = normalizeAndValidateNotes(importedNotes, { preserveVaultMetadata: true });
+      if (!report.ok) {
+        throw new Error(report.issues.find((issue) => issue.level === 'error')?.message ?? 'Import integrity check failed.');
+      }
       // On vault prune, rescue Noa-native notes created after mergeScannedNotes' snapshot, or they get deleted.
       // Dirty vault rows rebase over the stale scan; clean rows take the disk version.
       const mergedBase = replacing ? normalizedNotes : reconcileConcurrentImportEdits(
@@ -319,6 +322,7 @@ export function useNoteImport({
       // Same rule as the Settings JSON import: a backup must not carry vault ownership markers.
       const importedFolders = Array.isArray(parsed.folders) ? stripVaultMetadataFromImportedFolders(parsed.folders) : [];
       await handleImportData(normalizedWithPayloads, importedFolders, parsed.workspaceName || 'Recovered Workspace', true);
+      storage.clearLegacyLocalStorage();
       setLoadError(null);
     } catch (error) {
       const importErrorCode = error instanceof Error && error.message.startsWith('Attachment payload is invalid')

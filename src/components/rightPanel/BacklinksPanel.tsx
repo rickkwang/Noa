@@ -7,16 +7,26 @@ import { Link } from '@/src/lib/icons';
 interface BacklinksPanelProps {
   activeNote?: Note;
   notes: Note[];
+  topologyNotes: Note[];
   folders?: Folder[];
   onNavigateToNoteById: (id: string, lineIndex?: number) => void;
 }
 
-export const BacklinksPanel = memo(function BacklinksPanel({ activeNote, notes, folders, onNavigateToNoteById }: BacklinksPanelProps) {
-  // Each backlink carries the line that links here, so the row says why it's listed and opens at that line.
-  const backlinks = useMemo(() => getBacklinks(activeNote, notes).map((note) => ({
-    note,
-    mention: activeNote ? findMentionLine(note.content, activeNote.title) : null,
-  })), [activeNote, notes]);
+export const BacklinksPanel = memo(function BacklinksPanel({ activeNote, notes, topologyNotes, folders, onNavigateToNoteById }: BacklinksPanelProps) {
+  const activeNoteId = activeNote?.id;
+  const activeNoteTitle = activeNote?.title;
+  const structuralBacklinks = useMemo(() => {
+    const topologyActiveNote = activeNoteId ? topologyNotes.find((note) => note.id === activeNoteId) : undefined;
+    return getBacklinks(topologyActiveNote, topologyNotes);
+  }, [activeNoteId, topologyNotes]);
+  // Membership comes from the stable topology; excerpts and navigation use live content.
+  const backlinks = useMemo(() => structuralBacklinks.map((structuralNote) => {
+    const note = notes.find((current) => current.id === structuralNote.id) ?? structuralNote;
+    return {
+      note,
+      mention: activeNoteTitle !== undefined ? findMentionLine(note.content, activeNoteTitle) : null,
+    };
+  }), [activeNoteTitle, notes, structuralBacklinks]);
 
   return (
     <div className="flex-1 overflow-y-auto noa-panel-scroll noa-edge-fade-y px-1 pb-3 pt-2 font-ui">

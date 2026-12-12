@@ -186,6 +186,23 @@ describe('useNotes session Undo support', () => {
     expect(storageMock.deleteSnapshotsForNote).toHaveBeenCalledExactlyOnceWith(second.id);
   });
 
+  it('waits for an in-flight autosave before committing a single-note deletion', async () => {
+    const { api, deleteNote, saveNote } = await setup();
+    await api.handleRestoreNotes([makeNote()]);
+    let finishSave!: () => void;
+    saveNote.mockImplementationOnce(() => new Promise<undefined>(resolve => { finishSave = () => resolve(undefined); }));
+    api.handleUpdateNote('n1', 'pending edit');
+    await vi.advanceTimersByTimeAsync(500);
+
+    const deleting = api.handleDeleteNote('n1');
+    await Promise.resolve();
+    expect(deleteNote).not.toHaveBeenCalled();
+
+    finishSave();
+    expect(await deleting).toBe(true);
+    expect(deleteNote).toHaveBeenCalledWith('n1');
+  });
+
   it('keeps autosave from recreating a deleted note while another folder deletion is pending', async () => {
     const { api, deleteNote, harness, saveNote } = await setup();
     harness.seedFolders([{ id: 'copies', name: 'copies' }]);

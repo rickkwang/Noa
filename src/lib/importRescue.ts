@@ -108,7 +108,11 @@ export function mergeRescuedNotes(loaded: Note[], rescued: Note[], pendingDelete
     if (!parked) return note;
     rescuedById.delete(note.id);
     // The stored copy accepted newer writes after this edit was parked → it wins.
-    if (parked.updatedAt && note.updatedAt && parked.updatedAt <= note.updatedAt) return note;
+    if (parked.updatedAt && note.updatedAt) {
+      const parkedTime = Date.parse(parked.updatedAt);
+      const storedTime = Date.parse(note.updatedAt);
+      if (!Number.isNaN(parkedTime) && !Number.isNaN(storedTime) && parkedTime <= storedTime) return note;
+    }
     return parked;
   });
   return [...merged, ...Array.from(rescuedById.values()).filter(note => !pendingDeletes?.has(note.id))];

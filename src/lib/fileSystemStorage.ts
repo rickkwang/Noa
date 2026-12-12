@@ -3,7 +3,7 @@ import { Note, Folder, Attachment } from '../types';
 import { blobToBase64, inferAttachmentMimeType, mapAttachmentReferences, resolveAttachmentPath } from './attachmentUtils';
 import { extractObsidianCreatedAt, extractObsidianTags, splitFrontmatter } from './frontmatter';
 import { sanitizeFilename, sanitizeFolderPath } from './importUtils';
-import { extractLinks } from './noteUtils';
+import { extractLinks, linksFromProperties } from './noteUtils';
 import { storage } from './storage';
 
 const fsHandleStore = localforage.createInstance({
@@ -903,7 +903,9 @@ export async function scanDirectory(
         const trustNoaMeta = noteSource === 'noa';
         const metaId = trustNoaMeta && typeof meta.id === 'string' && meta.id.length > 0 ? meta.id : undefined;
         const metaTags = extractObsidianTags(text);
-        const metaLinks = extractLinks(content);
+        const metaLinks = noteSource === 'obsidian-import'
+          ? [...new Set([...extractLinks(content), ...linksFromProperties(rawBlock)])]
+          : extractLinks(content);
         const metaLinkRefs = trustNoaMeta && Array.isArray(meta.linkRefs) ? meta.linkRefs : [];
         const metaCreatedAt = extractObsidianCreatedAt(text)
           ?? (trustNoaMeta && typeof meta.createdAt === 'string' ? meta.createdAt : undefined);

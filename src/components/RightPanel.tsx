@@ -3,8 +3,8 @@ import { flushSync } from 'react-dom';
 import { RIGHT_TABS, RIGHT_TAB_LABELS, type PaneBadges, type RightTab } from '../constants/rightTabs';
 import { STORAGE_KEYS } from '../constants/storageKeys';
 import { useIsDark } from '../hooks/useIsDark';
+import { useTopologySnapshot } from '../hooks/useTopologySnapshot';
 import { buildGraphModel, pruneGraphTagFilter, type GraphGroup } from '../lib/graphModel';
-import { computeTopologySignature } from '../lib/noteUtils';
 import { THEME_SURFACES } from '../lib/themePalette';
 import { GlobalTask, Note, Folder, AppSettings } from '../types';
 import GraphView, { DEFAULT_GRAPH_FORCES, DEFAULT_LABEL_FADE_THRESHOLD, DEFAULT_LINK_THICKNESS, DEFAULT_NODE_SIZE, TAG_PALETTE, type GraphColorMode, type GraphForces } from './GraphView';
@@ -281,13 +281,7 @@ export default memo(function RightPanel({
 
   // Topology-stable snapshot: notes gets a new identity on every keystroke, but the chips and graph
   // only depend on structure, so content-only edits skip the downstream recompute.
-  const topologyKey = useMemo(() => computeTopologySignature(notes, folders), [notes, folders]);
-  const stableTopologyRef = useRef<{ key: string; notes: Note[]; folders?: Folder[] }>({ key: '', notes: [], folders: undefined });
-  if (stableTopologyRef.current.key !== topologyKey) {
-    stableTopologyRef.current = { key: topologyKey, notes, folders };
-  }
-  const topologyNotes = stableTopologyRef.current.notes;
-  const topologyFolders = stableTopologyRef.current.folders;
+  const { notes: topologyNotes, folders: topologyFolders } = useTopologySnapshot(notes, folders);
   const topologyActiveNote = useMemo(
     () => (activeNoteId ? topologyNotes.find((n) => n.id === activeNoteId) : undefined),
     [topologyNotes, activeNoteId],
@@ -560,7 +554,7 @@ export default memo(function RightPanel({
       case 'backlinks':
         return (
           <PaneCard key={id} {...card}>
-            <BacklinksPanel activeNote={topologyActiveNote} notes={topologyNotes} folders={topologyFolders} onNavigateToNoteById={onNavigateToNoteById} />
+            <BacklinksPanel activeNote={activeNote} notes={notes} topologyNotes={topologyNotes} folders={topologyFolders} onNavigateToNoteById={onNavigateToNoteById} />
           </PaneCard>
         );
       case 'outgoing':

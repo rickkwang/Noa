@@ -1,6 +1,6 @@
 import { Folder, Note } from '../types';
 import { splitFrontmatter } from './frontmatter';
-import { tagsFromProperties } from './frontmatterProperties';
+import { parseProperties, tagsFromProperties } from './frontmatterProperties';
 
 // Keep line boundaries while removing text that is inactive in the preview.
 const stripCodeSpans = (content: string): string => {
@@ -79,6 +79,52 @@ export const extractLinks = (content: string): string[] => {
   }
 
   return Array.from(targets);
+};
+
+export const linksFromProperties = (block: string): string[] => {
+  const targets = new Set<string>();
+  for (const property of parseProperties(block)) {
+    const values = Array.isArray(property.value) ? property.value : [property.value];
+    for (const value of values) for (const target of extractLinks(value)) targets.add(target);
+  }
+  return [...targets];
+};
+
+export const rewriteWikiLinkTarget = (target: string, oldTitle: string, newTitle: string): string => {
+  const slashIndex = target.lastIndexOf('/');
+  const basename = target.slice(slashIndex + 1);
+  if (normalizeLinkKey(basename) !== normalizeLinkKey(oldTitle)) return target;
+  const extension = basename.toLowerCase().endsWith('.md') && !oldTitle.toLowerCase().endsWith('.md')
+    ? basename.slice(-3)
+    : '';
+  return `${target.slice(0, slashIndex + 1)}${newTitle}${extension}`;
+};
+
+export const rewriteWikiLinkTitle = (
+  content: string,
+  oldTitle: string,
+  newTitle: string,
+  shouldRewrite: (target: string) => boolean = () => true,
+): string => {
+  let output = '';
+  let last = 0;
+  for (const match of stripCodeSpans(content).matchAll(/\[\[([^\]]+?)\]\]/g)) {
+    const raw = match[1];
+    const pipeIndex = raw.indexOf('|');
+    const hashIndex = raw.indexOf('#');
+    const targetEnd = Math.min(...[pipeIndex, hashIndex].filter((index) => index >= 0), raw.length);
+    const target = raw.slice(0, targetEnd).trim().replace(/\\+$/, '').trim();
+    if (!shouldRewrite(target)) continue;
+
+    const updatedTarget = rewriteWikiLinkTarget(target, oldTitle, newTitle);
+    if (updatedTarget === target) continue;
+    const targetStart = raw.indexOf(target);
+    const updatedRaw = `${raw.slice(0, targetStart)}${updatedTarget}${raw.slice(targetStart + target.length)}`;
+    const matchStart = match.index ?? 0;
+    output += `${content.slice(last, matchStart)}[[${updatedRaw}]]`;
+    last = matchStart + match[0].length;
+  }
+  return last > 0 ? output + content.slice(last) : content;
 };
 
 /**
@@ -313,50 +359,41 @@ export const recomputeLinkRefsForSubset = (notes: Note[], targetIds: Set<string>
   });
 };
 
-export const computeTopologySignature = (
-  notes: Array<Pick<Note, 'id' | 'title' | 'links' | 'linkRefs'> & Partial<Pick<Note, 'tags' | 'folder'>>>,
-  folders?: Array<Pick<Folder, 'id' | 'name'>>
-): string => {
-  // 32-bit FNV-1a style hash to avoid large string allocations on every render.
-  let hash = 0x811c9dc5;
-  const addString = (value: string) => {
-    for (let i = 0; i < value.length; i += 1) {
-      hash ^= value.charCodeAt(i);
-      hash = Math.imul(hash, 0x01000193);
-    }
-  };
+type TopologyNote = Pick<Note, 'id' | 'title' | 'links' | 'linkRefs'> & Partial<Pick<Note, 'tags' | 'folder'>>;
+type TopologyFolder = Pick<Folder, 'id' | 'name'>;
 
-  // Terminate values with \u0000 and list fields with \u0001 so boundaries are
-  // unambiguous (id "ab"+title "c" must not hash like id "a"+title "bc").
-  const addValue = (value: string) => {
-    addString(value);
-    addString('\u0000');
-  };
-  const endField = () => addString('\u0001');
+const sameValues = (a: readonly string[] | undefined, b: readonly string[] | undefined): boolean => {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  return a.every((value, index) => value === b[index]);
+};
 
-  notes.forEach((note) => {
-    addValue(note.id);
-    addValue(note.title);
-    // Folder placement participates in link resolution ([[folder/Note]] paths,
-    // root-priority disambiguation), so moving a note must change the signature.
-    addValue(note.folder ?? '');
-    (note.links ?? []).forEach(addValue);
-    endField();
-    (note.linkRefs ?? []).forEach(addValue);
-    endField();
-    (note.tags ?? []).forEach(addValue);
-    endField();
-    hash ^= 0x9e3779b9;
-  });
-
-  // Folder renames re-route path links without touching any note.
-  (folders ?? []).forEach((folder) => {
-    addValue(folder.id);
-    addValue(folder.name);
-    hash ^= 0x9e3779b9;
-  });
-
-  return String(hash >>> 0);
+export const hasSameTopology = (
+  previousNotes: readonly TopologyNote[],
+  nextNotes: readonly TopologyNote[],
+  previousFolders: readonly TopologyFolder[] = [],
+  nextFolders: readonly TopologyFolder[] = [],
+): boolean => {
+  if (previousNotes.length !== nextNotes.length || previousFolders.length !== nextFolders.length) return false;
+  for (let index = 0; index < previousNotes.length; index += 1) {
+    const previous = previousNotes[index];
+    const next = nextNotes[index];
+    if (previous === next) continue;
+    if (
+      previous.id !== next.id
+      || previous.title !== next.title
+      || (previous.folder ?? '') !== (next.folder ?? '')
+      || !sameValues(previous.links, next.links)
+      || !sameValues(previous.linkRefs, next.linkRefs)
+      || !sameValues(previous.tags, next.tags)
+    ) return false;
+  }
+  for (let index = 0; index < previousFolders.length; index += 1) {
+    const previous = previousFolders[index];
+    const next = nextFolders[index];
+    if (previous !== next && (previous.id !== next.id || previous.name !== next.name)) return false;
+  }
+  return true;
 };
 
 // Notes that link INTO `activeNote`, via resolved linkRefs. Every path into
@@ -404,10 +441,10 @@ export function findMentionLine(content: string, title: string): { lineIndex: nu
 
 /** Unique title: "New Note", "New Note 1", "New Note 2"… (case-insensitive, like macOS filenames). */
 export function nextAvailableTitle(base: string, taken: string[]): string {
-  const used = new Set(taken.map((title) => title.toLowerCase()));
-  if (!used.has(base.toLowerCase())) return base;
+  const used = new Set(taken.map(normalizeLinkKey));
+  if (!used.has(normalizeLinkKey(base))) return base;
   let n = 1;
-  while (used.has(`${base} ${n}`.toLowerCase())) n += 1;
+  while (used.has(normalizeLinkKey(`${base} ${n}`))) n += 1;
   return `${base} ${n}`;
 }
 

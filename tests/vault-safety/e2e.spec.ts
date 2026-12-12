@@ -99,8 +99,9 @@ test('web reload does not restore a deleted note whose delete callback is still 
   });
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('noa:rescued-import-edits') ?? '[]')))
     .toEqual([expect.objectContaining({ id: localNote.id })]);
-  await tree.getByRole('button', { name: 'Delete', exact: true }).click();
+  await tree.getByRole('button', { name: `Delete ${localNote.title}`, exact: true }).click();
   await page.getByText(/You can undo this right after deleting/).locator('..').getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.evaluate(() => (window as any).heldSave?.());
   await page.waitForFunction(() => Boolean((window as any).deleteCommitted));
   await page.unroute(/\/src\/main\.tsx(?:\?.*)?$/);
   await page.reload();
@@ -183,6 +184,7 @@ test('a slow folder deletion keeps a folder created while the delete waits', asy
   await page.getByText(/All notes will be permanently deleted/).locator('../..').getByRole('button', { name: 'Delete', exact: true }).click();
   await page.waitForFunction(() => Boolean((window as any).finishDelete));
   await page.getByRole('button', { name: 'New folder', exact: true }).click();
+  await tree.getByRole('textbox').press('Enter');
   const names = () => page.evaluate(async () => (await (window as any).testStorage.getFolders()).map((folder: Folder) => folder.name));
   await expect.poll(names).toContain('New Folder');
   await page.evaluate(() => (window as any).finishDelete());
@@ -215,6 +217,7 @@ test('folder autosave waits for a pending folder deletion commit', async ({ page
   await page.getByText(/All notes will be permanently deleted/).locator('../..').getByRole('button', { name: 'Delete', exact: true }).click();
   await page.waitForFunction(() => Boolean((window as any).finishFolderCommit));
   await page.getByRole('button', { name: 'New folder', exact: true }).click();
+  await tree.getByRole('textbox').press('Enter');
   await expect(tree.getByText('New Folder', { exact: true })).toBeVisible();
   await page.clock.runFor(550);
   const writes = await page.evaluate(() => (window as any).folderWrites);
@@ -283,7 +286,7 @@ test('vault deletion has no snapshot Undo and keeps an externally recreated file
     await storage.saveSnapshot({ noteId: note.id, title: note.title, content: 'Earlier evidence', savedAt: note.createdAt });
     return note.id as string;
   });
-  await tree.getByRole('button', { name: 'Delete', exact: true }).click();
+  await tree.getByRole('button', { name: 'Delete Evidence', exact: true }).click();
   await expect(page.getByText(/This will move/)).toContainText('Restore it using your file manager.');
   await page.getByText(/This will move|You can undo this right after deleting/).locator('..').getByRole('button', { name: 'Delete', exact: true }).click();
   await expect.poll(() => readVaultFile(page, 'Evidence.md')).toBeNull();
@@ -400,7 +403,7 @@ for (const failDelete of [false, true]) {
     await openWorkspace(page, null, failDelete);
     const tree = page.getByTestId('sidebar-file-tree');
     await tree.getByText('Local Evidence', { exact: true }).click();
-    await tree.getByText('Local Evidence', { exact: true }).locator('..').locator('..').getByRole('button', { name: 'Delete', exact: true }).click();
+    await tree.getByText('Local Evidence', { exact: true }).locator('..').locator('..').getByRole('button', { name: 'Delete Local Evidence', exact: true }).click();
     await page.getByText(/This will move|You can undo this right after deleting/).locator('..').getByRole('button', { name: 'Delete', exact: true }).click();
     if (failDelete) {
       await expect(page.getByRole('alert')).toContainText('Failed to delete note');
@@ -451,7 +454,7 @@ test('slow batch deletion retains attachments until Undo has actually expired', 
   await expect(tree.getByText('Local Evidence', { exact: true })).toBeVisible();
   expect(await page.evaluate(async () => Boolean(await (window as any).testStorage.getAttachmentBlob('image')))).toBe(true);
 
-  await tree.getByText('Local Evidence', { exact: true }).locator('..').locator('..').getByRole('button', { name: 'Delete', exact: true }).click();
+  await tree.getByText('Local Evidence', { exact: true }).locator('..').locator('..').getByRole('button', { name: 'Delete Local Evidence', exact: true }).click();
   await page.getByText(/You can undo this right after deleting/).locator('..').getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
   await page.clock.runFor(8000);
@@ -463,7 +466,7 @@ test('workspace replacement invalidates the old Undo', async ({ page }) => {
   const tree = page.getByTestId('sidebar-file-tree');
   await tree.getByText('Local Evidence', { exact: true }).click();
   await page.clock.install();
-  await tree.getByText('Local Evidence', { exact: true }).locator('..').locator('..').getByRole('button', { name: 'Delete', exact: true }).click();
+  await tree.getByText('Local Evidence', { exact: true }).locator('..').locator('..').getByRole('button', { name: 'Delete Local Evidence', exact: true }).click();
   await page.getByText(/You can undo this right after deleting/).locator('..').getByRole('button', { name: 'Delete', exact: true }).click();
   await page.waitForFunction(() => Boolean((window as any).finishDelete));
   await page.evaluate(() => (window as any).finishDelete());
@@ -483,7 +486,7 @@ test('Undo falls back to the root after its original folder is deleted', async (
   const tree = page.getByTestId('sidebar-file-tree');
   await tree.getByText('Local Evidence', { exact: true }).click();
   await page.clock.install();
-  await tree.getByText('Local Evidence', { exact: true }).locator('..').locator('..').getByRole('button', { name: 'Delete', exact: true }).click();
+  await tree.getByText('Local Evidence', { exact: true }).locator('..').locator('..').getByRole('button', { name: 'Delete Local Evidence', exact: true }).click();
   await page.getByText(/You can undo this right after deleting/).locator('..').getByRole('button', { name: 'Delete', exact: true }).click();
   await page.waitForFunction(() => Boolean((window as any).finishDelete));
   await page.evaluate(() => (window as any).finishDelete());

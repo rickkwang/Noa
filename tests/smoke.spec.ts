@@ -167,7 +167,7 @@ async function ensurePreviewMode(page: import('@playwright/test').Page) {
 }
 
 async function createNewNote(page: import('@playwright/test').Page) {
-  await page.getByTitle('New note').click();
+  await page.getByRole('button', { name: 'New note', exact: true }).click();
   await ensureEditMode(page);
 }
 
@@ -1068,7 +1068,7 @@ test('filesystem sync status transitions from syncing to error on retry', async 
   // The connected vault is the only workspace, so while it is read-only a new
   // note is refused instead of silently landing in the hidden Noa workspace.
   await page.keyboard.press('Escape');
-  await page.getByTitle('New note').click();
+  await page.getByRole('button', { name: 'New note', exact: true }).click();
   await expect(page.getByText(/Vault is the source of truth/i)).toBeVisible();
   await expect(page.getByTestId('sidebar-file-tree').getByText('New Note', { exact: true })).toHaveCount(0);
 });
@@ -1392,7 +1392,7 @@ test('audit: batch attachment upload retains every file across reload', async ({
 
 test('audit: attachment import failure rejects and rolls back the whole batch', async ({ page }) => {
   await page.goto('/');
-  await page.getByTitle('New note').click();
+  await page.getByRole('button', { name: 'New note', exact: true }).click();
   await expect.poll(async () => (await auditStoredNotes(page)).some(note => note.title === 'New Note')).toBe(true);
   const previous = await auditStoredNotes(page);
   await page.evaluate(async () => {
@@ -1730,7 +1730,7 @@ test("opening today's existing daily note focuses it without editing it", async 
 test('sidebar context menu duplicates a note and copies its wiki link', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/');
-  await page.getByTitle('New note').click();
+  await page.getByRole('button', { name: 'New note', exact: true }).click();
   await expect(page.locator('input:focus')).toHaveValue('New Note');
   await page.keyboard.press('Escape');
 
@@ -1844,7 +1844,7 @@ test('connecting a vault makes it the only workspace and disconnecting restores 
   await installMockDirectoryPicker(page);
   await page.goto('/');
   const tree = page.getByTestId('sidebar-file-tree');
-  await page.getByTitle('New note').click();
+  await page.getByRole('button', { name: 'New note', exact: true }).click();
   await page.keyboard.press('Escape');
   await expect(tree.getByText('New Note', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Close New Note tab' })).toBeVisible();
@@ -1924,7 +1924,7 @@ test('--- opens Properties in a vault note and writes plain frontmatter', async 
   await page.evaluate(() => {
     (window as unknown as { __syncMode: { nextWriteDelayMs: number } }).__syncMode.nextWriteDelayMs = 2500;
   });
-  await page.getByTitle('New note').click();
+  await page.getByRole('button', { name: 'New note', exact: true }).click();
   await expect(page.locator('input:focus')).toHaveValue('New Note');
   await page.keyboard.press('Escape');
   const editor = page.locator('.cm-content').last();

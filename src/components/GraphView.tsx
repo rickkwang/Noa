@@ -2,9 +2,9 @@ import { forceCollide, forceCenter, forceX, forceY } from 'd3-force';
 import { memo, useMemo, useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import ForceGraph2D, { type ForceGraphMethods, type LinkObject, type NodeObject } from 'react-force-graph-2d';
 import { useIsDark } from '../hooks/useIsDark';
+import { useTopologySnapshot } from '../hooks/useTopologySnapshot';
 import { resolveFontFamily } from '../lib/fontFamily';
 import { buildGraphModel, buildTimelapseRanks, matchGraphGroup, type GraphGroup } from '../lib/graphModel';
-import { computeTopologySignature } from '../lib/noteUtils';
 import { themeSurfaces } from '../lib/themePalette';
 import { Note, Folder, AppSettings } from '../types';
 
@@ -112,8 +112,6 @@ type GraphLinkData = {
 
 type GraphNode = NodeObject<GraphNodeData>;
 type GraphLink = LinkObject<GraphNodeData, GraphLinkData>;
-
-type TopologyNote = Pick<Note, 'id' | 'title' | 'links' | 'linkRefs' | 'tags' | 'folder' | 'createdAt'>;
 
 function readLinkEndpointId(endpoint: GraphLink['source'] | GraphLink['target']): string {
   if (typeof endpoint === 'string' || typeof endpoint === 'number') return String(endpoint);
@@ -540,8 +538,9 @@ export default memo(function GraphView({
     fitView(0);
   }, [canvasSize, fitView]);
 
+  const topologySnapshot = useTopologySnapshot(notes, folders);
   const topologyNotes = useMemo(
-    () => notes.map((note) => ({
+    () => topologySnapshot.notes.map((note) => ({
       id: note.id,
       title: note.title,
       links: note.links ?? [],
@@ -550,19 +549,9 @@ export default memo(function GraphView({
       folder: note.folder ?? '',
       createdAt: note.createdAt,
     })),
-    [notes]
+    [topologySnapshot.notes]
   );
-  const topologyKey = useMemo(
-    () => computeTopologySignature(topologyNotes, folders),
-    [topologyNotes, folders]
-  );
-  // Folders ride along in the same key-guarded snapshot: a new folders array
-  // identity with identical content must not rebuild graphData (d3 would
-  // re-seed and explode the layout).
-  const stableTopologyRef = useRef<{ key: string; notes: TopologyNote[]; folders: Folder[] }>({ key: '', notes: [], folders: [] });
-  if (stableTopologyRef.current.key !== topologyKey) {
-    stableTopologyRef.current = { key: topologyKey, notes: topologyNotes, folders: folders ?? [] };
-  }
+  const topologyFolders = topologySnapshot.folders;
 
   // The card's own surface (RightPanel's PaneCard), not the page's.
   const bgColor   = themeSurfaces(isDark).card;
@@ -594,15 +583,13 @@ export default memo(function GraphView({
   const localAnchorId = localDepth > 0 ? activeNoteId : undefined;
 
   const graphData = useMemo(() => {
-    const topNotes = stableTopologyRef.current.notes;
-
-    const model = buildGraphModel(topNotes, {
+    const model = buildGraphModel(topologyNotes, {
       hideIsolated,
       localDepth,
       activeNoteId: localAnchorId,
       tagFilter,
       searchQuery,
-      folders: stableTopologyRef.current.folders,
+      folders: topologyFolders,
       showUnresolved,
     });
 
@@ -644,11 +631,7 @@ export default memo(function GraphView({
     }));
 
     return { nodes, links, timelapseRank: buildTimelapseRanks(model) };
-    // topologyKey is a stable hash standing in for the `notes`/`folders` arrays;
-    // including them directly would recompute on every parent re-render that
-    // produces new array identities even when topology is unchanged.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hideIsolated, topologyKey, localDepth, localAnchorId, tagFilter, searchQuery, showUnresolved]);
+  }, [hideIsolated, topologyNotes, topologyFolders, localDepth, localAnchorId, tagFilter, searchQuery, showUnresolved]);
 
   const { timelapseRank } = graphData;
   // Ranks count real notes only (ghosts share their earliest neighbour's), so the run is spread over the

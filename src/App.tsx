@@ -1161,7 +1161,7 @@ export default function App() {
           onMouseEnter={isSidebarPreviewOpen ? cancelSidebarPreviewClose : undefined}
           onMouseLeave={isSidebarPreviewOpen ? scheduleSidebarPreviewClose : undefined}
           onTransitionEnd={finishSidebarPreviewExit}
-          className={`absolute inset-y-0 left-0 overflow-hidden ${isSidebarPreviewOpen ? 'noa-sidebar-preview-shell noa-sidebar-preview-motion z-40' : isPromotingSidebarPreview ? 'pointer-events-none z-40' : 'pointer-events-none z-10'}`}
+          className={`absolute inset-y-0 left-0 overflow-hidden ${isSidebarPreviewOpen ? 'noa-sidebar-preview-shell noa-sidebar-preview-motion z-40 rounded-r-dialog' : isPromotingSidebarPreview ? 'pointer-events-none z-40' : 'pointer-events-none z-10'}`}
           style={{
             width: isSidebarOpen || isSidebarPreviewOpen || isPromotingSidebarPreview
               ? 'var(--noa-sidebar-width, 325px)'

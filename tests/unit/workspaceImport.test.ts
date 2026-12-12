@@ -65,6 +65,15 @@ describe('workspace replacement versus vault reconciliation', () => {
     expect(h.onWorkspaceReplaced).not.toHaveBeenCalled();
     expect(h.isImportingRef.current).toBe(false);
   });
+
+  it('rejects duplicate note ids without writing or replacing the workspace', async () => {
+    const h = await setup();
+    await expect(h.handleImportData([note('duplicate', 'first'), note('duplicate', 'second')], [], 'New', true)).rejects.toThrow('Duplicate note ids');
+    expect(h.storage.saveWorkspace).not.toHaveBeenCalled();
+    expect(h.setNotes).not.toHaveBeenCalled();
+    expect(h.notesRef.current.map((current) => current.id)).toEqual(['old']);
+    expect(h.isImportingRef.current).toBe(false);
+  });
 });
 
 describe('attachment import rollback', () => {

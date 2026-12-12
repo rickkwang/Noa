@@ -186,6 +186,93 @@ describe('useNotes domain invariants (metadata provenance + linkRefs consistency
     expect(updatedNoa.linkRefs).toEqual(['obs-1']);
   });
 
+  it('refreshes property-derived links and linkRefs without dropping body links', async () => {
+    const alpha = makeNote({ id: 'a', title: 'Alpha' });
+    const beta = makeNote({ id: 'b', title: 'Beta' });
+    const imported = makeNote({
+      id: 'obs',
+      title: 'Imported',
+      source: 'obsidian-import',
+      links: ['Body Target', 'Alpha'],
+      linkRefs: [],
+      rawFrontmatter: 'related: "[[Alpha]]"',
+    });
+    const { getApi } = await mountUseNotes([alpha, beta, imported], []);
+
+    getApi().handleUpdateFrontmatter('obs', 'related: "[[Beta]]"');
+
+    const updated = getApi().notes.find((note) => note.id === 'obs');
+    expect(updated?.links).toEqual(['Body Target', 'Beta']);
+    expect(updated?.linkRefs).toEqual(['b']);
+  });
+
+  it('keeps a body link when the same target is removed from frontmatter', async () => {
+    const alpha = makeNote({ id: 'a', title: 'Alpha' });
+    const imported = makeNote({
+      id: 'obs',
+      title: 'Imported',
+      source: 'obsidian-import',
+      content: 'Body [[Alpha]]',
+      links: ['Alpha'],
+      rawFrontmatter: 'related: "[[Alpha]]"',
+    });
+    const { getApi } = await mountUseNotes([alpha, imported], []);
+
+    getApi().handleUpdateFrontmatter('obs', 'related: "[[Other]]"');
+
+    const updated = getApi().notes.find((note) => note.id === 'obs');
+    expect(updated?.links).toEqual(['Alpha', 'Other']);
+    expect(updated?.linkRefs).toEqual(['a']);
+  });
+
+  it('rewrites frontmatter-only links when their target is renamed', async () => {
+    const target = makeNote({ id: 'target', title: 'Alpha' });
+    const imported = makeNote({
+      id: 'obs',
+      title: 'Imported',
+      source: 'obsidian-import',
+      links: ['Alpha'],
+      rawFrontmatter: 'related: "[[Alpha]]"',
+    });
+    const { getApi } = await mountUseNotes([target, imported], []);
+
+    getApi().handleRenameNote('target', 'Beta');
+
+    const updated = getApi().notes.find((note) => note.id === 'obs');
+    expect(updated?.links).toEqual(['Beta']);
+    expect(updated?.rawFrontmatter).toBe('related: "[[Beta]]"');
+    expect(updated?.linkRefs).toEqual(['target']);
+  });
+
+  it('does not mix frontmatter-owned links into Noa-native notes', async () => {
+    const alpha = makeNote({ id: 'a', title: 'Alpha' });
+    const native = makeNote({ id: 'native', title: 'Native', source: 'noa' });
+    const { getApi } = await mountUseNotes([alpha, native], []);
+
+    getApi().handleUpdateFrontmatter('native', 'related: "[[Alpha]]"');
+    getApi().handleUpdateNote('native', 'Body edit');
+
+    expect(getApi().notes.find((note) => note.id === 'native')?.links).toEqual([]);
+  });
+
+  it('rewrites only wikilinks that resolve to a renamed Noa note, including path-qualified links', async () => {
+    const folders: Folder[] = [{ id: 'f-work', name: 'Work' }, { id: 'f-other', name: 'Other' }];
+    const target = makeNote({ id: 'target', title: 'Alpha', folder: 'f-work' });
+    const other = makeNote({ id: 'other', title: 'Alpha', folder: 'f-other' });
+    const linker = makeNote({
+      id: 'linker',
+      title: 'Linker',
+      content: 'Path [[Work/Alpha|alias]]\nInline `[[Alpha]]`\nSimple [[Alpha]]\n```md\n[[Alpha]]\n```',
+    });
+    const { getApi } = await mountUseNotes([target, other, linker], folders);
+
+    getApi().handleRenameNote('target', 'Beta');
+
+    expect(getApi().notes.find((note) => note.id === 'linker')?.content).toBe(
+      'Path [[Work/Beta|alias]]\nInline `[[Alpha]]`\nSimple [[Alpha]]\n```md\n[[Alpha]]\n```',
+    );
+  });
+
   it('keeps linkRefs identical to recomputeLinkRefsForNotes across create, update, rename, move, duplicate, and vault create', async () => {
     const folders: Folder[] = [
       { id: 'f-work', name: 'Work' },
@@ -230,5 +317,37 @@ describe('useNotes domain invariants (metadata provenance + linkRefs consistency
       folder: '',
       vaultDirty: true,
     });
+  });
+});
+
+describe('useTopologySnapshot', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.clearAllMocks();
+  });
+
+  it('retains references for content edits and invalidates them for note or folder topology edits', async () => {
+    const harness = createReactHarness();
+    vi.doMock('react', () => harness.react);
+    const { useTopologySnapshot } = await import('../../src/hooks/useTopologySnapshot');
+    const notes = [makeNote({ id: 'a', title: 'Alpha' })];
+    const folders: Folder[] = [{ id: 'f1', name: 'Work' }];
+    const render = (nextNotes: Note[], nextFolders: Folder[]) => {
+      harness.resetRender();
+      return useTopologySnapshot(nextNotes, nextFolders);
+    };
+
+    const initial = render(notes, folders);
+    const contentEdit = render([{ ...notes[0], content: 'Changed', updatedAt: '2026-01-02T00:00:00.000Z' }], [...folders]);
+    expect(contentEdit.notes).toBe(initial.notes);
+    expect(contentEdit.folders).toBe(initial.folders);
+
+    const titleEdit = render([{ ...notes[0], title: 'Renamed' }], folders);
+    expect(titleEdit.notes).not.toBe(initial.notes);
+    expect(titleEdit.folders).toBe(initial.folders);
+
+    const folderEdit = render(titleEdit.notes, [{ id: 'f1', name: 'Archive' }]);
+    expect(folderEdit.notes).toBe(titleEdit.notes);
+    expect(folderEdit.folders).not.toBe(titleEdit.folders);
   });
 });

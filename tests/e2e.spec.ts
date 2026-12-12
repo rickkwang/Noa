@@ -421,7 +421,7 @@ test('hovering the collapsed sidebar toggle previews the sidebar in its expanded
     width: expandedSidebarBox!.width,
     height: 720,
   });
-  expect(await sidebar.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgb(251, 251, 249)');
+  expect(await sidebar.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgb(248, 248, 246)');
   await expect.poll(() => expandedSurface.evaluate((surface) => (
     getComputedStyle(surface).backgroundColor
       === getComputedStyle(document.querySelector<HTMLElement>('.noa-sidebar-surface')!).backgroundColor
@@ -439,7 +439,7 @@ test('hovering the collapsed sidebar toggle previews the sidebar in its expanded
   await expect(previewShell).toBeVisible();
   // Same floor as the docked sidebar (--bg-sidebar), so promotion has no colour step.
   await expect.poll(() => previewShell.evaluate((layer) => getComputedStyle(layer).backgroundColor))
-    .toBe('rgb(251, 251, 249)');
+    .toBe('rgb(248, 248, 246)');
   await expect.poll(() => sidebar.evaluate((element) => getComputedStyle(element).backgroundColor))
     .toBe('rgba(0, 0, 0, 0)');
   await page.waitForFunction(() => document.getAnimations().every((animation) => !(animation.timeline instanceof DocumentTimeline) || animation.playState === 'finished'));
@@ -490,10 +490,10 @@ test('dark mode sidebar preview uses the docked sidebar plane without creating a
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   const toggle = page.getByRole('button', { name: 'Toggle sidebar' });
   const sidebar = page.locator('.noa-sidebar-surface').first();
-  expect(await sidebar.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgb(43, 43, 41)');
+  expect(await sidebar.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgb(50, 50, 48)');
   expect(await page.locator('[data-sidebar-column-surface="true"]').evaluate((element) => (
     getComputedStyle(element).backgroundColor
-  ))).toBe('rgb(43, 43, 41)');
+  ))).toBe('rgb(50, 50, 48)');
   await toggle.click();
   await page.waitForFunction(() => document.getAnimations().every((animation) => !(animation.timeline instanceof DocumentTimeline) || animation.playState === 'finished'));
   await page.mouse.move(700, 400);
@@ -519,11 +519,11 @@ test('dark mode sidebar preview uses the docked sidebar plane without creating a
   });
 
   expect(palette).toMatchObject({
-    sidebarToken: '#2B2B29',
-    primaryToken: '#262624',
-    previewColor: 'rgb(43, 43, 41)',
+    sidebarToken: '#323230',
+    primaryToken: '#2D2D2B',
+    previewColor: 'rgb(50, 50, 48)',
     sidebarColor: 'rgba(0, 0, 0, 0)',
-    primaryColor: 'rgb(38, 38, 36)',
+    primaryColor: 'rgb(45, 45, 43)',
     previewBounds: { x: 0, y: 0, height: 720 },
   });
   expectPreviewShadowShape(palette.previewShadow);
@@ -540,7 +540,7 @@ test('dark sidebar active rows use a restrained selection surface', async ({ pag
   const activeRow = page.locator('.noa-sidebar-active-surface').first();
   await expect(activeRow).toBeVisible();
   // The shared ink scale: 10% of the dark theme's light text, not a fixed tint.
-  await expect(activeRow).toHaveCSS('background-color', /^color\(srgb 0\.94\d* 0\.93\d* 0\.92\d* \/ 0\.1\)$/);
+  await expect(activeRow).toHaveCSS('background-color', /^color\(srgb 0\.976\d* 0\.976\d* 0\.968\d* \/ 0\.1\)$/);
 });
 
 test('clicking the sidebar toggle keeps the preview fixed while smoothly pushing the editor right', async ({ page }) => {
@@ -868,7 +868,7 @@ test('Escape closes the sidebar preview and returns focus to its toggle', async 
   await toggle.hover();
   await expect(page.locator('[data-sidebar-preview="true"]')).toBeVisible();
 
-  await page.getByRole('button', { name: 'New note' }).focus();
+  await page.getByRole('button', { name: 'New note', exact: true }).focus();
   await page.keyboard.press('Escape');
 
   await expect(page.locator('[data-sidebar-preview="true"]')).toHaveCount(0);
@@ -1395,7 +1395,7 @@ test('graph filter field stays quiet on focus', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('app-settings', JSON.stringify({ appearance: { theme: 'light' } }));
     localStorage.setItem('app-right-panel-open', 'true');
-    localStorage.setItem('app-right-tab', 'graph');
+    localStorage.setItem('app-right-panes', JSON.stringify(['graph']));
     localStorage.setItem('redaction-storage-notice-seen', '1');
     localStorage.setItem('app-graph-guide-seen', '1');
   });
@@ -1416,7 +1416,7 @@ test('legacy Graph View preference cannot hide the graph tab', async ({ page }) 
   await page.addInitScript(() => {
     localStorage.setItem('app-settings', JSON.stringify({ corePlugins: { graphView: false } }));
     localStorage.setItem('app-right-panel-open', 'true');
-    localStorage.setItem('app-right-tab', 'graph');
+    localStorage.setItem('app-right-panes', JSON.stringify(['graph']));
     localStorage.setItem('redaction-storage-notice-seen', '1');
   });
   await page.goto('/');
@@ -1430,7 +1430,7 @@ test('legacy Graph View preference cannot hide the graph tab', async ({ page }) 
 test('graph nodes expose a keyboard navigation surface', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('app-right-panel-open', 'true');
-    localStorage.setItem('app-right-tab', 'graph');
+    localStorage.setItem('app-right-panes', JSON.stringify(['graph']));
     localStorage.setItem('redaction-storage-notice-seen', '1');
     localStorage.setItem('app-graph-guide-seen', '1');
   });
@@ -1467,7 +1467,7 @@ test('closed right panel defers its lazy content until first open', async ({ pag
 test('restored-open right panel waits until the post-load animation frame', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('app-right-panel-open', 'true');
-    localStorage.setItem('app-right-tab', 'tasks');
+    localStorage.setItem('app-right-panes', JSON.stringify(['tasks']));
     localStorage.setItem('redaction-storage-notice-seen', '1');
 
     const nativeRequestAnimationFrame = window.requestAnimationFrame.bind(window);
@@ -1501,7 +1501,7 @@ test('graph canvas backing size remains stable during horizontal window resize',
   await page.setViewportSize({ width: 1100, height: 760 });
   await page.addInitScript(() => {
     localStorage.setItem('app-right-panel-open', 'true');
-    localStorage.setItem('app-right-tab', 'graph');
+    localStorage.setItem('app-right-panes', JSON.stringify(['graph']));
     localStorage.setItem('redaction-storage-notice-seen', '1');
     localStorage.setItem('app-graph-guide-seen', '1');
   });

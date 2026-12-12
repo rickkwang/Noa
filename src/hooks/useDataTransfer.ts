@@ -30,7 +30,7 @@ import {
   zipAttachmentPath,
   type ConflictSummary,
 } from '../lib/importUtils';
-import { extractLinks, extractTags } from '../lib/noteUtils';
+import { extractLinks, extractTags, linksFromProperties } from '../lib/noteUtils';
 import { storage } from '../lib/storage';
 import {
   selectNoaOwnedWorkspace,
@@ -281,7 +281,7 @@ async function buildVaultImportPayload(
           updatedAt: fallbackTs,
           folder: folderId,
           tags: resolveImportTags(raw),
-          links: extractLinks(body),
+          links: [...new Set([...extractLinks(body), ...linksFromProperties(rawBlock)])],
           linkRefs: [],
           source: 'obsidian-import',
           ...(eol ? { rawFrontmatter: rawBlock, frontmatterEol: eol } : {}),

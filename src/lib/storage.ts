@@ -5,6 +5,7 @@ const MAX_SNAPSHOTS_PER_NOTE = 60;
 // Exponential-decay retention: kept snapshots are spaced at least
 // BASE_SPACING_MS × 2^depth apart, so history is dense recently and sparse hours back.
 const DECAY_BASE_SPACING_MS = 30_000;
+const LEGACY_LOCAL_STORAGE_KEYS = ['pixel-notes', 'pixel-folders', 'pixel-workspace'] as const;
 
 const notesStore = localforage.createInstance({
   name: 'redaction-diary-notes-db',
@@ -153,6 +154,31 @@ export const storage = {
     await historyStore.clear();
   },
 
+  // 'all-notes' → per-note keys. Legacy key is removed only after all writes
+  // succeed; the flag is set last, so an interrupted run retries (setItem is idempotent).
+  async migrateToPerNoteStorage(): Promise<void> {
+    const done = await notesStore.getItem<boolean>('migration:per-note-done');
+    if (done) return;
+    const legacy = await notesStore.getItem<Note[]>('all-notes');
+    if (!legacy) {
+      await notesStore.setItem('migration:per-note-done', true);
+      return;
+    }
+    // On any failure, keep the legacy key and throw so bootstrap enters recovery
+    // rather than loading a partial workspace.
+    const results = await Promise.allSettled(
+      legacy.map(n => notesStore.setItem(`note:${n.id}`, n))
+    );
+    const failed = results.filter(r => r.status === 'rejected');
+    if (failed.length > 0) {
+      throw new Error(
+        `Migration failed after writing ${legacy.length - failed.length}/${legacy.length} notes.`
+      );
+    }
+    await notesStore.removeItem('all-notes');
+    await notesStore.setItem('migration:per-note-done', true);
+  },
+
   async getFolders(): Promise<Folder[] | null> {
     return foldersStore.getItem<Folder[]>('all-folders');
   },
@@ -233,6 +259,13 @@ export const storage = {
       attachmentsStore.clear(),
       historyStore.clear(),
     ]);
+    this.clearLegacyLocalStorage();
+  },
+
+  clearLegacyLocalStorage(): void {
+    for (const key of LEGACY_LOCAL_STORAGE_KEYS) {
+      localStorage.removeItem(key);
+    }
   },
 
   // Attachment Blob storage
@@ -342,5 +375,62 @@ export const storage = {
     } catch {
       return null;
     }
+  },
+
+  // localStorage → IndexedDB
+  async migrateFromLocalStorage(): Promise<boolean> {
+    const lsNotes = localStorage.getItem('pixel-notes');
+    const lsFolders = localStorage.getItem('pixel-folders');
+    const lsWorkspace = localStorage.getItem('pixel-workspace');
+
+    let migrated = false;
+
+    if (lsNotes) {
+      const parsed: unknown = JSON.parse(lsNotes);
+      if (!Array.isArray(parsed)) throw new Error('pixel-notes is not an array');
+      const migratedNotes: Note[] = parsed
+        .filter((n): n is Record<string, unknown> => n !== null && typeof n === 'object')
+        .map((n) => ({
+          id: typeof n.id === 'string' ? n.id : crypto.randomUUID(),
+          title: typeof n.title === 'string' ? n.title : 'Untitled',
+          content: typeof n.content === 'string' ? n.content : '',
+          folder: typeof n.folder === 'string' ? n.folder : '',
+          createdAt: typeof n.createdAt === 'string' ? n.createdAt : (typeof n.date === 'string' ? n.date : new Date().toISOString()),
+          updatedAt: typeof n.updatedAt === 'string' ? n.updatedAt : (typeof n.date === 'string' ? n.date : new Date().toISOString()),
+          tags: Array.isArray(n.tags) ? n.tags.filter((t): t is string => typeof t === 'string') : [],
+          links: Array.isArray(n.links) ? n.links.filter((l): l is string => typeof l === 'string') : [],
+          linkRefs: Array.isArray(n.linkRefs) ? n.linkRefs.filter((r): r is string => typeof r === 'string') : [],
+        }));
+      await this.saveNotes(migratedNotes);
+      localStorage.removeItem('pixel-notes');
+      migrated = true;
+    }
+
+    if (lsFolders) {
+      const parsedFolders: unknown = JSON.parse(lsFolders);
+      if (Array.isArray(parsedFolders)) {
+        const validFolders: Folder[] = parsedFolders
+          .filter((f): f is Record<string, unknown> => f !== null && typeof f === 'object')
+          .filter((f) => typeof f.id === 'string' && typeof f.name === 'string')
+          .map((f) => ({
+            id: f.id as string,
+            name: f.name as string,
+            ...(typeof f.parentId === 'string' ? { parentId: f.parentId } : {}),
+          }));
+        await this.saveFolders(validFolders);
+        localStorage.removeItem('pixel-folders');
+        migrated = true;
+      }
+    }
+
+    if (lsWorkspace) {
+      if (typeof lsWorkspace === 'string' && lsWorkspace.length > 0) {
+        await this.saveWorkspaceName(lsWorkspace);
+        localStorage.removeItem('pixel-workspace');
+        migrated = true;
+      }
+    }
+
+    return migrated;
   }
 };

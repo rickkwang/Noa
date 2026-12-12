@@ -1,5 +1,6 @@
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { buildLinkIndex, computeTopologySignature, extractLinks, extractTags, findMentionLine, getBacklinks, nextAvailableTitle, normalizeLinkKey, recomputeLinkRefsForNotes, resolveLinkTarget, sliceHeadingSection, splitImageSize, tokenizeInlineRefs } from '../../src/lib/noteUtils';
+import { buildLinkIndex, extractLinks, extractTags, findMentionLine, getBacklinks, hasSameTopology, linksFromProperties, nextAvailableTitle, normalizeLinkKey, recomputeLinkRefsForNotes, recomputeLinkRefsForSubset, resolveLinkTarget, rewriteWikiLinkTitle, sliceHeadingSection, splitImageSize, tokenizeInlineRefs } from '../../src/lib/noteUtils';
 import { Note } from '../../src/types';
 
 const note = (overrides: Partial<Note>): Note => ({
@@ -155,6 +156,39 @@ describe('recomputeLinkRefsForNotes', () => {
   });
 });
 
+describe('recomputeLinkRefsForSubset', () => {
+  it('matches a full rebuild and preserves untouched note identity for generated workspaces', () => {
+    const text = fc.string({ minLength: 1, maxLength: 8 });
+    const noteSeeds = fc.array(fc.record({ title: text, links: fc.array(text, { maxLength: 3 }) }), { maxLength: 12 });
+    const folderSeeds = fc.array(fc.string({ minLength: 1, maxLength: 8 }), { maxLength: 4 });
+    const subsets = fc.subarray(Array.from({ length: 12 }, (_, index) => index));
+
+    fc.assert(fc.property(noteSeeds, folderSeeds, subsets, (seeds, folderNames, subset) => {
+      const folders = folderNames.map((name, index) => ({ id: `f${index}`, name }));
+      const targetIds = new Set(subset.filter((index) => index < seeds.length).map((index) => `n${index}`));
+      const baseNotes = seeds.map((seed, index) => note({
+        id: `n${index}`,
+        title: seed.title,
+        folder: folders.length > 0 ? folders[index % folders.length].id : '',
+        links: seeds.length > 1
+          ? [...seed.links, seeds[(index + 1) % seeds.length].title]
+          : seed.links,
+      }));
+      const notes = recomputeLinkRefsForNotes(baseNotes, folders).map((current, index) => {
+        if (!targetIds.has(current.id) || seeds.length < 2) return current;
+        return { ...current, links: [...current.links, seeds[(index + 2) % seeds.length].title] };
+      });
+      const actual = recomputeLinkRefsForSubset(notes, targetIds, folders);
+      const expected = recomputeLinkRefsForNotes(notes, folders);
+
+      expect(actual.map((current) => current.linkRefs)).toEqual(expected.map((current) => current.linkRefs));
+      actual.forEach((current, index) => {
+        expect(current === notes[index]).toBe(!targetIds.has(current.id));
+      });
+    }));
+  });
+});
+
 describe('getBacklinks', () => {
   it('reports backlinks from resolved linkRefs after recompute', () => {
     const target = note({ id: 't', title: 'My Note' });
@@ -174,38 +208,72 @@ describe('getBacklinks', () => {
   });
 });
 
-describe('computeTopologySignature', () => {
-  it('changes when tags change', () => {
-    const before = computeTopologySignature([
-      note({ id: 'a', title: 'A', tags: ['work'] }),
-    ]);
-    const after = computeTopologySignature([
-      note({ id: 'a', title: 'A', tags: ['personal'] }),
-    ]);
+describe('hasSameTopology', () => {
+  const before = note({ id: 'a', title: 'A', folder: 'f1', tags: ['work'], links: ['B'], linkRefs: ['b'] });
 
-    expect(after).not.toBe(before);
+  it('accepts content and timestamp-only edits with freshly allocated arrays', () => {
+    const after: Note = {
+      ...before,
+      content: 'Changed',
+      updatedAt: '2024-01-02T00:00:00.000Z',
+      tags: ['work'],
+      links: ['B'],
+      linkRefs: ['b'],
+    };
+    expect(hasSameTopology([before], [after])).toBe(true);
   });
 
-  it('distinguishes the same value appearing in different fields', () => {
-    const asLink = computeTopologySignature([
-      note({ id: 'a', title: 'A', links: ['x'], linkRefs: [] }),
-    ]);
-    const asLinkRef = computeTopologySignature([
-      note({ id: 'a', title: 'A', links: [], linkRefs: ['x'] }),
-    ]);
-
-    expect(asLinkRef).not.toBe(asLink);
+  it.each([
+    ['id', note({ ...before, id: 'other' })],
+    ['title', note({ ...before, title: 'Other' })],
+    ['folder', note({ ...before, folder: 'f2' })],
+    ['tags', note({ ...before, tags: ['personal'] })],
+    ['links', note({ ...before, links: ['C'] })],
+    ['linkRefs', note({ ...before, linkRefs: ['c'] })],
+    ['list order', note({ ...before, tags: ['first', 'second'], links: ['B'], linkRefs: ['b'] })],
+  ])('detects %s changes', (_field, after) => {
+    const original = _field === 'list order' ? { ...before, tags: ['second', 'first'] } : before;
+    expect(hasSameTopology([original], [after])).toBe(false);
   });
 
-  it('distinguishes values split differently across adjacent fields', () => {
-    const first = computeTopologySignature([
-      note({ id: 'ab', title: 'c' }),
-    ]);
-    const second = computeTopologySignature([
-      note({ id: 'a', title: 'bc' }),
-    ]);
+  it('detects note additions, removals, and reordering', () => {
+    const other = note({ id: 'b', title: 'B' });
+    expect(hasSameTopology([before], [before, other])).toBe(false);
+    expect(hasSameTopology([before, other], [other, before])).toBe(false);
+  });
 
-    expect(second).not.toBe(first);
+  it('compares folder ids, names, and order while ignoring other folder fields', () => {
+    const folder = { id: 'f1', name: 'Projects', origin: 'vault' as const };
+    expect(hasSameTopology([before], [before], [folder], [{ id: 'f1', name: 'Projects' }])).toBe(true);
+    expect(hasSameTopology([before], [before], [folder], [{ id: 'f1', name: 'Archive' }])).toBe(false);
+    expect(hasSameTopology([before], [before], [folder], [{ id: 'f2', name: 'Projects' }])).toBe(false);
+    expect(hasSameTopology([before], [before], [folder, { id: 'f2', name: 'Archive' }], [{ id: 'f2', name: 'Archive' }, folder])).toBe(false);
+  });
+});
+
+describe('nextAvailableTitle', () => {
+  it('never generates a title that resolves to an existing note', () => {
+    const existingTitle = fc.constantFrom('New Note', 'new note', 'New Note ', 'New Note.md', 'New Note 1', 'new note 2', 'Other');
+    fc.assert(fc.property(fc.array(existingTitle, { maxLength: 10 }), (taken) => {
+      const notes = taken.map((existingTitle, index) => note({ id: `n${index}`, title: existingTitle, folder: '' }));
+      const nextTitle = nextAvailableTitle('New Note', taken);
+      const withNewNote = [...notes, note({ id: 'new', title: nextTitle, folder: '' })];
+      expect(resolveLinkTarget(nextTitle, buildLinkIndex(withNewNote))).toBe('new');
+    }));
+  });
+});
+
+describe('linksFromProperties', () => {
+  it('extracts and deduplicates wikilinks from scalar and list property values', () => {
+    expect(linksFromProperties('related: "[[Alpha]]"\nsee:\n  - "[[Beta]]"\n  - "[[Alpha|again]]"')).toEqual(['Alpha', 'Beta']);
+  });
+});
+
+describe('rewriteWikiLinkTitle', () => {
+  it('preserves path prefixes, aliases, headings, and Markdown suffixes', () => {
+    expect(rewriteWikiLinkTitle('[[Alpha.md]] [[Work/Alpha|alias]] [[Work/Alpha#Heading]] | [[Work/Alpha\\|alias]] |', 'Alpha', 'Beta')).toBe(
+      '[[Beta.md]] [[Work/Beta|alias]] [[Work/Beta#Heading]] | [[Work/Beta\\|alias]] |',
+    );
   });
 });
 
