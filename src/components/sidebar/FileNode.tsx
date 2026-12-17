@@ -8,7 +8,8 @@ interface FileNodeProps {
   name: string;
   isFolder?: boolean;
   showFolderChevron?: boolean;
-  children?: React.ReactNode;
+  /** A folder's rows, built the first time it opens. */
+  children?: () => React.ReactNode;
   defaultOpen?: boolean;
   revealForNoteId?: string;
   isActive?: boolean;
@@ -88,6 +89,9 @@ export const FileNode = React.memo(({
   autoRename = false, onAutoRenameStart,
 }: FileNodeProps) => {
   const [isOpen, setIsOpen] = useState(defaultOpen);
+  // A folder that has never been opened mounts nothing; once opened its rows stay for the height animation.
+  const [hasOpened, setHasOpened] = useState(isOpen);
+  if (isOpen && !hasOpened) setHasOpened(true);
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState(name);
   const [renameError, setRenameError] = useState<string | null>(null);
@@ -379,7 +383,7 @@ export const FileNode = React.memo(({
             style={{ '--branch-guide-x': `${22 + depth * 16}px` } as React.CSSProperties}
             className={`relative overflow-hidden before:pointer-events-none before:absolute before:inset-y-1 before:left-[var(--branch-guide-x)] before:w-px before:bg-[var(--divider-subtle)] before:transition-opacity before:duration-200 ${hasActiveDescendant ? 'before:opacity-100' : 'before:opacity-0 group-hover/tree:before:opacity-100 group-focus-within/tree:before:opacity-100'}`}
           >
-            {children}
+            {hasOpened && children()}
           </div>
         </div>
       )}

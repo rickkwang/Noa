@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const sidebarPath = fileURLToPath(new URL('../../src/components/Sidebar.tsx', import.meta.url));
+const searchResultsPath = fileURLToPath(new URL('../../src/components/sidebar/SearchResults.tsx', import.meta.url));
 const fileNodePath = fileURLToPath(new URL('../../src/components/sidebar/FileNode.tsx', import.meta.url));
 const appPath = fileURLToPath(new URL('../../src/App.tsx', import.meta.url));
 const rightPanelPath = fileURLToPath(new URL('../../src/components/RightPanel.tsx', import.meta.url));
@@ -10,14 +11,15 @@ const indexCssPath = fileURLToPath(new URL('../../src/index.css', import.meta.ur
 
 describe('sidebar search result layout', () => {
   it('keeps sidebar scroll chrome and the search hit row markup', async () => {
-    const [source, styles] = await Promise.all([
+    const [source, searchResults, styles] = await Promise.all([
       readFile(sidebarPath, 'utf8'),
+      readFile(searchResultsPath, 'utf8'),
       readFile(indexCssPath, 'utf8'),
     ]);
 
     expect(source).toContain('className="noa-sidebar-scroll noa-sidebar-scroll-fade group/tree flex-1 min-h-0 overflow-y-auto overflow-x-hidden"');
     expect(source).not.toContain('[scrollbar-gutter:stable]');
-    expect(source).toContain('noa-search-hit mx-2 rounded-lg px-3 py-2 cursor-pointer font-ui');
+    expect(searchResults).toContain('noa-search-hit mx-2 rounded-lg px-3 py-2 cursor-pointer font-ui');
     expect(styles).not.toContain('scrollbar-width: none;');
     expect(styles).not.toContain('.noa-sidebar-scroll::-webkit-scrollbar');
   });

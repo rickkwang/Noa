@@ -76,12 +76,6 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
   });
 }
 
-export type VaultMergeMode = 'newest-wins' | 'vault-authoritative';
-
-export interface MergeVaultNotesOptions {
-  mode?: VaultMergeMode;
-}
-
 function namespaceVaultIdCollisions(notes: Note[], scanned: Note[]): Note[] {
   const localIds = new Set(notes.filter((note) => note.origin !== 'vault').map((note) => note.id));
   if (localIds.size === 0) return scanned;
@@ -131,35 +125,24 @@ function mergeVaultAndLocalFolders(current: Folder[], scanned: Folder[]): Folder
   return [...current.filter((folder) => folder.origin !== 'vault'), ...scanned];
 }
 
+const sameFields = (a: Note, b: Note): boolean =>
+  [...new Set([...Object.keys(a), ...Object.keys(b)] as (keyof Note)[])]
+    .every((key) => a[key] === b[key] || JSON.stringify(a[key]) === JSON.stringify(b[key]));
+
 /**
- * Pure merge of Noa's in-memory notes against a vault scan.
- * Exported for unit tests; production callers use mergeScannedNotes.
- *
- * Default newest-wins rules:
- *  - Note on both sides: the side with the newer updatedAt wins (a scanned
- *    note's updatedAt is the file's mtime). Noa-owned linkRefs are preserved.
- *  - Note only in Noa: kept, unless the manifest tracked it (its file was
- *    deleted externally) — then it is dropped and reported in deletedNoteIds.
- *  - Note only on disk: added.
- *
- * Vault-authoritative rules:
- *  - Notes present on disk replace the IndexedDB cache (linkRefs and pending
- *    local attachments are preserved — both are Noa-owned state).
- *  - A vault-origin cache row missing from disk is deleted whether or not a
- *    manifest exists. Noa-owned rows and one-time imports pass through untouched.
+ * Pure merge of Noa's in-memory notes against a vault scan. Exported for unit tests; production callers use
+ * mergeScannedNotes. The disk is authoritative:
+ *  - Notes present on disk replace the IndexedDB cache (linkRefs and pending local attachments are preserved — both
+ *    are Noa-owned state). An unchanged note keeps its object, so nothing that depends on it recomputes.
+ *  - A vault-origin cache row missing from disk was deleted externally and is dropped. Noa-owned rows and one-time
+ *    imports pass through untouched.
  */
 export function mergeVaultNotes(
   notes: Note[],
   scanned: Note[],
-  manifestIds: ReadonlySet<string>,
-  options: MergeVaultNotesOptions = {},
 ): { notes: Note[]; deletedNoteIds: string[]; updatedNoteIds: string[] } {
-  const scannedForMerge = options.mode === 'vault-authoritative'
-    ? namespaceVaultIdCollisions(notes, scanned)
-    : scanned;
   const scannedById = new Map<string, Note>();
-  const uniqueScanned: Note[] = [];
-  for (const n of scannedForMerge) {
+  for (const n of namespaceVaultIdCollisions(notes, scanned)) {
     if (scannedById.has(n.id)) {
       // Duplicate id on disk (e.g. a file copied outside Noa sharing another file's id).
       // Log and keep the first occurrence so merge stays deterministic.
@@ -167,86 +150,41 @@ export function mergeVaultNotes(
       continue;
     }
     scannedById.set(n.id, n);
-    uniqueScanned.push(n);
   }
 
-  if (options.mode === 'vault-authoritative') {
-    const localById = new Map(notes.map((note) => [note.id, note]));
-    const scannedIds = new Set(uniqueScanned.map((note) => note.id));
-    const deletedNoteIds = notes
-      // origin is the ownership boundary: a vault cache row missing from disk was
-      // deleted externally; Noa-owned and one-time-import rows always survive.
-      .filter((note) => note.origin === 'vault' && !note.vaultDirty && !scannedIds.has(note.id))
-      .map((note) => note.id);
-    const keptLocal = notes.filter(
-      (note) => (note.origin !== 'vault' || note.vaultDirty) && !scannedIds.has(note.id),
-    );
-    const updatedNoteIds: string[] = [];
-    const merged = uniqueScanned.map((fresh) => {
-      const previous = localById.get(fresh.id);
-      if (!previous) {
-        updatedNoteIds.push(fresh.id);
-        return fresh;
-      }
-      // A failed local write leaves disk stale. Keep the cache row until a
-      // confirmed write clears vaultDirty; otherwise retry/poll would silently
-      // replace the user's newer edit with the old file contents.
-      if (previous.vaultDirty) return previous;
-      if (fresh.content !== previous.content || fresh.title !== previous.title) {
-        updatedNoteIds.push(fresh.id);
-      }
-      return { ...fresh, linkRefs: previous.linkRefs, ...mergePendingAttachments(previous, fresh) };
-    });
-
-    return { notes: [...merged, ...keptLocal], deletedNoteIds, updatedNoteIds };
-  }
-
-  const deletedNoteIds: string[] = [];
-  // Notes whose visible content changed by taking the disk version (drives the
-  // "vault changes merged" notice; mtime-only wins don't count).
+  const localById = new Map(notes.map((note) => [note.id, note]));
+  const missing = notes.filter((note) => !scannedById.has(note.id));
+  const isDeletedOnDisk = (note: Note) => note.origin === 'vault' && !note.vaultDirty;
   const updatedNoteIds: string[] = [];
-  const merged = notes.flatMap((n) => {
-    const fresh = scannedById.get(n.id);
-    if (!fresh) {
-      // The manifest tracked this note's file and it is gone from disk — it was
-      // deleted externally (e.g. in Obsidian/Finder) and must not be resurrected.
-      if (manifestIds.has(n.id)) {
-        deletedNoteIds.push(n.id);
-        return [];
-      }
-      // Never written to the vault yet (e.g. created while disconnected) — keep.
-      return [n];
+  const merged = [...scannedById.values()].map((fresh) => {
+    const previous = localById.get(fresh.id);
+    if (!previous) {
+      updatedNoteIds.push(fresh.id);
+      return fresh;
     }
-    // Newest wins: the vault file's mtime vs Noa's updatedAt. Preserve Noa
-    // fields the vault file doesn't own (linkRefs) either way.
-    const diskMtime = new Date(fresh.updatedAt).getTime();
-    const noaMtime = new Date(n.updatedAt).getTime();
-    if (diskMtime > noaMtime) {
-      if (fresh.content !== n.content || fresh.title !== n.title) {
-        updatedNoteIds.push(n.id);
-      }
-      return [{ ...fresh, linkRefs: n.linkRefs }];
+    // A failed local write leaves disk stale. Keep the cache row until a
+    // confirmed write clears vaultDirty; otherwise retry/poll would silently
+    // replace the user's newer edit with the old file contents.
+    if (previous.vaultDirty) return previous;
+    if (fresh.content !== previous.content || fresh.title !== previous.title) {
+      updatedNoteIds.push(fresh.id);
     }
-    return [n];
+    const next = { ...fresh, linkRefs: previous.linkRefs, ...mergePendingAttachments(previous, fresh) };
+    return sameFields(previous, next) ? previous : next;
   });
-  // Add notes found in vault that don't exist in Noa yet.
-  const mergedIds = new Set(merged.map((n) => n.id));
-  for (const sn of uniqueScanned) {
-    if (!mergedIds.has(sn.id)) {
-      merged.push(sn);
-      mergedIds.add(sn.id);
-      updatedNoteIds.push(sn.id);
-    }
-  }
-  return { notes: merged, deletedNoteIds, updatedNoteIds };
+
+  return {
+    notes: [...merged, ...missing.filter((note) => !isDeletedOnDisk(note))],
+    deletedNoteIds: missing.filter(isDeletedOnDisk).map((note) => note.id),
+    updatedNoteIds,
+  };
 }
 
 export async function mergeScannedNotes(
   handle: FileSystemDirectoryHandle,
   notes: Note[],
   folders: Folder[],
-  options: MergeVaultNotesOptions = {},
-): Promise<{ notes: Note[]; folders: Folder[]; newFolders: Folder[]; deletedNoteIds: string[]; updatedNoteIds: string[] }> {
+): Promise<{ notes: Note[]; folders: Folder[]; deletedNoteIds: string[]; updatedNoteIds: string[] }> {
   // Land any in-flight debounced edits on disk first — the merge below treats
   // disk as authoritative, so scanning past a pending write would revert the
   // note to its stale on-disk content.
@@ -258,7 +196,7 @@ export async function mergeScannedNotes(
   } catch {
     existingAttachmentBlobIds = undefined; // storage unavailable → scan reads payloads as before
   }
-  const { notes: scanned, folders: scannedFolders, newFolders, manifestIds, stats } = await withTimeout(
+  const { notes: scanned, folders: scannedFolders, stats } = await withTimeout(
     scanDirectory(handle, folders, {
       existingAttachmentBlobIds,
       existingAttachments: new Map(notes.flatMap(note => (note.attachments ?? []).map(attachment => [attachment.id, attachment] as const))),
@@ -267,11 +205,7 @@ export async function mergeScannedNotes(
     'Vault directory scan'
   );
   _vaultStatSnapshot = stats;
-  const { notes: merged, deletedNoteIds, updatedNoteIds } = mergeVaultNotes(notes, scanned, manifestIds, options);
-  const mergedFolders = options.mode === 'vault-authoritative'
-    ? mergeVaultAndLocalFolders(folders, scannedFolders)
-    : [...folders, ...newFolders];
-  return { notes: merged, folders: mergedFolders, newFolders, deletedNoteIds, updatedNoteIds };
+  return { ...mergeVaultNotes(notes, scanned), folders: mergeVaultAndLocalFolders(folders, scannedFolders) };
 }
 
 // ---------------------------------------------------------------------------
@@ -433,11 +367,12 @@ async function deleteNoteFileTracked(
 //     manifest corruption on rename/move that touch two files atomically).
 // ---------------------------------------------------------------------------
 
+const MAX_NOTE_WRITE_INTERVAL_MS = 2_000;
 let _vaultWriteQueue: Promise<void> = Promise.resolve();
 
 // Per-note pending timers: noteId → { timer, fn } — fn is kept so pending
 // writes can be flushed synchronously before a vault scan reads the disk.
-const _noteDebounceTimers = new Map<string, { timer: ReturnType<typeof setTimeout>; fn: () => Promise<void> }>();
+const _noteDebounceTimers = new Map<string, { timer: ReturnType<typeof setTimeout>; fn: () => Promise<void>; since: number }>();
 const _notePendingSettlers = new Map<string, Array<{ resolve: () => void; reject: (err: unknown) => void }>>();
 const _noteWriteBaselines = new Map<string, Note>();
 const _notePendingUpdateCounts = new Map<string, number>();
@@ -472,6 +407,7 @@ function flushNoteWrite(noteId: string, fn: () => Promise<void>): Promise<void> 
 
 /**
  * Debounced note write: collapses rapid successive calls into one write.
+ * Typing without a pause still reaches the disk every MAX_NOTE_WRITE_INTERVAL_MS.
  * Structural operations (rename, move, delete) bypass this via flushNoteWrite.
  */
 function debouncedNoteWrite(noteId: string, fn: () => Promise<void>, delayMs = 300): Promise<void> {
@@ -484,12 +420,13 @@ function debouncedNoteWrite(noteId: string, fn: () => Promise<void>, delayMs = 3
     // Reset the debounce timer — only the last fn wins.
     const existing = _noteDebounceTimers.get(noteId);
     if (existing !== undefined) clearTimeout(existing.timer);
+    const since = existing?.since ?? Date.now();
 
     const timer = setTimeout(() => {
       _noteDebounceTimers.delete(noteId);
       flushNoteWrite(noteId, fn);
-    }, delayMs);
-    _noteDebounceTimers.set(noteId, { timer, fn });
+    }, Math.max(0, Math.min(delayMs, since + MAX_NOTE_WRITE_INTERVAL_MS - Date.now())));
+    _noteDebounceTimers.set(noteId, { timer, fn, since });
   });
 }
 

@@ -349,8 +349,7 @@ export default memo(function Editor({
 
   const stats = useMemo(() => {
     const text = scanNote?.content ?? '';
-    const words = text.trim() ? text.trim().split(/\s+/).length : 0;
-    return { chars: text.length, words };
+    return { chars: text.length, words: text.match(/\S+/g)?.length ?? 0 };
   }, [scanNote?.content]);
 
   useEffect(() => {
@@ -607,39 +606,9 @@ export default memo(function Editor({
     };
   }, [printNote]);
 
-  if (!note) {
-    return (
-      <div className="flex-1 flex flex-col items-center justify-center bg-[var(--surface-page,#F9F9F7)] font-ui select-none">
-        <div className="flex flex-col gap-8 w-56">
-          {/* Wordmark */}
-          <div className="flex flex-col gap-1">
-            <div className="text-4xl font-bold text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_75%,transparent)] tracking-tight">Noa</div>
-            <div className="text-micro text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_30%,transparent)] uppercase tracking-widest">your private writing space</div>
-          </div>
-
-          {/* Shortcuts */}
-          <div className="flex flex-col gap-2.5">
-            {[
-              { key: '⌘N', desc: 'New note' },
-              { key: '⌘F', desc: 'Search notes' },
-              { key: '⌘K', desc: 'Command palette' },
-            ].map(({ key, desc }) => (
-              <div key={key} className="flex items-center gap-3">
-                <span className="text-micro font-bold text-[color-mix(in_srgb,var(--accent-color,#CC7D5E)_60%,transparent)] tracking-widest w-7">{key}</span>
-                <span className="text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_15%,transparent)]">·</span>
-                <span className="text-xs text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_40%,transparent)]">{desc}</span>
-              </div>
-            ))}
-          </div>
-
-          {/* Footer */}
-          <div className="text-micro text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_20%,transparent)] tracking-wide">
-            Notes stored locally · Export regularly
-          </div>
-        </div>
-      </div>
-    );
-  }
+  // Lasts a frame or two, between a note leaving the workspace and the app clearing the selection: stay blank, so
+  // nothing flashes before the empty state.
+  if (!note) return <div className="flex-1 bg-[var(--surface-page,#F9F9F7)]" />;
 
   const editorActions = (
     <EditorActions
@@ -750,10 +719,10 @@ export default memo(function Editor({
           </div>
           {viewMode !== 'preview' && createPortal(renderProperties('edit'), propertiesSlot)}
 
-          {/* Plain muted caption in the bottom-right corner, on the page colour. Opaque so scrolled text cannot show through it.
-              Clear of the note rail reserve (same inset as the editor toolbar). */}
+          {/* Plain muted caption in the bottom-right corner, on the page colour. Opaque, with a soft edge, so a line of text
+              scrolling under it fades out instead of being cut. Clear of the note rail reserve (same inset as the editor toolbar). */}
           <div
-            className="absolute bottom-0 z-10 h-7 flex items-center px-2 text-xs font-ui whitespace-nowrap pointer-events-none text-[var(--text-secondary,#7B7974)] bg-[var(--bg-primary,#FCFCFB)]"
+            className="absolute bottom-0 z-10 h-7 flex items-center px-2 text-xs font-ui whitespace-nowrap pointer-events-none text-[var(--text-secondary,#7B7974)] bg-[var(--bg-primary,#FCFCFB)] shadow-[0_0_10px_8px_var(--bg-primary,#FCFCFB)]"
             style={{ right: 'calc(0.75rem + var(--noa-rail-reserve, 0px))' }}
           >
             {stats.words} words · {stats.chars} chars

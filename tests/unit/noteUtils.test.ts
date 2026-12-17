@@ -157,7 +157,7 @@ describe('recomputeLinkRefsForNotes', () => {
 });
 
 describe('recomputeLinkRefsForSubset', () => {
-  it('matches a full rebuild and preserves untouched note identity for generated workspaces', () => {
+  it('matches a full rebuild and preserves the identity of notes whose refs do not change for generated workspaces', () => {
     const text = fc.string({ minLength: 1, maxLength: 8 });
     const noteSeeds = fc.array(fc.record({ title: text, links: fc.array(text, { maxLength: 3 }) }), { maxLength: 12 });
     const folderSeeds = fc.array(fc.string({ minLength: 1, maxLength: 8 }), { maxLength: 4 });
@@ -182,8 +182,11 @@ describe('recomputeLinkRefsForSubset', () => {
       const expected = recomputeLinkRefsForNotes(notes, folders);
 
       expect(actual.map((current) => current.linkRefs)).toEqual(expected.map((current) => current.linkRefs));
+      // A note is copied only when it is in the subset and its links now resolve differently.
       actual.forEach((current, index) => {
-        expect(current === notes[index]).toBe(!targetIds.has(current.id));
+        const changed = JSON.stringify(current.linkRefs) !== JSON.stringify(notes[index].linkRefs);
+        expect(current === notes[index]).toBe(!changed);
+        if (changed) expect(targetIds.has(current.id)).toBe(true);
       });
     }));
   });

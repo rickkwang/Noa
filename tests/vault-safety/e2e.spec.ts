@@ -649,3 +649,97 @@ test('keeping a Noa property edit retains the selected frontmatter after reload'
   await expect(page.locator('.cm-editor .noa-properties')).toContainText('local');
   await expect(page.locator('.cm-content')).toContainText('Same body');
 });
+
+test('a long folder mounts only the rows near the viewport and stays fully reachable', async ({ page }) => {
+  const at = (index: number) => new Date(Date.UTC(2026, 0, 2) - index * 60_000).toISOString();
+  const notes = Array.from({ length: 400 }, (_, index) => ({
+    ...localNote, id: `n${index}`, title: `Row ${index}`, folder: 'long', createdAt: at(index), updatedAt: at(index), content: 'shared word',
+  }));
+  await openWorkspace(page, null, false, { notes, folders: [{ id: 'long', name: 'Long' }, { id: 'other', name: 'Other' }] });
+  const tree = page.getByTestId('sidebar-file-tree');
+  const rows = tree.getByRole('treeitem');
+  const row = (index: number) => rows.filter({ hasText: new RegExp(`^Row ${index}$`) });
+  const folder = tree.getByText('Long', { exact: true });
+  await folder.waitFor();
+  if (await rows.count() === 2) await folder.click();
+  await expect(row(0)).toBeVisible();
+  expect(await rows.count()).toBeLessThan(150);
+
+  // Any scroll position shows real rows, and the gaps keep the list at its full height.
+  await tree.evaluate((element) => { element.closest('.noa-sidebar-scroll')!.scrollTop = 200 * 29; });
+  await expect(row(205)).toBeInViewport();
+  expect(await rows.count()).toBeLessThan(150);
+  await tree.evaluate((element) => { element.closest('.noa-sidebar-scroll')!.scrollTop = 1e6; });
+  await expect(row(399)).toBeInViewport();
+
+  await row(399).focus();
+  for (const index of [398, 397, 396]) {
+    await page.keyboard.press('ArrowUp');
+    await expect(row(index)).toBeFocused();
+  }
+  await page.keyboard.press('Home');
+  await expect(tree.getByRole('treeitem').first()).toBeFocused();
+  await page.keyboard.press('End');
+  for (let step = 0; step < 2; step += 1) await page.keyboard.press('ArrowUp');
+  await expect(row(398)).toBeFocused();
+
+  // Search counts every match but mounts them a page at a time.
+  await page.getByPlaceholder('Search').fill('shared');
+  await expect(page.getByText('400 results')).toBeVisible();
+  const hits = page.getByTestId('search-result');
+  expect(await hits.count()).toBeLessThan(150);
+  const scroller = page.locator('.noa-sidebar-scroll');
+  await expect.poll(async () => {
+    await scroller.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+    return hits.count();
+  }, { intervals: [100] }).toBe(400);
+});
+
+test('the end of a very long note is drawn once parsing reaches it, without a key press', async ({ page }) => {
+  const body = Array.from({ length: 30_000 }, (_, index) => `some **bold** and \`code\` ${index}\n`).join('\n');
+  const content = `${body}\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\nclosing **words**\n\nlast`;
+  await openWorkspace(page, null, false, { notes: [{ ...localNote, content }], folders: [] });
+  await page.getByTestId('sidebar-file-tree').getByText('Local Evidence', { exact: true }).click();
+  const editor = page.locator('.cm-content');
+  await editor.click();
+  await page.keyboard.press('ControlOrMeta+ArrowDown');
+  await expect(editor.locator('.cm-line', { hasText: /^last$/ })).toBeInViewport();
+  await expect(page.locator('.cm-lp-table')).toBeVisible();
+  await expect(editor.getByText('closing words')).toBeVisible();
+});
+
+test('wrapped list lines start under the text of their item, and tabs keep their indent', async ({ page }) => {
+  const words = 'word '.repeat(60).trim();
+  const content = `first\n\n- parent\n  - spaces ${words}\n\t- tab ${words}`;
+  await openWorkspace(page, null, false, { notes: [{ ...localNote, content }], folders: [] });
+  await page.getByTestId('sidebar-file-tree').getByText('Local Evidence', { exact: true }).click();
+  // Left edge of the item's text on its first row and on the row after it, from the left edge of the line.
+  const lefts = (text: string) => page.locator('.cm-line', { hasText: text }).evaluate((line, word) => {
+    const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode as Text;
+      const start = node.data.indexOf(word);
+      if (start < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, start);
+      range.setEnd(node, node.length);
+      const rows = [...range.getClientRects()];
+      return [rows[0].left, rows[1].left].map((left) => left - line.getBoundingClientRect().left);
+    }
+    throw new Error('Text not found');
+  }, text);
+  await expect(page.locator('.cm-lp-bullet')).toHaveCount(3);
+  const [first, second] = await lefts('spaces');
+  expect(Math.abs(first - second)).toBeLessThan(3);
+  // Four columns for the tab against two for the spaces: about 9px more at the default size.
+  expect((await lefts('tab'))[0]).toBeGreaterThan(first + 7);
+});
+
+test('a heading link reaches the end of a very long note', async ({ page }) => {
+  const body = Array.from({ length: 30_000 }, (_, index) => `some **bold** and \`code\` ${index}\n`).join('\n');
+  const content = `top\n\n[[#Last part]]\n\n${body}\n## Last part`;
+  await openWorkspace(page, null, false, { notes: [{ ...localNote, content }], folders: [] });
+  await page.getByTestId('sidebar-file-tree').getByText('Local Evidence', { exact: true }).click();
+  await page.locator('.cm-lp-wikilink').click({ modifiers: ['ControlOrMeta'] });
+  await expect(page.locator('.cm-lp-h2', { hasText: 'Last part' })).toBeInViewport();
+});

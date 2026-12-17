@@ -1,16 +1,16 @@
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
-import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language';
+import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { Annotation, Compartment, EditorState, Transaction } from '@codemirror/state';
 import { EditorView, keymap, ViewUpdate, placeholder as cmPlaceholder } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { useEffect, useRef, useCallback } from 'react';
-import { headingMatches } from '../../lib/noteUtils';
+import { headingLineIndex } from '../../lib/noteUtils';
 import { Note } from '../../types';
 import { CALLOUT_TONES } from './callouts';
 import { codeDecorations } from './codeDecorations';
 import { buildMinimalReplaceChange } from './contentSync';
-import { frontmatterEnd, hiddenFrontmatter } from './hiddenFrontmatter';
+import { hiddenFrontmatter } from './hiddenFrontmatter';
 import { hideTaskMarkers } from './hideTaskMarkers';
 import { inlineTitle, setInlineTitle } from './inlineTitle';
 import { landedLine, markLandedLine } from './landedLine';
@@ -51,94 +51,106 @@ function calloutTheme(isDark: boolean) {
   return rules;
 }
 
-const darkTheme = EditorView.theme({
-  '&': { height: '100%', backgroundColor: 'transparent', color: 'var(--text-primary, #F9F9F7)' },
-  '.cm-content': { caretColor: 'var(--text-primary, #F9F9F7)', fontFamily: 'inherit', fontSize: 'inherit', lineHeight: 'inherit', padding: '2rem 2rem 3.5rem 0.375rem' },
-  '.cm-focused': { outline: 'none !important' },
-  '&.cm-focused': { outline: 'none !important' },
-  // CodeMirror's base theme pins the scroller at 1.4, which .cm-content then
-  // inherits — without this the Line Height setting never reaches edit mode.
-  // The text sits 2rem in on each side, as in the reading view: 1.625rem here plus .cm-content's padding. The side
-  // padding stays inside .cm-content so a click there still lands in the editor, and the 0.375rem on its left keeps
-  // Properties rows (which hang that far left of the text) clear of the scroller's clip. The note rail's reserve (0
-  // while hidden) is right padding here, as in the reading view, so the scrollbar stays at the window edge.
-  '.cm-scroller': { overflow: 'auto', scrollbarGutter: 'stable', fontFamily: 'inherit', lineHeight: 'inherit', paddingLeft: '1.625rem', paddingRight: 'var(--noa-rail-reserve, 0px)' },
-  '.cm-line': { padding: '0' },
-  // Obsidian 1.14's heading scale, mirrored by `.prose h1…h6` in index.css so headings don't jump between edit and preview.
-  '.cm-lp-h1': { fontSize: '1.618em', lineHeight: '1.2' },
-  '.cm-lp-h2': { fontSize: '1.462em', lineHeight: '1.2' },
-  '.cm-lp-h3': { fontSize: '1.318em', lineHeight: '1.3' },
-  '.cm-lp-h4': { fontSize: '1.188em', lineHeight: '1.4' },
-  '.cm-lp-h5': { fontSize: '1.076em', lineHeight: '1.5' },
-  '.cm-lp-h6': { lineHeight: '1.5' },
-  '.cm-lp-heading': { paddingTop: '1rem' },
-  '.cm-code-line': { background: 'rgba(204,125,94,0.06)', borderLeft: '2px solid rgba(204,125,94,0.45)', color: 'var(--text-primary, #F9F9F7)' },
-  '.cm-inline-code': { background: 'rgba(204,125,94,0.10)', color: '#CC7D5E' },
-  '.cm-lp-table code': { background: 'rgba(204,125,94,0.10)', color: '#CC7D5E' },
-  '.cm-lp-table mark': { backgroundColor: 'rgba(204,125,94,0.25)', color: 'inherit', borderRadius: '2px', padding: '0 2px' },
-  // The ListMark's own highlight span sits inside the mark, so it is coloured too.
-  '.cm-lp-list-number, .cm-lp-list-number *': { color: '#F9F9F7' },
-  '.cm-lp-footnote-def, .cm-lp-comment': { color: 'rgba(249,249,247,0.6)' },
-  '.cm-lp-quote': { borderLeft: '2px solid #CC7D5E', paddingLeft: '1rem', color: 'rgba(249,249,247,0.72)' },
-  '.cm-lp-wikilink': { color: '#CC7D5E', textDecoration: 'underline' },
-  '.cm-lp-bullet': { display: 'inline-block', width: '1.4em', textAlign: 'center', color: '#F9F9F7' },
-  '.cm-lp-hr': { display: 'block', padding: '0.9em 0' },
-  '.cm-lp-hr::after': { content: "''", display: 'block', borderTop: '1px solid rgba(249,249,247,0.14)' },
-  '.cm-lp-checkbox': { display: 'inline-block', boxSizing: 'border-box', width: '0.95em', height: '0.95em', margin: '0 0.45em 0 0', border: '1.5px solid rgba(249,249,247,0.45)', borderRadius: '3px', verticalAlign: '-0.12em', cursor: 'pointer' },
-  '.cm-lp-checkbox-checked': { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#CC7D5E', borderColor: '#CC7D5E', color: 'var(--surface-page, #F9F9F7)' },
-  '.cm-lp-task-done': { textDecoration: 'line-through', opacity: '0.45' },
-  '.cm-lp-link': { color: '#CC7D5E', textDecoration: 'underline' },
-  '.cm-lp-highlight': { backgroundColor: 'rgba(204,125,94,0.25)', borderRadius: '2px', padding: '0 2px' },
-  '.cm-lp-footnote': { color: '#CC7D5E', fontSize: '0.75em', verticalAlign: 'super', fontWeight: 'var(--font-weight-content-bold)' },
-  ...calloutTheme(true),
-  '.cm-lp-image': { display: 'block', padding: '0.5em 0' },
-  '.cm-lp-image img': { display: 'block', maxWidth: '100%', height: 'auto', borderRadius: '4px' },
-  '.cm-lp-block': { display: 'block', padding: '0.6em 0', overflowX: 'auto' },
-  '.cm-lp-math-block': { textAlign: 'center' },
-  '.cm-lp-mermaid': { textAlign: 'center' },
-  '.cm-lp-table table': { borderCollapse: 'collapse', width: '100%' },
-  // The td holds the handles; its text sits in .cm-lp-cell, stretched to the row's height so a click anywhere in the
-  // cell opens it (Obsidian's tr height: 1px trick).
-  '.cm-lp-table tr': { height: '1px' },
-  '.cm-lp-table th, .cm-lp-table td': { border: '1px solid rgba(249,249,247,0.14)', padding: '0', position: 'relative', height: 'inherit', textAlign: 'left' },
-  '.cm-lp-cell': { padding: '0.3em 0.6em', height: '100%', boxSizing: 'border-box', outline: 'none' },
-  '.cm-lp-table-selected': { backgroundColor: 'rgba(204,125,94,0.12)' },
-  '.cm-lp-table-drop': { boxShadow: 'inset 0 0 0 2px #CC7D5E' },
-  // The padding holds the handles (top, left) and the add buttons (bottom, right), as Obsidian's 16px widget padding
-  // does; the negative margin keeps the table as wide as the text column.
-  // Focused while a row or column is selected (for its keys); the selection tint is the only highlight.
-  // Line wrapping's `overflow-wrap: anywhere` would let every cell shrink to one character, squeezing columns; Obsidian
-  // resets the same three properties on its table widget.
-  '.cm-lp-table': { padding: '1rem', margin: '0 -1rem', outline: 'none', whiteSpace: 'normal', overflowWrap: 'normal', wordBreak: 'normal' },
-  '.cm-lp-table-handle': { position: 'absolute', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '4px', color: 'var(--noa-tex-bracket)', opacity: '0', cursor: 'grab', userSelect: 'none' },
-  '.cm-lp-table-handle:hover': { opacity: '1' },
-  '.cm-lp-table-handle-active': { opacity: '1', backgroundColor: '#CC7D5E', color: '#FFFFFF' },
-  '.cm-lp-table-row-handle': { top: '0', right: '100%', width: 'calc(1rem - 2px)', height: '100%' },
-  '.cm-lp-table-column-handle': { bottom: '100%', left: '0', width: '100%', height: 'calc(1rem - 2px)' },
-  // As wide as the table when it overflows the column, so the add buttons stay on its edges (Obsidian's fit-content
-  // .table-wrapper); never narrower than the column, so a short table still spans it.
-  '.cm-lp-table-inner': { position: 'relative', width: 'fit-content', minWidth: '100%' },
-  '.cm-lp-table-btn': { position: 'absolute', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', border: '1px solid rgba(249,249,247,0.14)', color: 'var(--noa-tex-bracket)', opacity: '0', transition: 'opacity 0s 0.1s', cursor: 'pointer', userSelect: 'none' },
-  '.cm-lp-table-btn:hover': { opacity: '1' },
-  '.cm-lp-table-add-row': { top: '100%', left: '0', width: '100%', height: '1rem', borderTop: 'none' },
-  '.cm-lp-table-add-column': { top: '0', left: '100%', width: '1rem', height: '100%', borderLeft: 'none' },
-  // Headers stay on one line, as in the Reading view's table (PreviewPane), so both size the columns alike.
-  '.cm-lp-table th': { fontWeight: 'var(--font-weight-content-bold)', whiteSpace: 'nowrap' },
-  '.cm-lp-fold': { color: 'rgba(249,249,247,0.45)', cursor: 'pointer', opacity: '0', userSelect: 'none' },
-  '.cm-lp-fold-closed': { opacity: '1' },
-  '.cm-gutterElement:hover .cm-lp-fold': { opacity: '1' },
-  '.cm-cursor': { borderLeftColor: 'var(--text-primary, #F9F9F7)' },
-  '.cm-selectionBackground': { backgroundColor: 'rgba(204,125,94,0.25)' },
-  '&.cm-focused .cm-selectionBackground': { backgroundColor: 'rgba(204,125,94,0.38)' },
-  '.cm-activeLine': { backgroundColor: 'rgba(249,249,247,0.03)' },
-  // CodeMirror pins the gutter with an inline position: sticky, so it stays in the flex flow; the negative margin
-  // hangs it in the scroller's left inset instead of pushing the text column right. A sticky inset of 0 would
-  // clamp it back inside that inset (sticky honours scroller padding), and lines wrap, so there's nothing to pin.
-  '.cm-gutters': { width: '1.25rem', marginInlineStart: '-1.25rem', insetInlineStart: 'auto', backgroundColor: 'transparent', border: 'none' },
-  '.cm-placeholder': { color: 'rgba(249,249,247,0.28)' },
-}, { dark: true });
+const editorTheme = (dark: boolean) => {
+  const ink = dark ? 'var(--text-primary, #F9F9F7)' : '#2D2D2B';
+  const textInk = dark ? '#F9F9F7' : '#2D2D2B';
+  const hairline = dark ? 'rgba(249,249,247,0.14)' : '#2D2D2B24';
+  const faint = dark ? 'rgba(249,249,247,0.45)' : '#2D2D2B73';
+  return EditorView.theme({
+    '&': { height: '100%', backgroundColor: 'transparent', color: ink },
+    '.cm-content': { caretColor: ink, fontFamily: 'inherit', fontSize: 'inherit', lineHeight: 'inherit', padding: '2rem 2rem 3.5rem 0.375rem' },
+    '.cm-focused': { outline: 'none !important' },
+    '&.cm-focused': { outline: 'none !important' },
+    // CodeMirror's base theme pins the scroller at 1.4, which .cm-content then
+    // inherits — without this the Line Height setting never reaches edit mode.
+    // The text sits 2rem in on each side, as in the reading view: 1.625rem here plus .cm-content's padding. The side
+    // padding stays inside .cm-content so a click there still lands in the editor, and the 0.375rem on its left keeps
+    // Properties rows (which hang that far left of the text) clear of the scroller's clip. The note rail's reserve (0
+    // while hidden) is right padding here, as in the reading view, so the scrollbar stays at the window edge.
+    '.cm-scroller': { overflow: 'auto', scrollbarGutter: 'stable', fontFamily: 'inherit', lineHeight: 'inherit', paddingLeft: '1.625rem', paddingRight: 'var(--noa-rail-reserve, 0px)' },
+    '.cm-line': { padding: '0' },
+    // Obsidian 1.14's heading scale, mirrored by `.prose h1…h6` in index.css so headings don't jump between edit and preview.
+    '.cm-lp-h1': { fontSize: '1.618em', lineHeight: '1.2' },
+    '.cm-lp-h2': { fontSize: '1.462em', lineHeight: '1.2' },
+    '.cm-lp-h3': { fontSize: '1.318em', lineHeight: '1.3' },
+    '.cm-lp-h4': { fontSize: '1.188em', lineHeight: '1.4' },
+    '.cm-lp-h5': { fontSize: '1.076em', lineHeight: '1.5' },
+    '.cm-lp-h6': { lineHeight: '1.5' },
+    '.cm-lp-heading': { paddingTop: '1rem' },
+    '.cm-code-line': { background: dark ? 'rgba(204,125,94,0.06)' : 'rgba(204,125,94,0.09)', borderLeft: dark ? '2px solid rgba(204,125,94,0.45)' : '2px solid rgba(204,125,94,0.6)', color: ink },
+    '.cm-inline-code': { background: dark ? 'rgba(204,125,94,0.10)' : 'rgba(204,125,94,0.14)', color: '#CC7D5E' },
+    '.cm-lp-table code': { background: dark ? 'rgba(204,125,94,0.10)' : 'rgba(204,125,94,0.14)', color: '#CC7D5E' },
+    '.cm-lp-table mark': { backgroundColor: 'rgba(204,125,94,0.25)', color: 'inherit', borderRadius: '2px', padding: '0 2px' },
+    // The ListMark's own highlight span sits inside the mark, so it is coloured too.
+    '.cm-lp-list-number, .cm-lp-list-number *': { color: textInk },
+    '.cm-lp-footnote-def, .cm-lp-comment': { color: dark ? 'rgba(249,249,247,0.6)' : '#2D2D2B99' },
+    '.cm-lp-quote': { borderLeft: '2px solid #CC7D5E', paddingLeft: '1rem', color: dark ? 'rgba(249,249,247,0.72)' : 'rgba(45,45,43,0.75)' },
+    '.cm-lp-wikilink': { color: '#CC7D5E', textDecoration: 'underline' },
+    '.cm-lp-bullet': { display: 'inline-block', width: '1.4em', textAlign: 'center', color: textInk },
+    // A list line's hanging indent is inherited, and would shift what is inside these.
+    '.cm-lp-bullet, .cm-lp-checkbox, .cm-lp-image': { textIndent: '0' },
+    '.cm-lp-hr': { display: 'block', padding: '0.9em 0' },
+    '.cm-lp-hr::after': { content: "''", display: 'block', borderTop: `1px solid ${hairline}` },
+    '.cm-lp-checkbox': { display: 'inline-block', boxSizing: 'border-box', width: '0.95em', height: '0.95em', margin: '0 0.45em 0 0', border: `1.5px solid ${faint}`, borderRadius: '3px', verticalAlign: '-0.12em', cursor: 'pointer' },
+    '.cm-lp-checkbox-checked': { backgroundColor: '#CC7D5E', borderColor: '#CC7D5E', color: 'var(--surface-page, #F9F9F7)' },
+    // Block, not a flex child: with a line of its own inside, a ticked box would sit lower than an empty one.
+    '.cm-lp-checkbox svg': { display: 'block', width: '70%', height: '100%', margin: '0 auto' },
+    '.cm-lp-task-done': { textDecoration: 'line-through', opacity: '0.45' },
+    '.cm-lp-link': { color: '#CC7D5E', textDecoration: 'underline' },
+    '.cm-lp-highlight': { backgroundColor: 'rgba(204,125,94,0.25)', borderRadius: '2px', padding: '0 2px' },
+    '.cm-lp-footnote': { color: '#CC7D5E', fontSize: '0.75em', verticalAlign: 'super', fontWeight: 'var(--font-weight-content-bold)' },
+    ...calloutTheme(dark),
+    '.cm-lp-image': { display: 'block', padding: '0.5em 0' },
+    '.cm-lp-image img': { display: 'block', maxWidth: '100%', height: 'auto', borderRadius: '4px' },
+    '.cm-lp-block': { display: 'block', padding: '0.6em 0', overflowX: 'auto' },
+    '.cm-lp-math-block': { textAlign: 'center' },
+    '.cm-lp-mermaid': { textAlign: 'center' },
+    '.cm-lp-table table': { borderCollapse: 'collapse', width: '100%' },
+    // The td holds the handles; its text sits in .cm-lp-cell, stretched to the row's height so a click anywhere in the
+    // cell opens it (Obsidian's tr height: 1px trick).
+    '.cm-lp-table tr': { height: '1px' },
+    '.cm-lp-table th, .cm-lp-table td': { border: `1px solid ${hairline}`, padding: '0', position: 'relative', height: 'inherit', textAlign: 'left' },
+    '.cm-lp-cell': { padding: '0.3em 0.6em', height: '100%', boxSizing: 'border-box', outline: 'none' },
+    '.cm-lp-table-selected': { backgroundColor: 'rgba(204,125,94,0.12)' },
+    '.cm-lp-table-drop': { boxShadow: 'inset 0 0 0 2px #CC7D5E' },
+    // The padding holds the handles (top, left) and the add buttons (bottom, right), as Obsidian's 16px widget padding
+    // does; the negative margin keeps the table as wide as the text column.
+    // Focused while a row or column is selected (for its keys); the selection tint is the only highlight.
+    // Line wrapping's `overflow-wrap: anywhere` would let every cell shrink to one character, squeezing columns; Obsidian
+    // resets the same three properties on its table widget.
+    '.cm-lp-table': { padding: '1rem', margin: '0 -1rem', outline: 'none', whiteSpace: 'normal', overflowWrap: 'normal', wordBreak: 'normal' },
+    '.cm-lp-table-handle': { position: 'absolute', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '4px', color: 'var(--noa-tex-bracket)', opacity: '0', cursor: 'grab', userSelect: 'none' },
+    '.cm-lp-table-handle:hover': { opacity: '1' },
+    '.cm-lp-table-handle-active': { opacity: '1', backgroundColor: '#CC7D5E', color: '#FFFFFF' },
+    '.cm-lp-table-row-handle': { top: '0', right: '100%', width: 'calc(1rem - 2px)', height: '100%' },
+    '.cm-lp-table-column-handle': { bottom: '100%', left: '0', width: '100%', height: 'calc(1rem - 2px)' },
+    // As wide as the table when it overflows the column, so the add buttons stay on its edges (Obsidian's fit-content
+    // .table-wrapper); never narrower than the column, so a short table still spans it.
+    '.cm-lp-table-inner': { position: 'relative', width: 'fit-content', minWidth: '100%' },
+    '.cm-lp-table-btn': { position: 'absolute', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', border: `1px solid ${hairline}`, color: 'var(--noa-tex-bracket)', opacity: '0', transition: 'opacity 0s 0.1s', cursor: 'pointer', userSelect: 'none' },
+    '.cm-lp-table-btn:hover': { opacity: '1' },
+    '.cm-lp-table-add-row': { top: '100%', left: '0', width: '100%', height: '1rem', borderTop: 'none' },
+    '.cm-lp-table-add-column': { top: '0', left: '100%', width: '1rem', height: '100%', borderLeft: 'none' },
+    // Headers stay on one line, as in the Reading view's table (PreviewPane), so both size the columns alike.
+    '.cm-lp-table th': { fontWeight: 'var(--font-weight-content-bold)', whiteSpace: 'nowrap' },
+    '.cm-lp-fold': { color: faint, cursor: 'pointer', opacity: '0', userSelect: 'none' },
+    '.cm-lp-fold-closed': { opacity: '1' },
+    '.cm-gutterElement:hover .cm-lp-fold': { opacity: '1' },
+    '.cm-cursor': { borderLeftColor: ink },
+    '.cm-selectionBackground': { backgroundColor: dark ? 'rgba(204,125,94,0.25)' : '#CC7D5E40' },
+    '&.cm-focused .cm-selectionBackground': { backgroundColor: dark ? 'rgba(204,125,94,0.38)' : '#CC7D5E60' },
+    '.cm-activeLine': { backgroundColor: dark ? 'rgba(249,249,247,0.03)' : 'transparent' },
+    // CodeMirror pins the gutter with an inline position: sticky, so it stays in the flex flow; the negative margin
+    // hangs it in the scroller's left inset instead of pushing the text column right. A sticky inset of 0 would
+    // clamp it back inside that inset (sticky honours scroller padding), and lines wrap, so there's nothing to pin.
+    '.cm-gutters': { width: '1.25rem', marginInlineStart: '-1.25rem', insetInlineStart: 'auto', backgroundColor: 'transparent', border: 'none' },
+    '.cm-placeholder': { color: dark ? 'rgba(249,249,247,0.28)' : '#2D2D2B50' },
+  }, { dark });
+};
+const darkTheme = editorTheme(true);
+const lightTheme = editorTheme(false);
 
-const darkMarkdownHighlightStyle = HighlightStyle.define([
+const highlightStyle = (dark: boolean) => HighlightStyle.define([
   // Heading sizes are line classes (.cm-lp-h1…h6 in the editor theme); these only set the weight (--noa-h1-weight… in index.css).
   { tag: tags.heading1, fontWeight: 'var(--noa-h1-weight)' },
   { tag: tags.heading2, fontWeight: 'var(--noa-h2-weight)' },
@@ -152,110 +164,10 @@ const darkMarkdownHighlightStyle = HighlightStyle.define([
   { tag: tags.link, color: '#CC7D5E', textDecoration: 'underline' },
   // Dimmed as `del` is in the Reading view (PreviewPane).
   { tag: tags.strikethrough, textDecoration: 'line-through', opacity: '0.55' },
-  { tag: [tags.processingInstruction, tags.meta], color: 'rgba(249,249,247,0.32)', fontFamily: 'inherit' },
+  { tag: [tags.processingInstruction, tags.meta], color: dark ? 'rgba(249,249,247,0.32)' : '#2D2D2B40', fontFamily: 'inherit' },
 ]);
-
-const lightTheme = EditorView.theme({
-  '&': { height: '100%', backgroundColor: 'transparent', color: '#2D2D2B' },
-  '.cm-content': { caretColor: '#2D2D2B', fontFamily: 'inherit', fontSize: 'inherit', lineHeight: 'inherit', padding: '2rem 2rem 3.5rem 0.375rem' },
-  '.cm-focused': { outline: 'none !important' },
-  '&.cm-focused': { outline: 'none !important' },
-  // The text sits 2rem in on each side, as in the reading view: 1.625rem here plus .cm-content's padding. The side
-  // padding stays inside .cm-content so a click there still lands in the editor, and the 0.375rem on its left keeps
-  // Properties rows (which hang that far left of the text) clear of the scroller's clip. The note rail's reserve (0
-  // while hidden) is right padding here, as in the reading view, so the scrollbar stays at the window edge.
-  '.cm-scroller': { overflow: 'auto', scrollbarGutter: 'stable', fontFamily: 'inherit', lineHeight: 'inherit', paddingLeft: '1.625rem', paddingRight: 'var(--noa-rail-reserve, 0px)' },
-  '.cm-line': { padding: '0' },
-  // Obsidian 1.14's heading scale, mirrored by `.prose h1…h6` in index.css so headings don't jump between edit and preview.
-  '.cm-lp-h1': { fontSize: '1.618em', lineHeight: '1.2' },
-  '.cm-lp-h2': { fontSize: '1.462em', lineHeight: '1.2' },
-  '.cm-lp-h3': { fontSize: '1.318em', lineHeight: '1.3' },
-  '.cm-lp-h4': { fontSize: '1.188em', lineHeight: '1.4' },
-  '.cm-lp-h5': { fontSize: '1.076em', lineHeight: '1.5' },
-  '.cm-lp-h6': { lineHeight: '1.5' },
-  '.cm-lp-heading': { paddingTop: '1rem' },
-  '.cm-code-line': { background: 'rgba(204,125,94,0.09)', borderLeft: '2px solid rgba(204,125,94,0.6)', color: '#2D2D2B' },
-  '.cm-inline-code': { background: 'rgba(204,125,94,0.14)', color: '#CC7D5E' },
-  '.cm-lp-table code': { background: 'rgba(204,125,94,0.14)', color: '#CC7D5E' },
-  '.cm-lp-table mark': { backgroundColor: 'rgba(204,125,94,0.25)', color: 'inherit', borderRadius: '2px', padding: '0 2px' },
-  // The ListMark's own highlight span sits inside the mark, so it is coloured too.
-  '.cm-lp-list-number, .cm-lp-list-number *': { color: '#2D2D2B' },
-  '.cm-lp-footnote-def, .cm-lp-comment': { color: '#2D2D2B99' },
-  '.cm-lp-quote': { borderLeft: '2px solid #CC7D5E', paddingLeft: '1rem', color: 'rgba(45,45,43,0.75)' },
-  '.cm-lp-wikilink': { color: '#CC7D5E', textDecoration: 'underline' },
-  '.cm-lp-bullet': { display: 'inline-block', width: '1.4em', textAlign: 'center', color: '#2D2D2B' },
-  '.cm-lp-hr': { display: 'block', padding: '0.9em 0' },
-  '.cm-lp-hr::after': { content: "''", display: 'block', borderTop: '1px solid #2D2D2B24' },
-  '.cm-lp-checkbox': { display: 'inline-block', boxSizing: 'border-box', width: '0.95em', height: '0.95em', margin: '0 0.45em 0 0', border: '1.5px solid #2D2D2B73', borderRadius: '3px', verticalAlign: '-0.12em', cursor: 'pointer' },
-  '.cm-lp-checkbox-checked': { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#CC7D5E', borderColor: '#CC7D5E', color: 'var(--surface-page, #F9F9F7)' },
-  '.cm-lp-task-done': { textDecoration: 'line-through', opacity: '0.45' },
-  '.cm-lp-link': { color: '#CC7D5E', textDecoration: 'underline' },
-  '.cm-lp-highlight': { backgroundColor: 'rgba(204,125,94,0.25)', borderRadius: '2px', padding: '0 2px' },
-  '.cm-lp-footnote': { color: '#CC7D5E', fontSize: '0.75em', verticalAlign: 'super', fontWeight: 'var(--font-weight-content-bold)' },
-  ...calloutTheme(false),
-  '.cm-lp-image': { display: 'block', padding: '0.5em 0' },
-  '.cm-lp-image img': { display: 'block', maxWidth: '100%', height: 'auto', borderRadius: '4px' },
-  '.cm-lp-block': { display: 'block', padding: '0.6em 0', overflowX: 'auto' },
-  '.cm-lp-math-block': { textAlign: 'center' },
-  '.cm-lp-mermaid': { textAlign: 'center' },
-  '.cm-lp-table table': { borderCollapse: 'collapse', width: '100%' },
-  // The td holds the handles; its text sits in .cm-lp-cell, stretched to the row's height so a click anywhere in the
-  // cell opens it (Obsidian's tr height: 1px trick).
-  '.cm-lp-table tr': { height: '1px' },
-  '.cm-lp-table th, .cm-lp-table td': { border: '1px solid #2D2D2B24', padding: '0', position: 'relative', height: 'inherit', textAlign: 'left' },
-  '.cm-lp-cell': { padding: '0.3em 0.6em', height: '100%', boxSizing: 'border-box', outline: 'none' },
-  '.cm-lp-table-selected': { backgroundColor: 'rgba(204,125,94,0.12)' },
-  '.cm-lp-table-drop': { boxShadow: 'inset 0 0 0 2px #CC7D5E' },
-  // The padding holds the handles (top, left) and the add buttons (bottom, right), as Obsidian's 16px widget padding
-  // does; the negative margin keeps the table as wide as the text column.
-  // Focused while a row or column is selected (for its keys); the selection tint is the only highlight.
-  // Line wrapping's `overflow-wrap: anywhere` would let every cell shrink to one character, squeezing columns; Obsidian
-  // resets the same three properties on its table widget.
-  '.cm-lp-table': { padding: '1rem', margin: '0 -1rem', outline: 'none', whiteSpace: 'normal', overflowWrap: 'normal', wordBreak: 'normal' },
-  '.cm-lp-table-handle': { position: 'absolute', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '4px', color: 'var(--noa-tex-bracket)', opacity: '0', cursor: 'grab', userSelect: 'none' },
-  '.cm-lp-table-handle:hover': { opacity: '1' },
-  '.cm-lp-table-handle-active': { opacity: '1', backgroundColor: '#CC7D5E', color: '#FFFFFF' },
-  '.cm-lp-table-row-handle': { top: '0', right: '100%', width: 'calc(1rem - 2px)', height: '100%' },
-  '.cm-lp-table-column-handle': { bottom: '100%', left: '0', width: '100%', height: 'calc(1rem - 2px)' },
-  // As wide as the table when it overflows the column, so the add buttons stay on its edges (Obsidian's fit-content
-  // .table-wrapper); never narrower than the column, so a short table still spans it.
-  '.cm-lp-table-inner': { position: 'relative', width: 'fit-content', minWidth: '100%' },
-  '.cm-lp-table-btn': { position: 'absolute', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', border: '1px solid #2D2D2B24', color: 'var(--noa-tex-bracket)', opacity: '0', transition: 'opacity 0s 0.1s', cursor: 'pointer', userSelect: 'none' },
-  '.cm-lp-table-btn:hover': { opacity: '1' },
-  '.cm-lp-table-add-row': { top: '100%', left: '0', width: '100%', height: '1rem', borderTop: 'none' },
-  '.cm-lp-table-add-column': { top: '0', left: '100%', width: '1rem', height: '100%', borderLeft: 'none' },
-  // Headers stay on one line, as in the Reading view's table (PreviewPane), so both size the columns alike.
-  '.cm-lp-table th': { fontWeight: 'var(--font-weight-content-bold)', whiteSpace: 'nowrap' },
-  '.cm-lp-fold': { color: '#2D2D2B73', cursor: 'pointer', opacity: '0', userSelect: 'none' },
-  '.cm-lp-fold-closed': { opacity: '1' },
-  '.cm-gutterElement:hover .cm-lp-fold': { opacity: '1' },
-  '.cm-cursor': { borderLeftColor: '#2D2D2B' },
-  '.cm-selectionBackground': { backgroundColor: '#CC7D5E40' },
-  '&.cm-focused .cm-selectionBackground': { backgroundColor: '#CC7D5E60' },
-  '.cm-activeLine': { backgroundColor: 'transparent' },
-  // CodeMirror pins the gutter with an inline position: sticky, so it stays in the flex flow; the negative margin
-  // hangs it in the scroller's left inset instead of pushing the text column right. A sticky inset of 0 would
-  // clamp it back inside that inset (sticky honours scroller padding), and lines wrap, so there's nothing to pin.
-  '.cm-gutters': { width: '1.25rem', marginInlineStart: '-1.25rem', insetInlineStart: 'auto', backgroundColor: 'transparent', border: 'none' },
-  '.cm-placeholder': { color: '#2D2D2B50' },
-});
-
-const markdownHighlightStyle = HighlightStyle.define([
-  // Heading sizes are line classes (.cm-lp-h1…h6 in the editor theme); these only set the weight (--noa-h1-weight… in index.css).
-  { tag: tags.heading1, fontWeight: 'var(--noa-h1-weight)' },
-  { tag: tags.heading2, fontWeight: 'var(--noa-h2-weight)' },
-  { tag: tags.heading3, fontWeight: 'var(--noa-h3-weight)' },
-  { tag: tags.heading4, fontWeight: 'var(--noa-h4-weight)' },
-  { tag: tags.heading5, fontWeight: 'var(--noa-h5-weight)' },
-  { tag: tags.heading6, fontWeight: 'var(--noa-h6-weight)' },
-  // Matches `.prose strong` in index.css.
-  { tag: tags.strong, fontWeight: 'var(--font-weight-content-bold)' },
-  { tag: tags.emphasis, fontStyle: 'italic' },
-  { tag: tags.link, color: '#CC7D5E', textDecoration: 'underline' },
-  // Dimmed as `del` is in the Reading view (PreviewPane).
-  { tag: tags.strikethrough, textDecoration: 'line-through', opacity: '0.55' },
-  { tag: [tags.processingInstruction, tags.meta], color: '#2D2D2B40', fontFamily: 'inherit' },
-]);
+const darkMarkdownHighlightStyle = highlightStyle(true);
+const markdownHighlightStyle = highlightStyle(false);
 
 // Caps the text column to a reading width. Padding stays in the base theme's .cm-content shorthand so
 // this compartment's ordering can't clobber it; the cap adds that side padding back (0.375rem + 2rem) so the
@@ -268,6 +180,17 @@ const buildReadOnlyExtensions = (readOnly: boolean) => [
   EditorState.readOnly.of(readOnly),
   EditorView.editable.of(!readOnly),
 ];
+
+// Where a menu opened at the cursor goes, in the pane's coordinates, kept inside its right and bottom edges.
+function menuPosition(view: EditorView, cursor: number, pane: HTMLElement | null): { x: number; y: number } {
+  const coords = view.coordsAtPos(cursor);
+  if (!coords || !pane) return { x: 32, y: 32 };
+  const rect = pane.getBoundingClientRect();
+  return {
+    x: Math.max(0, Math.min(coords.left - rect.left, rect.width - 270)),
+    y: Math.min(coords.bottom - rect.top + 4, rect.height - 200),
+  };
+}
 
 interface UseCodeMirrorOptions {
   containerRef: React.RefObject<HTMLDivElement | null>;
@@ -344,17 +267,10 @@ export function useCodeMirror({
   const jumpToHeading = useCallback((anchor: string) => {
     const view = editorViewRef.current;
     if (!view) return;
-    let target = -1;
-    // Frontmatter lines (a YAML "# comment") are not headings, as in headingLineIndex.
-    const bodyStart = frontmatterEnd(view.state) ?? 0;
-    syntaxTree(view.state).iterate({
-      enter: (node) => {
-        if (target >= 0 || node.from < bodyStart || !node.name.startsWith('ATXHeading')) return;
-        const line = view.state.doc.lineAt(node.from);
-        if (headingMatches(line.text.replace(/^#+\s*/, '').replace(/\s+#+\s*$/, ''), anchor)) target = line.from;
-      },
-    });
-    if (target < 0) return;
+    // From the text, not the syntax tree, which may not have reached the end of a long note.
+    const lineIndex = headingLineIndex(view.state.doc.toString(), anchor);
+    if (lineIndex === null) return;
+    const target = view.state.doc.line(lineIndex + 1).from;
     view.dispatch({ selection: { anchor: target }, scrollIntoView: true });
     view.focus();
   }, []);
@@ -378,37 +294,19 @@ export function useCodeMirror({
         if (!isRemoteSync && !update.view.composing) {
           onUpdateRef.current(content);
 
+          // `[[` and `/` open their menus on the line being typed; neither reaches back over a line break.
           const cursor = update.state.selection.main.head;
-          const textBefore = content.slice(0, cursor);
-          const mentionMatch = textBefore.match(/\[\[([^\]]*)$/);
-          const slashMatch = textBefore.match(/(^|\n)(\/\w*)$/);
-          if (mentionMatch) {
-            const coords = update.view.coordsAtPos(cursor);
-            const pane = editPaneRef.current;
-            let x = 32, y = 32;
-            if (coords && pane) {
-              const rect = pane.getBoundingClientRect();
-              x = Math.max(0, Math.min(coords.left - rect.left, rect.width - 270));
-              y = Math.min(coords.bottom - rect.top + 4, rect.height - 200);
-            }
-            onMentionTriggerRef.current({ query: mentionMatch[1].toLowerCase(), index: mentionMatch.index!, x, y });
-            onSlashTriggerRef.current(null);
-          } else if (slashMatch) {
-            const slashStart = textBefore.lastIndexOf('/');
-            const coords = update.view.coordsAtPos(cursor);
-            const pane = editPaneRef.current;
-            let x = 32, y = 32;
-            if (coords && pane) {
-              const rect = pane.getBoundingClientRect();
-              x = Math.max(0, Math.min(coords.left - rect.left, rect.width - 270));
-              y = Math.min(coords.bottom - rect.top + 4, rect.height - 200);
-            }
-            onSlashTriggerRef.current({ query: slashMatch[2].slice(1).toLowerCase(), index: slashStart, x, y });
-            onMentionTriggerRef.current(null);
-          } else {
-            onMentionTriggerRef.current(null);
-            onSlashTriggerRef.current(null);
-          }
+          const line = update.state.doc.lineAt(cursor);
+          const textBefore = line.text.slice(0, cursor - line.from);
+          const mention = /\[\[([^\]]*)$/.exec(textBefore);
+          const slash = mention ? null : /^\/(\w*)$/.exec(textBefore);
+          const trigger = (match: RegExpExecArray | null) => match && {
+            query: match[1].toLowerCase(),
+            index: line.from + match.index,
+            ...menuPosition(update.view, cursor, editPaneRef.current),
+          };
+          onMentionTriggerRef.current(trigger(mention));
+          onSlashTriggerRef.current(trigger(slash));
         }
       }
       savedCursorRef.current = update.state.selection.main.head;

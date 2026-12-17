@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useOutsidePointerDown } from '../../hooks/useOutsidePointerDown';
 import { TocPanel } from './TocPanel';
 import { Eye, Edit2, MoreHorizontal, Outline } from '@/src/lib/icons';
 
@@ -39,25 +40,19 @@ export function EditorActions({
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const outlineRef = useRef<HTMLDivElement>(null);
+  useOutsidePointerDown(menuOpen, (target) => menuRef.current?.contains(target), () => setMenuOpen(false));
+  useOutsidePointerDown(isTocOpen, (target) => outlineRef.current?.contains(target), onCloseToc);
 
   useEffect(() => {
     if (!menuOpen && !isTocOpen) return;
-    const onPointerDown = (e: MouseEvent) => {
-      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
-      if (!outlineRef.current?.contains(e.target as Node)) onCloseToc();
-    };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setMenuOpen(false);
         onCloseToc();
       }
     };
-    document.addEventListener('mousedown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
+    return () => document.removeEventListener('keydown', onKeyDown);
   }, [menuOpen, isTocOpen, onCloseToc]);
 
   const nextViewMode = viewMode === 'edit' ? 'preview' : 'edit';

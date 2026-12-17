@@ -462,6 +462,31 @@ describe('useNotes snapshots', () => {
     expect(snapshot.content).toBe('Body');
   });
 
+  it('saves typing that never pauses, every couple of seconds', async () => {
+    vi.resetModules();
+    const storageMock = baseStorageMock();
+    storageMock.getNotes.mockResolvedValue([makeNote()]);
+    const harness = createEffectHarness();
+    vi.doMock('react', () => harness.react);
+    vi.doMock('../../src/lib/storage', () => ({ storage: storageMock }));
+    const { useNotes } = await import('../../src/hooks/useNotes');
+    useNotes();
+    await vi.advanceTimersByTimeAsync(0);
+    harness.resetRender();
+    const api = useNotes();
+
+    for (let typed = 1; typed <= 50; typed += 1) {
+      api.handleUpdateNote('n1', 'x'.repeat(typed));
+      await vi.advanceTimersByTimeAsync(200);
+    }
+
+    // Ten seconds of typing with 200ms between keys: at most 2s of it is ever unsaved, without a write per key.
+    const saves = storageMock.saveNote.mock.calls as unknown as Array<[{ content: string }]>;
+    expect(saves.length).toBeGreaterThanOrEqual(4);
+    expect(saves.length).toBeLessThanOrEqual(6);
+    expect(saves.at(-1)![0].content.length).toBeGreaterThanOrEqual(40);
+  });
+
   it('keeps a newer snapshot timer tracked when an older snapshot write finishes', async () => {
     vi.resetModules();
     const storageMock = baseStorageMock();

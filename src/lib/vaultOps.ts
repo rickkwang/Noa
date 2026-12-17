@@ -108,8 +108,9 @@ export function wouldBreakVaultLinks(
   const nextVaultNotes = nextNotes.filter((note) => note.origin === 'vault');
   const before = buildLinkIndex(vaultNotes, folders.filter((folder) => folder.origin === 'vault'));
   const after = buildLinkIndex(nextVaultNotes, nextFolders.filter((folder) => folder.origin === 'vault'));
+  const nextById = new Map(nextVaultNotes.map((note) => [note.id, note]));
   return vaultNotes.some((note) => {
-    const next = nextVaultNotes.find((item) => item.id === note.id);
+    const next = nextById.get(note.id);
     if (!next) return false;
     return extractLinks(note.content).some((link) => {
       const target = resolveLinkTarget(link, before, note.folder);

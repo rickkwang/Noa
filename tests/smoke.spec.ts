@@ -1871,6 +1871,8 @@ test('connecting a vault makes it the only workspace and disconnecting restores 
   await expect.poll(openTabCount).toBe(tabCountBefore);
 
   await page.getByLabel('Workspace').getByRole('button', { name: 'Disconnect', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await tree.getByText('Getting Started', { exact: true }).click();
   await expect(tree.getByText('New Note', { exact: true })).toBeVisible();
   await expect(tree.getByText('Only', { exact: true })).toHaveCount(0);
   await expect.poll(openTabCount).toBe(tabCountBefore);

@@ -269,7 +269,9 @@ function decodeAnchor(raw: string): string {
 }
 
 const REMARK_PLUGINS: MarkdownOptions['remarkPlugins'] = [remarkGfm, remarkBr, remarkEmptyTask, remarkBreaks, remarkMath, remarkEmoji, remarkMark, remarkTag];
-const REHYPE_PLUGINS: MarkdownOptions['rehypePlugins'] = [rehypeHighlight, [rehypeKatex, { throwOnError: false, errorColor: '#CC7D5E' }]];
+// Created once: each call registers every language again, and a long note renders in many chunks.
+const highlightCode = rehypeHighlight();
+const REHYPE_PLUGINS: MarkdownOptions['rehypePlugins'] = [() => highlightCode, [rehypeKatex, { throwOnError: false, errorColor: '#CC7D5E' }]];
 
 // Only top-level blocks map to source lines; embedded notes have their own source.
 type SourceLines = { start: number; end: number }[];

@@ -1344,7 +1344,7 @@ export default function App() {
           style={{ ['--noa-rail-reserve' as string]: showNoteRail ? `${NOTE_RAIL_RESERVE_PX}px` : '0px' } as React.CSSProperties}
         >
         <ErrorBoundary>
-          <Suspense fallback={<div className="flex-1 flex items-center justify-center text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_60%,transparent)] text-sm">Loading editor…</div>}>
+          <Suspense fallback={<div className="flex-1" />}>
             {activeNoteId ? (
               <Editor
                 note={activeNote}
@@ -1382,8 +1382,6 @@ export default function App() {
                 onFocusRequestHandled={handleEditorFocusRequestHandled}
               />
             ) : (
-              // Its own boundary: the editor's "Loading editor…" fallback
-              // would flash for a pane that has no editor in it.
               <Suspense fallback={<div className="flex-1" />}>
                 {isDataReady ? (
                   <EmptyState

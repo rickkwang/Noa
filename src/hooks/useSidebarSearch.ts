@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef, useDeferredValue, useCallback } from 'react';
-import { SearchEngine, SearchResult } from '../core/search';
-import { Note, Folder } from '../types';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { SearchEngine, type SearchResult } from '../core/search';
+import type { Folder, Note } from '../types';
 
 interface UseSidebarSearchOptions {
   notes: Note[];
@@ -10,90 +10,35 @@ interface UseSidebarSearchOptions {
   fuzzySearch: boolean;
 }
 
+// Edits made while results are on screen refresh them once typing pauses.
+const EDIT_SETTLE_MS = 250;
+
+/** Results for the sidebar's list, or null until the first query has been searched. */
 export function useSidebarSearch({
   notes,
   folders,
   searchQuery,
   caseSensitive,
   fuzzySearch,
-}: UseSidebarSearchOptions): SearchResult[] {
-  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
-  const deferredSearchQuery = useDeferredValue(searchQuery);
-  const searchEngineRef = useRef<SearchEngine | null>(null);
-  const indexStaleRef = useRef(true);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const deferredSearchQueryRef = useRef(deferredSearchQuery);
-  deferredSearchQueryRef.current = deferredSearchQuery;
-  const searchQueryRef = useRef(searchQuery);
-  searchQueryRef.current = searchQuery;
+}: UseSidebarSearchOptions): SearchResult[] | null {
+  const deferredQuery = useDeferredValue(searchQuery);
+  const query = searchQuery ? deferredQuery : '';
+  const isSearching = query !== '';
 
-  // The Fuse index is expensive: build it only while a search is running, never while typing in the editor.
-  const inputsRef = useRef({ notes, folders, caseSensitive, fuzzySearch });
-  inputsRef.current = { notes, folders, caseSensitive, fuzzySearch };
-
-  const ensureFreshIndex = useCallback(() => {
-    if (searchEngineRef.current && !indexStaleRef.current) return;
-    const latest = inputsRef.current;
-    if (!searchEngineRef.current) {
-      searchEngineRef.current = new SearchEngine(latest.notes, latest.caseSensitive, latest.fuzzySearch, latest.folders);
-    } else {
-      searchEngineRef.current.updateNotes(latest.notes, latest.caseSensitive, latest.fuzzySearch, latest.folders);
-    }
-    indexStaleRef.current = false;
-  }, []);
-
-  // Mark the index stale whenever its inputs change; rebuild (debounced) only
-  // while a search is active so live results keep tracking edits.
+  // The workspace as of the last query change or pause. A new query always searches the current notes.
+  const [source, setSource] = useState({ query, notes, folders });
+  if (source.query !== query) setSource({ query, notes, folders });
   useEffect(() => {
-    indexStaleRef.current = true;
-    if (!searchQuery) return;
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      debounceRef.current = null;
-      if (!searchQueryRef.current) {
-        setSearchResults([]);
-        return;
-      }
-      const latestQuery = deferredSearchQueryRef.current;
-      if (!latestQuery) {
-        setSearchResults([]);
-        return;
-      }
-      ensureFreshIndex();
-      setSearchResults(searchEngineRef.current!.search(latestQuery, inputsRef.current.caseSensitive));
-    }, 250);
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-      debounceRef.current = null;
-    };
-  // Query changes don't invalidate the index; typing reruns search against the same index.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [notes, folders, caseSensitive, fuzzySearch, ensureFreshIndex]);
+    if (!isSearching || (source.notes === notes && source.folders === folders)) return;
+    const timer = setTimeout(() => setSource({ query, notes, folders }), EDIT_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [folders, isSearching, notes, query, source]);
 
-  // Clear pending work immediately on empty query, or edits could rebuild an index nobody is using.
-  useEffect(() => {
-    if (searchQuery) return;
-    if (debounceRef.current) {
-      clearTimeout(debounceRef.current);
-      debounceRef.current = null;
-    }
-    setSearchResults([]);
-  }, [searchQuery]);
-
-  // Re-run search when the query changes; first use builds the index on demand.
-  useEffect(() => {
-    // A query change supersedes any refresh scheduled under the previous query.
-    if (debounceRef.current) {
-      clearTimeout(debounceRef.current);
-      debounceRef.current = null;
-    }
-    if (!deferredSearchQuery) {
-      setSearchResults([]);
-      return;
-    }
-    ensureFreshIndex();
-    setSearchResults(searchEngineRef.current!.search(deferredSearchQuery, caseSensitive));
-  }, [deferredSearchQuery, caseSensitive, ensureFreshIndex]);
-
-  return searchResults;
+  // Lives only while a search is open; it holds a lowercased copy of every note it has looked at.
+  const engine = useMemo(() => (isSearching ? new SearchEngine([]) : null), [isSearching]);
+  const index = useMemo(() => {
+    engine?.updateNotes(source.notes, caseSensitive, fuzzySearch, source.folders);
+    return { engine };
+  }, [caseSensitive, engine, fuzzySearch, source.folders, source.notes]);
+  return useMemo(() => index.engine?.search(query) ?? null, [index, query]);
 }

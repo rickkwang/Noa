@@ -39,9 +39,12 @@ class HeadingGutterSpace extends GutterMarker {
 const headingGutterSpace = new HeadingGutterSpace();
 const headingGutterSpacing = gutterLineClass.compute(['doc'], (state) => {
   const builder = new RangeSetBuilder<GutterMarker>();
-  for (let n = 1; n <= state.doc.lines; n++) {
-    const line = state.doc.line(n);
-    if (HEADING.test(line.text) && !isTightHeading(state.doc, n)) builder.add(line.from, line.from, headingGutterSpace);
+  let number = 0;
+  let from = 0;
+  for (const text of state.doc.iterLines()) {
+    number += 1;
+    if (HEADING.test(text) && !isTightHeading(state.doc, number)) builder.add(from, from, headingGutterSpace);
+    from += text.length + 1;
   }
   return builder.finish();
 });

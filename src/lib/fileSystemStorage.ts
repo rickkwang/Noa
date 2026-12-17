@@ -28,6 +28,9 @@ interface VaultManifest {
   notes: Record<string, VaultManifestNoteEntry>;
 }
 
+const hasErrorName = (error: unknown, name: string): boolean => (error as { name?: unknown } | null)?.name === name;
+const isNotFoundError = (error: unknown): boolean => hasErrorName(error, 'NotFoundError');
+
 export function isFileSystemSupported(): boolean {
   return typeof window.showDirectoryPicker === 'function';
 }
@@ -218,11 +221,15 @@ function buildFrontMatter(note: Note): string {
   return lines.length ? `---\n${lines.join('\n')}\n---\n` : '';
 }
 
-function parseManifestText(text: string): VaultManifest {
-  const parsed = JSON.parse(text) as Partial<VaultManifest>;
-  if (parsed.version !== 1 || !parsed.notes || typeof parsed.notes !== 'object') {
-    return { version: 1, notes: {} };
+/** Null when the text is not a manifest this version can read. */
+function parseManifestText(text: string): VaultManifest | null {
+  let parsed: Partial<VaultManifest> | null;
+  try {
+    parsed = JSON.parse(text) as Partial<VaultManifest> | null;
+  } catch {
+    return null;
   }
+  if (parsed?.version !== 1 || !parsed.notes || typeof parsed.notes !== 'object') return null;
   const vaultId = typeof parsed.vaultId === 'string' && parsed.vaultId.trim()
     ? parsed.vaultId
     : undefined;
@@ -245,28 +252,43 @@ export async function getVaultIdentity(rootHandle: FileSystemDirectoryHandle): P
 // App data lives in hidden .noa/ so it never shows up as vault content. Reads
 // fall back to a root-level manifest.json; writes leave that file alone since
 // it may not be Noa's.
+// Only an absent or damaged manifest counts as empty. Any other failure must stop the operation: the caller writes
+// back what it read, so an empty stand-in would erase every note's identity, and with it its history and links.
+// For the same reason a damaged one is copied aside before anything can replace it.
 async function readVaultManifest(rootHandle: FileSystemDirectoryHandle): Promise<VaultManifest> {
-  try {
-    const noaDir = await rootHandle.getDirectoryHandle(NOA_DATA_DIRNAME);
-    const fileHandle = await noaDir.getFileHandle(VAULT_MANIFEST_FILENAME);
-    return parseManifestText(await (await fileHandle.getFile()).text());
-  } catch {
-    // Fall through to the legacy root location.
+  for (const getDirectory of [() => rootHandle.getDirectoryHandle(NOA_DATA_DIRNAME), async () => rootHandle]) {
+    let directory: FileSystemDirectoryHandle;
+    let file: File;
+    try {
+      directory = await getDirectory();
+      file = await (await directory.getFileHandle(VAULT_MANIFEST_FILENAME)).getFile();
+    } catch (error) {
+      // TypeMismatchError: something of the other kind, file or folder, has the name, so there is no manifest here.
+      if (!isNotFoundError(error) && !hasErrorName(error, 'TypeMismatchError')) throw error;
+      continue;
+    }
+    const text = await file.text();
+    const manifest = parseManifestText(text);
+    if (manifest) return manifest;
+    // Named after the damaged file's own time, so reading it again does not add another copy.
+    if (directory !== rootHandle && text.trim()) {
+      const copy = `manifest.damaged-${file.lastModified}.json`;
+      await writeTextFile(directory, copy, text);
+      console.warn(`[Noa] The vault manifest could not be read and will be rebuilt. The damaged file was kept as ${NOA_DATA_DIRNAME}/${copy}.`);
+    }
   }
-  try {
-    const fileHandle = await rootHandle.getFileHandle(VAULT_MANIFEST_FILENAME);
-    return parseManifestText(await (await fileHandle.getFile()).text());
-  } catch {
-    return { version: 1, notes: {} };
-  }
+  return { version: 1, notes: {} };
+}
+
+async function writeTextFile(directory: FileSystemDirectoryHandle, name: string, text: string): Promise<void> {
+  const writable = await (await directory.getFileHandle(name, { create: true })).createWritable();
+  await writable.write(text);
+  await writable.close();
 }
 
 async function writeVaultManifest(rootHandle: FileSystemDirectoryHandle, manifest: VaultManifest): Promise<void> {
   const noaDir = await rootHandle.getDirectoryHandle(NOA_DATA_DIRNAME, { create: true });
-  const fileHandle = await noaDir.getFileHandle(VAULT_MANIFEST_FILENAME, { create: true });
-  const writable = await fileHandle.createWritable();
-  await writable.write(JSON.stringify(manifest, null, 2));
-  await writable.close();
+  await writeTextFile(noaDir, VAULT_MANIFEST_FILENAME, JSON.stringify(manifest, null, 2));
 }
 
 function relativeNotePath(folderName: string | undefined, filename: string): string {
@@ -332,7 +354,7 @@ async function fileExists(dirHandle: FileSystemDirectoryHandle, filename: string
     await dirHandle.getFileHandle(filename);
     return true;
   } catch (error) {
-    if (error && typeof error === 'object' && 'name' in error && String(error.name) === 'NotFoundError') {
+    if (isNotFoundError(error)) {
       return false;
     }
     throw error;
@@ -728,7 +750,7 @@ async function readVaultFile(dir: FileSystemDirectoryHandle, filename: string): 
   try {
     return await (await dir.getFileHandle(filename)).getFile();
   } catch (error) {
-    if (error && typeof error === 'object' && 'name' in error && String(error.name) === 'NotFoundError') return null;
+    if (isNotFoundError(error)) return null;
     throw error;
   }
 }
@@ -748,7 +770,7 @@ export async function removeNoteFileAtPath(
     await parentHandle.removeEntry(segments[segments.length - 1]);
     return true;
   } catch (error) {
-    if (error && typeof error === 'object' && 'name' in error && String(error.name) === 'NotFoundError') {
+    if (isNotFoundError(error)) {
       return false;
     }
     throw error;
@@ -805,11 +827,28 @@ export async function removeEmptyFolderTree(
   }
 }
 
+// File reads spend their time waiting on the disk, so several run at once. Results keep the order of `items`.
+const PARALLEL_READS = 16;
+async function mapFiles<T, R>(items: readonly T[], read: (item: T) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(PARALLEL_READS, items.length) }, async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await read(items[index]);
+    }
+  }));
+  return results;
+}
+
+const fileStat = (file: File): string => `${file.lastModified}:${file.size}`;
+
 /** Collect directory paths and file mtime/size without reading contents. */
 export async function scanNoteFileStats(
   rootHandle: FileSystemDirectoryHandle
 ): Promise<Map<string, string>> {
   const stats = new Map<string, string>();
+  const files: Array<{ path: string; handle: FileSystemFileHandle }> = [];
   const MAX_DIR_DEPTH = 50;
   async function walk(dirHandle: FileSystemDirectoryHandle, pathSegments: string[], depth: number): Promise<void> {
     if (depth > MAX_DIR_DEPTH) return;
@@ -818,8 +857,7 @@ export async function scanNoteFileStats(
       if (name.startsWith('.')) continue;
       if (handle.kind === 'file') {
         if (!name.endsWith('.md') && !pathSegments.includes('attachments')) continue;
-        const file = await (handle as FileSystemFileHandle).getFile();
-        stats.set([...pathSegments, name].join('/'), `${file.lastModified}:${file.size}`);
+        files.push({ path: [...pathSegments, name].join('/'), handle: handle as FileSystemFileHandle });
       } else if (handle.kind === 'directory') {
         stats.set(`${[...pathSegments, name].join('/')}/`, '');
         await walk(handle as FileSystemDirectoryHandle, [...pathSegments, name], depth + 1);
@@ -827,6 +865,7 @@ export async function scanNoteFileStats(
     }
   }
   await walk(rootHandle, [], 0);
+  await mapFiles(files, async ({ path, handle }) => { stats.set(path, fileStat(await handle.getFile())); });
   return stats;
 }
 
@@ -840,11 +879,11 @@ export async function scanDirectory(
   rootHandle: FileSystemDirectoryHandle,
   folders: Folder[],
   options?: ScanDirectoryOptions
-): Promise<{ notes: Note[]; folders: Folder[]; newFolders: Folder[]; manifestIds: Set<string>; stats: Map<string, string> }> {
+): Promise<{ notes: Note[]; folders: Folder[]; stats: Map<string, string> }> {
   const manifest = await readVaultManifest(rootHandle);
-  const notes: Note[] = [];
+  const noteFiles: Array<{ path: string; name: string; folderId: string; handle: FileSystemFileHandle }> = [];
+  const attachmentFiles: Array<{ path: string; handle: FileSystemFileHandle }> = [];
   const scannedFolders: Folder[] = [];
-  const newFolders: Folder[] = [];
   const attachmentsByNoteId = new Map<string, Attachment[]>();
   const imageFiles = new Map<string, FileSystemFileHandle>();
   const stats = new Map<string, string>();
@@ -867,13 +906,64 @@ export async function scanDirectory(
         stats.set(`${key}/`, '');
         await readImageHandles(handle, segments, depth + 1);
       } else if (isFileHandle(handle)) {
-        const file = await handle.getFile();
-        stats.set(key, `${file.lastModified}:${file.size}`);
+        attachmentFiles.push({ path: key, handle });
         if (inferAttachmentMimeType({ name, type: '' }).startsWith('image/')) {
           imageFiles.set(key, handle);
         }
       }
     }
+  }
+  async function readNote({ path: notePath, name, folderId, handle }: typeof noteFiles[number]): Promise<Note> {
+    const file = await handle.getFile();
+    // Record stat before reading bytes so mid-scan external writes remain detectable on the next poll.
+    stats.set(notePath, fileStat(file));
+    const exactText = await readUtf8TextPreservingBom(file);
+    const text = exactText.startsWith('\uFEFF') ? exactText.slice(1) : exactText;
+    const { meta, rawBlock, content, eol } = parseFrontMatter(text);
+    const entry = manifest.notes[notePath];
+    const manifestEntry = entry?.pendingCreate ? undefined : entry;
+    const metaSource = meta.noaSource === 'noa' ? 'noa' : undefined;
+    const noteSource = manifestEntry?.source ?? metaSource ?? 'obsidian-import';
+    // Trust id/createdAt/linkRefs only on Noa-authored files; on Obsidian
+    // files they are the user's metadata (adopting a template-duplicated id:
+    // would collapse distinct notes into one).
+    const trustNoaMeta = noteSource === 'noa';
+    const metaId = trustNoaMeta && typeof meta.id === 'string' && meta.id.length > 0 ? meta.id : undefined;
+    const metaTags = extractObsidianTags(text);
+    const metaLinks = noteSource === 'obsidian-import'
+      ? [...new Set([...extractLinks(content), ...linksFromProperties(rawBlock)])]
+      : extractLinks(content);
+    const metaLinkRefs = trustNoaMeta && Array.isArray(meta.linkRefs) ? meta.linkRefs : [];
+    const metaCreatedAt = extractObsidianCreatedAt(text)
+      ?? (trustNoaMeta && typeof meta.createdAt === 'string' ? meta.createdAt : undefined);
+    const preservedFrontmatter = trustNoaMeta ? sanitizeRawFrontmatter(rawBlock) : rawBlock;
+    const noteId = manifestEntry?.id || metaId || stableVaultId(notePath);
+    const baseTitle = name.replace(/\.md$/, '');
+    const collisionSuffix = noteCollisionSuffix(noteId);
+    // Strip only the `_xxxxxxxx` suffix Noa appends (it mirrors the note id);
+    // user filenames that end in 8 hex chars keep theirs.
+    const title = baseTitle.endsWith(`_${collisionSuffix}`)
+      ? baseTitle.slice(0, -(collisionSuffix.length + 1))
+      : baseTitle;
+    return {
+      id: noteId,
+      title,
+      content,
+      folder: folderId,
+      tags: metaTags,
+      links: metaLinks,
+      linkRefs: metaLinkRefs,
+      createdAt: manifestEntry?.createdAt || metaCreatedAt || new Date(file.lastModified).toISOString(),
+      updatedAt: new Date(file.lastModified).toISOString(),
+      source: noteSource,
+      // Live mirror of a disk file; lets merge/write guards tell vault rows apart.
+      origin: 'vault',
+      vaultPath: notePath,
+      // Exact bytes, kept until attachments are associated below.
+      vaultBaseText: exactText,
+      // Verbatim frontmatter (minus Noa's keys) for byte-exact write-back.
+      ...(eol ? { rawFrontmatter: preservedFrontmatter, frontmatterEol: eol } : {}),
+    };
   }
   async function readDir(dirHandle: FileSystemDirectoryHandle, folderId?: string, pathSegments: string[] = [], depth = 0) {
     if (depth > MAX_DIR_DEPTH) {
@@ -886,57 +976,7 @@ export async function scanDirectory(
       // Hidden entries are never vault content.
       if (name.startsWith('.')) continue;
       if (isFileHandle(handle) && name.endsWith('.md')) {
-        const file = await handle.getFile();
-        // Record stat before reading bytes so mid-scan external writes remain detectable on the next poll.
-        stats.set(currentPathKey, `${file.lastModified}:${file.size}`);
-        const exactText = await readUtf8TextPreservingBom(file);
-        const text = exactText.startsWith('\uFEFF') ? exactText.slice(1) : exactText;
-        const { meta, rawBlock, content, eol } = parseFrontMatter(text);
-        const notePath = currentPath.join('/');
-        const entry = manifest.notes[notePath];
-        const manifestEntry = entry?.pendingCreate ? undefined : entry;
-        const metaSource = meta.noaSource === 'noa' ? 'noa' : undefined;
-        const noteSource = manifestEntry?.source ?? metaSource ?? 'obsidian-import';
-        // Trust id/createdAt/linkRefs only on Noa-authored files; on Obsidian
-        // files they are the user's metadata (adopting a template-duplicated id:
-        // would collapse distinct notes into one).
-        const trustNoaMeta = noteSource === 'noa';
-        const metaId = trustNoaMeta && typeof meta.id === 'string' && meta.id.length > 0 ? meta.id : undefined;
-        const metaTags = extractObsidianTags(text);
-        const metaLinks = noteSource === 'obsidian-import'
-          ? [...new Set([...extractLinks(content), ...linksFromProperties(rawBlock)])]
-          : extractLinks(content);
-        const metaLinkRefs = trustNoaMeta && Array.isArray(meta.linkRefs) ? meta.linkRefs : [];
-        const metaCreatedAt = extractObsidianCreatedAt(text)
-          ?? (trustNoaMeta && typeof meta.createdAt === 'string' ? meta.createdAt : undefined);
-        const preservedFrontmatter = trustNoaMeta ? sanitizeRawFrontmatter(rawBlock) : rawBlock;
-        const noteId = manifestEntry?.id || metaId || stableVaultId(notePath);
-        const baseTitle = name.replace(/\.md$/, '');
-        const collisionSuffix = noteCollisionSuffix(noteId);
-        // Strip only the `_xxxxxxxx` suffix Noa appends (it mirrors the note id);
-        // user filenames that end in 8 hex chars keep theirs.
-        const title = baseTitle.endsWith(`_${collisionSuffix}`)
-          ? baseTitle.slice(0, -(collisionSuffix.length + 1))
-          : baseTitle;
-        notes.push({
-          id: noteId,
-          title,
-          content,
-          folder: folderId ?? '',
-          tags: metaTags,
-          links: metaLinks,
-          linkRefs: metaLinkRefs,
-          createdAt: manifestEntry?.createdAt || metaCreatedAt || new Date(file.lastModified).toISOString(),
-          updatedAt: new Date(file.lastModified).toISOString(),
-          source: noteSource,
-          // Live mirror of a disk file; lets merge/write guards tell vault rows apart.
-          origin: 'vault',
-          vaultPath: notePath,
-          // Exact bytes, kept until attachments are associated below.
-          vaultBaseText: exactText,
-          // Verbatim frontmatter (minus Noa's keys) for byte-exact write-back.
-          ...(eol ? { rawFrontmatter: preservedFrontmatter, frontmatterEol: eol } : {}),
-        });
+        noteFiles.push({ path: currentPathKey, name, folderId: folderId ?? '', handle });
       } else if (isDirectoryHandle(handle)) {
         stats.set(`${currentPathKey}/`, '');
         if (name === 'attachments') {
@@ -980,7 +1020,6 @@ export async function scanDirectory(
           if (!matchedFolder) {
             // Disk directory unknown to Noa: create it as a vault-origin folder.
             matchedFolder = { id: crypto.randomUUID(), name: currentPath.join('/'), source: 'obsidian-import' as const, origin: 'vault' as const };
-            newFolders.push(matchedFolder);
             allFolders.push(matchedFolder);
           }
           if (!scannedFolders.some((folder) => folder.id === matchedFolder.id)) {
@@ -996,6 +1035,8 @@ export async function scanDirectory(
   }
 
   await readDir(rootHandle);
+  await mapFiles(attachmentFiles, async ({ path, handle }) => { stats.set(path, fileStat(await handle.getFile())); });
+  const notes = await mapFiles(noteFiles, readNote);
   const imagePaths = new Set(imageFiles.keys());
   for (const note of notes) {
     const noteAttachments = attachmentsByNoteId.get(sanitizePathSegment(note.id)) ?? attachmentsByNoteId.get(note.id);
@@ -1027,8 +1068,5 @@ export async function scanDirectory(
       delete note.vaultBaseText;
     }
   }
-  // Note ids the manifest tracked when the scan started: any of these whose
-  // file is now missing was deleted externally (see mergeScannedNotes).
-  const manifestIds = new Set(Object.values(manifest.notes).filter((entry) => !entry.pendingCreate).map((entry) => entry.id));
-  return { notes, folders: scannedFolders, newFolders, manifestIds, stats };
+  return { notes, folders: scannedFolders, stats };
 }

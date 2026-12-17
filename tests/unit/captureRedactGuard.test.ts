@@ -12,6 +12,7 @@ const REQUIRED_REDACTED_SURFACES = [
   'src/components/CommandPaletteDialog.tsx',
   'src/components/rightPanel/LinkList.tsx',
   'src/components/Sidebar.tsx',
+  'src/components/sidebar/SearchResults.tsx',
   'src/components/editor/EditorHeader.tsx',
   'src/components/editor/PreviewPane.tsx',
 ];

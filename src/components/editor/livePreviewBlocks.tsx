@@ -4,7 +4,7 @@ import { Decoration, DecorationSet, EditorView, WidgetType } from '@codemirror/v
 import katex from 'katex';
 import { createRoot, type Root } from 'react-dom/client';
 import { frontmatterEnd } from './hiddenFrontmatter';
-import { livePreviewRefresh, mathBlocks, type LivePreviewContext } from './livePreview';
+import { livePreviewRefresh, mathBlocks, parsedFurther, type LivePreviewContext } from './livePreview';
 import { appendInline, editWidgetOnMouseDown, inlineOffsetAtCoords } from './livePreviewWidgets';
 import { MermaidBlock } from './MermaidBlock';
 import { INLINE_MATH, texTokens, type TexTokenType } from './texHighlight';
@@ -695,6 +695,7 @@ function build(state: EditorState, getContext: () => LivePreviewContext): Decora
   syntaxTree(state).iterate({
     enter: (node) => {
       if (node.from < bodyStart) return;
+      if (node.name === 'Paragraph') return false;
       if (node.name === 'Table') {
         const start = doc.lineAt(node.from);
         const end = doc.lineAt(node.to);
@@ -739,7 +740,7 @@ export function livePreviewBlocks(getContext: () => LivePreviewContext): Extensi
   return StateField.define<DecorationSet>({
     create: (state) => build(state, getContext),
     update: (deco, tr) =>
-      tr.docChanged || tr.selection || tr.effects.some((e) => e.is(livePreviewRefresh)) ? build(tr.state, getContext) : deco,
+      tr.docChanged || tr.selection || tr.effects.some((e) => e.is(livePreviewRefresh)) || parsedFurther(tr.startState, tr.state) ? build(tr.state, getContext) : deco,
     provide: (field) => EditorView.decorations.from(field),
   });
 }

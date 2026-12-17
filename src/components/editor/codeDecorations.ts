@@ -2,6 +2,7 @@ import { syntaxTree } from '@codemirror/language';
 import { Range } from '@codemirror/state';
 import { Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate, WidgetType } from '@codemirror/view';
 import hljs from 'highlight.js/lib/common';
+import { parsedFurther } from './livePreview';
 
 // Full-width background + left rule on each line of a code block; first/last lines add padding so fences aren't glued to the edge.
 const codeLineDeco = Decoration.line({ class: 'cm-code-line' });
@@ -149,7 +150,7 @@ export const codeDecorations = ViewPlugin.fromClass(
       this.decorations = buildDecorations(view);
     }
     update(update: ViewUpdate) {
-      if (update.docChanged || update.viewportChanged || update.selectionSet) {
+      if (update.docChanged || update.viewportChanged || update.selectionSet || parsedFurther(update.startState, update.state)) {
         this.decorations = buildDecorations(update.view);
       }
     }

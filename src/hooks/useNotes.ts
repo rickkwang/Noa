@@ -33,6 +33,7 @@ import { useDailyNotes } from './useDailyNotes';
 import { useNoteImport, type LoadErrorState } from './useNoteImport';
 
 const LAST_ACTIVE_NOTE_KEY = STORAGE_KEYS.LAST_ACTIVE_NOTE;
+const MAX_SAVE_INTERVAL_MS = 2_000;
 const MAX_SNAPSHOT_INTERVAL_MS = 5 * 60_000; // 5 minutes
 /** useTabs persists the strip; null when it never has (or the value is unreadable). */
 function readSavedOpenTabIds(): string[] | null {
@@ -79,6 +80,8 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
 
   const foldersRef = useRef(folders);
   useEffect(() => { foldersRef.current = folders; }, [folders]);
+  // When each note's unsaved typing began, so that typing without a pause is still saved every few seconds.
+  const saveFirstScheduled = useRef<Map<string, number>>(new Map());
   const folderWriteQueue = useRef(Promise.resolve());
   const queueFolderWrite = useCallback((write: () => Promise<void>) => {
     const pending = folderWriteQueue.current.then(write);
@@ -168,7 +171,11 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
     }
     const existing = saveTimers.current.get(noteId);
     if (existing) clearTimeout(existing);
+    else saveFirstScheduled.current.delete(noteId);
+    const firstScheduledAt = saveFirstScheduled.current.get(noteId) ?? Date.now();
+    saveFirstScheduled.current.set(noteId, firstScheduledAt);
     const t = setTimeout(async () => {
+      saveFirstScheduled.current.delete(noteId);
       // Prefer the ref so an older closure never overwrites newer content.
       const latest = notesRef.current.find(n => n.id === noteId) ?? note;
       try {
@@ -193,7 +200,7 @@ export function useNotes(settings?: AppSettings, vaultWorkspaceRef?: MutableRefO
         } catch { /* both stores failed; error already surfaced */ }
       }
       if (saveTimers.current.get(noteId) === t) saveTimers.current.delete(noteId);
-    }, 500);
+    }, Math.max(0, Math.min(500, firstScheduledAt + MAX_SAVE_INTERVAL_MS - Date.now())));
     saveTimers.current.set(noteId, t);
   }, [scheduleSnapshot, writeNote]);
 

@@ -9,8 +9,6 @@ const backupHandleStore = localforage.createInstance({
 
 const BACKUP_HANDLE_KEY = 'backup-handle';
 
-export { isFileSystemSupported } from './fileSystemStorage';
-
 export async function requestBackupDirectory(): Promise<FileSystemDirectoryHandle> {
   if (typeof window.showDirectoryPicker !== 'function') {
     throw new Error('File System Access API is not supported in this environment.');

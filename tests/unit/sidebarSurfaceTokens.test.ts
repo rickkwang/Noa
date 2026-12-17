@@ -6,6 +6,7 @@ import { THEME_SURFACES } from '../../src/lib/themePalette';
 const themeInjectorPath = fileURLToPath(new URL('../../src/components/ThemeInjector.tsx', import.meta.url));
 const indexCssPath = fileURLToPath(new URL('../../src/index.css', import.meta.url));
 const sidebarPath = fileURLToPath(new URL('../../src/components/Sidebar.tsx', import.meta.url));
+const searchResultsPath = fileURLToPath(new URL('../../src/components/sidebar/SearchResults.tsx', import.meta.url));
 const fileNodePath = fileURLToPath(new URL('../../src/components/sidebar/FileNode.tsx', import.meta.url));
 const tagBrowserPath = fileURLToPath(new URL('../../src/components/sidebar/TagBrowser.tsx', import.meta.url));
 const calendarPath = fileURLToPath(new URL('../../src/components/CalendarPanel.tsx', import.meta.url));
@@ -82,9 +83,10 @@ describe('sidebar surface tokens', () => {
   });
 
   it('routes sidebar interaction states through semantic classes', async () => {
-    const [css, sidebar, fileNode, calendar] = await Promise.all([
+    const [css, sidebar, searchResults, fileNode, calendar] = await Promise.all([
       readFile(indexCssPath, 'utf8'),
       readFile(sidebarPath, 'utf8'),
+      readFile(searchResultsPath, 'utf8'),
       readFile(fileNodePath, 'utf8'),
       readFile(calendarPath, 'utf8'),
     ]);
@@ -97,8 +99,8 @@ describe('sidebar surface tokens', () => {
 
     expect(fileNode).toContain("isActive ? 'noa-sidebar-active-surface' : 'noa-sidebar-hover-surface-subtle'");
     expect(sidebar).toContain('noa-sidebar-hover-surface');
-    expect(sidebar).toContain('noa-sidebar-hover-surface-subtle');
-    for (const consumer of [sidebar, fileNode, calendar]) {
+    expect(searchResults).toContain('noa-sidebar-hover-surface-subtle');
+    for (const consumer of [sidebar, searchResults, fileNode, calendar]) {
       expect(consumer).not.toMatch(/(?:hover:)?bg-\[#EFEAE3\](?:\/50)?/);
     }
 

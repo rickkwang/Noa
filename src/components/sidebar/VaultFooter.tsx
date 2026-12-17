@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useOutsidePointerDown } from '../../hooks/useOutsidePointerDown';
 import { SyncStatus } from '../../types';
 import { UpdateButton } from './UpdateButton';
 import { Check, ChevronsUpDown, HardDrive, RefreshCcw, Settings, Unlink } from '@/src/lib/icons';
@@ -68,27 +69,18 @@ export function VaultFooter({
   const [isOpen, setIsOpen] = useState(false);
   // Switching closes the current vault tabs after a new folder is selected.
   const [confirmSwitch, setConfirmSwitch] = useState(false);
+  useOutsidePointerDown(isOpen, (target) => target.closest('[data-vault-menu], [data-vault-btn]'), () => setIsOpen(false));
 
   useEffect(() => {
     if (!isOpen) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as Element;
-      if (!target.closest('[data-vault-menu]') && !target.closest('[data-vault-btn]')) {
-        setIsOpen(false);
-      }
-    };
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       // Stop propagation: the sidebar's hover preview also listens for Escape on window and would collapse with the menu.
       e.stopPropagation();
       setIsOpen(false);
     };
-    document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('keydown', handleEscape);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('keydown', handleEscape);
-    };
+    return () => document.removeEventListener('keydown', handleEscape);
   }, [isOpen]);
 
   useEffect(() => { if (!isOpen) setConfirmSwitch(false); }, [isOpen]);

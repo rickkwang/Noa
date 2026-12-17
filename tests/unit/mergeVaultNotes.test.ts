@@ -15,55 +15,21 @@ const note = (overrides: Partial<Note>): Note => ({
   ...overrides,
 });
 
-describe('mergeVaultNotes (newest wins)', () => {
-  it('takes the disk version when the file mtime is newer', () => {
-    const local = note({ id: 'n1', content: 'old', updatedAt: '2024-01-01T00:00:00.000Z', linkRefs: ['r1'] });
-    const disk = note({ id: 'n1', content: 'external edit', updatedAt: '2024-01-02T00:00:00.000Z' });
-    const { notes } = mergeVaultNotes([local], [disk], new Set(['n1']));
-    expect(notes).toHaveLength(1);
-    expect(notes[0].content).toBe('external edit');
-    // Noa-owned linkRefs survive a disk takeover.
-    expect(notes[0].linkRefs).toEqual(['r1']);
-  });
-
-  it('keeps the Noa version when its updatedAt is newer than the file mtime', () => {
-    const local = note({ id: 'n1', content: 'noa edit', updatedAt: '2024-01-03T00:00:00.000Z' });
-    const disk = note({ id: 'n1', content: 'stale disk', updatedAt: '2024-01-02T00:00:00.000Z' });
-    const { notes } = mergeVaultNotes([local], [disk], new Set(['n1']));
-    expect(notes[0].content).toBe('noa edit');
-  });
-
-  it('drops notes whose manifest-tracked file disappeared and reports them', () => {
-    const local = note({ id: 'n1' });
-    const { notes, deletedNoteIds } = mergeVaultNotes([local], [], new Set(['n1']));
-    expect(notes).toHaveLength(0);
-    expect(deletedNoteIds).toEqual(['n1']);
-  });
-
-  it('keeps notes never written to the vault (not in manifest)', () => {
-    const local = note({ id: 'n1' });
-    const { notes, deletedNoteIds } = mergeVaultNotes([local], [], new Set());
-    expect(notes).toHaveLength(1);
-    expect(deletedNoteIds).toEqual([]);
-  });
-
-  it('adds disk-only notes', () => {
-    const disk = note({ id: 'n2', title: 'New on disk' });
-    const { notes } = mergeVaultNotes([], [disk], new Set(['n2']));
-    expect(notes.map(n => n.id)).toEqual(['n2']);
-  });
-
-  it('keeps the first occurrence when duplicate ids exist on disk', () => {
-    const d1 = note({ id: 'n1', content: 'first', updatedAt: '2024-01-05T00:00:00.000Z' });
-    const d2 = note({ id: 'n1', content: 'second', updatedAt: '2024-01-06T00:00:00.000Z' });
-    const local = note({ id: 'n1', content: 'local', updatedAt: '2024-01-01T00:00:00.000Z' });
-    const { notes } = mergeVaultNotes([local], [d1, d2], new Set(['n1']));
-    expect(notes).toHaveLength(1);
-    expect(notes[0].content).toBe('first');
-  });
-});
-
 describe('mergeVaultNotes (vault authoritative)', () => {
+  it('keeps the first occurrence when duplicate ids exist on disk', () => {
+    const first = note({ content: 'first', updatedAt: '2024-01-05T00:00:00.000Z', origin: 'vault' });
+    const second = note({ content: 'second', updatedAt: '2024-01-06T00:00:00.000Z', origin: 'vault' });
+    const { notes } = mergeVaultNotes([note({ content: 'local', origin: 'vault' })], [first, second]);
+    expect(notes.map((n) => n.content)).toEqual(['first']);
+  });
+
+  it('keeps the object of a note the scan found unchanged', () => {
+    const local = note({ content: 'same', tags: ['t'], linkRefs: ['r1'], origin: 'vault' });
+    const { notes, updatedNoteIds } = mergeVaultNotes([local], [note({ content: 'same', tags: ['t'], origin: 'vault' })]);
+    expect(notes[0]).toBe(local);
+    expect(updatedNoteIds).toEqual([]);
+  });
+
   it('takes the disk version even when the cached Noa version is newer', () => {
     const local = note({ id: 'n1', content: 'cached edit', updatedAt: '2024-01-03T00:00:00.000Z', linkRefs: ['r1'], origin: 'vault' });
     const disk = note({ id: 'n1', content: 'disk version', updatedAt: '2024-01-02T00:00:00.000Z', origin: 'vault' });
@@ -71,8 +37,6 @@ describe('mergeVaultNotes (vault authoritative)', () => {
     const { notes, deletedNoteIds } = mergeVaultNotes(
       [local],
       [disk],
-      new Set(),
-      { mode: 'vault-authoritative' },
     );
 
     expect(notes).toHaveLength(1);
@@ -88,8 +52,6 @@ describe('mergeVaultNotes (vault authoritative)', () => {
     const { notes, deletedNoteIds } = mergeVaultNotes(
       [local],
       [disk],
-      new Set(),
-      { mode: 'vault-authoritative' },
     );
 
     expect(notes.map(n => n.id).sort()).toEqual(['disk-only', 'local-only']);
@@ -102,8 +64,6 @@ describe('mergeVaultNotes (vault authoritative)', () => {
     const { notes, deletedNoteIds } = mergeVaultNotes(
       [local],
       [],
-      new Set(),
-      { mode: 'vault-authoritative' },
     );
 
     expect(notes.map(n => n.id)).toEqual(['local-only']);
@@ -116,8 +76,6 @@ describe('mergeVaultNotes (vault authoritative)', () => {
     const { notes, deletedNoteIds } = mergeVaultNotes(
       [local],
       [],
-      new Set(['n1']),
-      { mode: 'vault-authoritative' },
     );
 
     expect(notes).toEqual([]);
@@ -135,8 +93,6 @@ describe('mergeVaultNotes (vault authoritative)', () => {
     const { notes, deletedNoteIds } = mergeVaultNotes(
       [cachedVaultNote],
       [],
-      new Set(),
-      { mode: 'vault-authoritative' },
     );
 
     expect(notes).toEqual([]);
@@ -153,8 +109,6 @@ describe('mergeVaultNotes (vault authoritative)', () => {
     const { notes, deletedNoteIds } = mergeVaultNotes(
       [importedLocalNote],
       [],
-      new Set(),
-      { mode: 'vault-authoritative' },
     );
 
     expect(notes).toEqual([importedLocalNote]);
@@ -174,8 +128,6 @@ describe('mergeVaultNotes (vault authoritative)', () => {
     const first = mergeVaultNotes(
       [local],
       [disk],
-      new Set(['shared-id']),
-      { mode: 'vault-authoritative' },
     );
 
     expect(first.notes).toHaveLength(2);
@@ -190,8 +142,6 @@ describe('mergeVaultNotes (vault authoritative)', () => {
     const second = mergeVaultNotes(
       first.notes,
       [disk],
-      new Set(['shared-id']),
-      { mode: 'vault-authoritative' },
     );
     expect(second.notes.find((item) => item.origin === 'vault')?.id).toBe('vault:shared-id');
   });
@@ -215,8 +165,6 @@ describe('mergeVaultNotes (vault authoritative) — unsynced local state', () =>
     const { notes, deletedNoteIds } = mergeVaultNotes(
       [justCreated],
       [disk],
-      new Set(['disk-1']),
-      { mode: 'vault-authoritative' },
     );
 
     expect(notes.map((n) => n.id).sort()).toEqual(['disk-1', 'new-local']);
@@ -241,8 +189,6 @@ describe('mergeVaultNotes (vault authoritative) — unsynced local state', () =>
     const { notes, deletedNoteIds } = mergeVaultNotes(
       [local],
       [staleDisk],
-      new Set(['n1']),
-      { mode: 'vault-authoritative' },
     );
 
     expect(notes).toEqual([local]);
@@ -261,8 +207,6 @@ describe('mergeVaultNotes (vault authoritative) — unsynced local state', () =>
     const { notes, deletedNoteIds } = mergeVaultNotes(
       [local],
       [],
-      new Set(['n1']),
-      { mode: 'vault-authoritative' },
     );
 
     expect(notes).toEqual([local]);
@@ -276,8 +220,6 @@ describe('mergeVaultNotes (vault authoritative) — unsynced local state', () =>
     const { notes, deletedNoteIds } = mergeVaultNotes(
       [trackedGone],
       [disk],
-      new Set(['tracked', 'disk-1']),
-      { mode: 'vault-authoritative' },
     );
 
     expect(notes.map((n) => n.id)).toEqual(['disk-1']);
@@ -290,7 +232,7 @@ describe('mergeVaultNotes (vault authoritative) — unsynced local state', () =>
     const local = note({ id: 'n1', attachments: [syncedOnDisk, pendingLocal], origin: 'vault' });
     const disk = note({ id: 'n1', attachments: [syncedOnDisk], origin: 'vault' });
 
-    const { notes } = mergeVaultNotes([local], [disk], new Set(['n1']), { mode: 'vault-authoritative' });
+    const { notes } = mergeVaultNotes([local], [disk]);
 
     expect(notes[0].attachments?.map((a) => a.id).sort()).toEqual(['att-pending', 'att-synced']);
   });
@@ -300,7 +242,7 @@ describe('mergeVaultNotes (vault authoritative) — unsynced local state', () =>
     const local = note({ id: 'n1', attachments: [removedOnDisk], origin: 'vault' });
     const disk = note({ id: 'n1', attachments: [], origin: 'vault' });
 
-    const { notes } = mergeVaultNotes([local], [disk], new Set(['n1']), { mode: 'vault-authoritative' });
+    const { notes } = mergeVaultNotes([local], [disk]);
 
     expect(notes[0].attachments ?? []).toEqual([]);
   });

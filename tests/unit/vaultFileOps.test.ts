@@ -1079,9 +1079,9 @@ describe('manifest path consistency for folders with spaces', () => {
     const folders = [{ id: 'f1', name: 'My Notes', source: 'obsidian-import' as const, origin: 'vault' as const }];
     await writeNote(asFsHandle(root), makeNote({ folder: 'f1' }), folders);
 
-    const { notes, newFolders } = await scanDirectory(asFsHandle(root), folders);
+    const { notes, folders: scannedFolders } = await scanDirectory(asFsHandle(root), folders);
 
-    expect(newFolders).toEqual([]);
+    expect(scannedFolders).toEqual(folders);
     expect(notes).toHaveLength(1);
     expect(notes[0].folder).toBe('f1');
     // Manifest entry must resolve, so the note keeps its stable id across scans.
@@ -1101,11 +1101,9 @@ describe('manifest path consistency for folders with spaces', () => {
       'Body',
     ].join('\n'));
 
-    const { notes, folders, newFolders, manifestIds } = await scanDirectory(asFsHandle(root), []);
+    const { notes, folders } = await scanDirectory(asFsHandle(root), []);
 
-    expect(manifestIds.size).toBe(0);
     expect(folders.map((folder) => folder.name)).toEqual(['Inbox']);
-    expect(newFolders.map((folder) => folder.name)).toEqual(['Inbox']);
     expect(notes).toHaveLength(1);
     expect(notes[0]).toMatchObject({
       id: 'restored-note',
@@ -1205,11 +1203,10 @@ describe('manifest path consistency for folders with spaces', () => {
     ];
     await writeRawFile(root, 'Keep Folder/Note.md', 'Body');
 
-    const { folders, newFolders } = await scanDirectory(asFsHandle(root), staleFolders);
+    const { folders } = await scanDirectory(asFsHandle(root), staleFolders);
 
     expect(folders.map((folder) => folder.name)).toEqual(['Keep Folder']);
     expect(folders[0].id).toBe('keep');
-    expect(newFolders).toEqual([]);
   });
 
   it('mergeScannedNotes drops stale cached folders no surviving note references', async () => {
@@ -1225,7 +1222,6 @@ describe('manifest path consistency for folders with spaces', () => {
       asFsHandle(root),
       [localNote],
       staleFolders,
-      { mode: 'vault-authoritative' },
     );
 
     expect(result.folders.map((folder) => folder.name)).toEqual(['Keep Folder']);
@@ -1249,7 +1245,6 @@ describe('manifest path consistency for folders with spaces', () => {
       asFsHandle(root),
       [localNote],
       localFolders,
-      { mode: 'vault-authoritative' },
     );
 
     // The kept-local note survives, so its folder chain (including ancestors)
@@ -1271,7 +1266,6 @@ describe('manifest path consistency for folders with spaces', () => {
       asFsHandle(root),
       [],
       localFolders,
-      { mode: 'vault-authoritative' },
     );
 
     expect(result.folders.map((folder) => folder.name).sort()).toEqual(['Empty Local', 'Vault Folder']);
@@ -1288,7 +1282,6 @@ describe('manifest path consistency for folders with spaces', () => {
       asFsHandle(root),
       [],
       folders,
-      { mode: 'vault-authoritative' },
     );
 
     expect(result.folders).toEqual([folders[0]]);
@@ -1303,7 +1296,6 @@ describe('manifest path consistency for folders with spaces', () => {
       asFsHandle(root),
       [makeNote({ id: 'local-note', folder: 'local-projects', source: 'noa', origin: undefined })],
       [localFolder],
-      { mode: 'vault-authoritative' },
     );
 
     const sameNamed = result.folders.filter((folder) => folder.name === 'Projects');
@@ -1328,7 +1320,6 @@ describe('mergeScannedNotes with pending debounced writes', () => {
       asFsHandle(root),
       [{ ...note, content: 'fresh edit' }],
       [],
-      { mode: 'vault-authoritative' },
     );
     await pending;
 
@@ -1401,6 +1392,47 @@ describe('vault manifest location and hidden entries', () => {
     },
   );
 
+  it('stops instead of replacing the manifest when it cannot be read', async () => {
+    const root = createMemRoot();
+    await writeNote(asFsHandle(root), makeNote(), []);
+    const before = await readFileText(root, '.noa/manifest.json');
+    const noaDir = await root.getDirectoryHandle('.noa');
+    const manifest = await noaDir.getFileHandle('manifest.json');
+    const getFile = manifest.getFile;
+    manifest.getFile = async () => { throw new DOMException('busy', 'NotReadableError'); };
+
+    const other = makeNote({ id: 'b2b2b2b2-0000-4000-8000-000000000002', title: 'Other' });
+    await expect(writeNote(asFsHandle(root), other, [])).rejects.toThrow('busy');
+    await expect(getVaultIdentity(asFsHandle(root))).rejects.toThrow('busy');
+    await expect(scanDirectory(asFsHandle(root), [])).rejects.toThrow('busy');
+
+    manifest.getFile = getFile;
+    expect(await readFileText(root, '.noa/manifest.json')).toBe(before);
+  });
+
+  it.each(['{"version":1,"notes":{"Sample.md":{"id":"a1a1', 'null', '{"version":2,"notes":{}}'])(
+    'keeps one copy of a damaged manifest before rebuilding it: %s',
+    async (damaged) => {
+      const root = createMemRoot();
+      await writeRawFile(root, 'Sample.md', 'body');
+      await writeRawFile(root, '.noa/manifest.json', damaged);
+      await scanDirectory(asFsHandle(root), []);
+      await writeNote(asFsHandle(root), makeNote({ id: 'b2b2b2b2-0000-4000-8000-000000000002', title: 'Other' }), []);
+
+      const copies = listPaths(root).filter((path) => path.startsWith('.noa/manifest.damaged-'));
+      expect(copies).toHaveLength(1);
+      expect(await readFileText(root, copies[0])).toBe(damaged);
+      expect(await readFileText(root, '.noa/manifest.json')).toContain('Other.md');
+    },
+  );
+
+  it('scans a vault in which a file or folder has taken the name of the manifest', async () => {
+    const root = createMemRoot();
+    await writeRawFile(root, '.noa', 'a file');
+    await writeRawFile(root, 'manifest.json/Sample.md', 'body');
+    expect((await scanDirectory(asFsHandle(root), [])).notes.map((note) => note.vaultPath)).toEqual(['manifest.json/Sample.md']);
+  });
+
   it('reads a legacy root manifest.json and preserves it when writing the hidden manifest', async () => {
     const root = createMemRoot();
     const note = makeNote({ id: 'a1a1a1a1-0000-4000-8000-0000000000a3' });
@@ -1457,10 +1489,10 @@ describe('vault origin marking and write guard', () => {
     const root = createMemRoot();
     await writeRawFile(root, 'Fresh/Note.md', 'body');
 
-    const { newFolders } = await scanDirectory(asFsHandle(root), []);
+    const { folders } = await scanDirectory(asFsHandle(root), []);
 
-    expect(newFolders.length).toBeGreaterThan(0);
-    expect(newFolders.every((folder) => folder.origin === 'vault')).toBe(true);
+    expect(folders.length).toBeGreaterThan(0);
+    expect(folders.every((folder) => folder.origin === 'vault')).toBe(true);
   });
 
   it('refuses to write a note that is not vault-origin (defense in depth)', async () => {

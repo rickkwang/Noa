@@ -1,6 +1,6 @@
-import Fuse, { type Expression, type FuseResult } from 'fuse.js';
 import { stripTaskMarkers } from '../lib/taskParser';
 import { Folder, Note } from '../types';
+import { fuzzyScore, longestFuzzyRun } from './fuzzy';
 
 interface ParsedQuery {
   tags: string[];
@@ -74,37 +74,45 @@ const toSnippetText = (markdown: string): string => markdown
   .trim();
 
 export interface SearchResult {
-  note: Note;
-  titleSnippet: string;
-  contentSnippet: string;
+  readonly note: Note;
+  readonly titleSnippet: string;
+  readonly contentSnippet: string;
 }
 
-const CACHE_MAX_SIZE = 100;
+const SNIPPET_LENGTH = 120;
+
+// What matching needs from a note, derived once per note object. Every edit makes a new Note, so identity is the key.
+interface IndexedNote {
+  title: string;
+  content: string;
+  titleNorm?: number;
+  contentNorm?: number;
+}
+
+// Shorter fields rank higher: 1 / √words, to three decimals.
+function fieldNorm(text: string): number {
+  let words = 0;
+  let inWord = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const isSpace = text.charCodeAt(i) === 32;
+    if (!isSpace && !inWord) words += 1;
+    inWord = !isSpace;
+  }
+  return Math.round(1000 / Math.sqrt(words)) / 1000;
+}
+
+const EMPTY_INDEX: IndexedNote = { title: '', content: '' };
 
 export class SearchEngine {
-  private fuse: Fuse<Note>;
-  private notes: Note[];
-  private folders: Folder[];
-  private caseSensitive: boolean;
-  private fuzzySearch: boolean;
-  private notesVersion: number;
-  private cache: Map<string, SearchResult[]>;
+  // Dropped with the engine, so the lowercased copies only exist while a search is open.
+  private index = new WeakMap<Note, IndexedNote>();
 
-  constructor(notes: Note[], caseSensitive: boolean = false, fuzzySearch: boolean = true, folders: Folder[] = []) {
-    this.notes = notes;
-    this.folders = folders;
-    this.caseSensitive = caseSensitive;
-    this.fuzzySearch = fuzzySearch;
-    this.notesVersion = 1;
-    this.cache = new Map();
-    this.fuse = new Fuse(notes, {
-      keys: ['title', 'content'],
-      includeMatches: true,
-      threshold: 0.3,
-      ignoreLocation: true,
-      isCaseSensitive: caseSensitive,
-    });
-  }
+  constructor(
+    private notes: Note[],
+    private caseSensitive: boolean = false,
+    private fuzzySearch: boolean = true,
+    private folders: Folder[] = [],
+  ) {}
 
   public updateNotes(notes: Note[], caseSensitive?: boolean, fuzzySearch?: boolean, folders?: Folder[]) {
     this.notes = notes;
@@ -112,248 +120,159 @@ export class SearchEngine {
     if (fuzzySearch !== undefined) this.fuzzySearch = fuzzySearch;
     if (caseSensitive !== undefined && caseSensitive !== this.caseSensitive) {
       this.caseSensitive = caseSensitive;
-      this.fuse = new Fuse(notes, {
-        keys: ['title', 'content'],
-        includeMatches: true,
-        threshold: 0.3,
-        ignoreLocation: true,
-        isCaseSensitive: caseSensitive,
-      });
-    } else {
-      this.fuse.setCollection(notes);
+      this.index = new WeakMap();
     }
-    this.notesVersion += 1;
-    this.cache.clear();
   }
 
-  public search(queryString: string, caseSensitive?: boolean): SearchResult[] {
-    const isCaseSensitive = caseSensitive ?? this.caseSensitive;
-    const normalize = (s: string) => isCaseSensitive ? s : s.toLowerCase();
-    const cacheKey = `${this.notesVersion}|${isCaseSensitive ? 1 : 0}|${this.fuzzySearch ? 1 : 0}|${queryString}`;
-    const cached = this.cache.get(cacheKey);
-    if (cached) {
-      // Re-insert to mark as most-recently-used (Map preserves insertion order).
-      this.cache.delete(cacheKey);
-      this.cache.set(cacheKey, cached);
-      return cached;
-    }
+  public search(queryString: string): SearchResult[] {
+    const { tags, exactPhrases, keywords, folder, before, after } = parseQuery(queryString, this.caseSensitive);
+    const folderIds = folder
+      ? new Set(this.folders.filter((f) => this.normalize(f.name) === folder).map((f) => f.id))
+      : null;
 
-    if (!queryString.trim()) {
-      const allResults = this.notes.map(note => ({
-        note,
-        titleSnippet: note.title,
-        contentSnippet: this.getSnippet(note.content, []),
-      }));
-      if (this.cache.size >= CACHE_MAX_SIZE) {
-        const oldest = this.cache.keys().next().value;
-        if (oldest !== undefined) this.cache.delete(oldest);
-      }
-      this.cache.set(cacheKey, allResults);
-      return allResults;
-    }
-
-    const { tags, exactPhrases, keywords, folder, before, after } = parseQuery(queryString, isCaseSensitive);
-
-    let results: FuseResult<Note>[] = [];
+    let matched = this.notes.filter((note) => (
+      (!folderIds || folderIds.has(note.folder))
+      && (!before || new Date(note.updatedAt) <= before)
+      && (!after || new Date(note.updatedAt) >= after)
+      && tags.every((tag) => note.tags?.some((own) => this.normalize(own) === tag))
+      && exactPhrases.every((phrase) => this.contains(note, phrase))
+    ));
 
     if (keywords.length > 0) {
       if (this.fuzzySearch) {
-        results = this.fuse.search({
-          $and: keywords.map((keyword): Expression => ({ $or: [{ title: keyword }, { content: keyword }] })),
-        });
+        const scored: { note: Note; score: number }[] = [];
+        for (const note of matched) {
+          const score = this.score(note, keywords);
+          if (score !== null) scored.push({ note, score });
+        }
+        // Array sort is stable, so equal scores keep the workspace's order.
+        matched = scored.sort((a, b) => a.score - b.score).map((entry) => entry.note);
       } else {
-        // Exact substring match
-        results = this.notes
-          .filter(note =>
-            keywords.every(kw =>
-              normalize(note.title).includes(kw) || normalize(note.content).includes(kw)
-            )
-          )
-          .map((note) => ({ item: note } as FuseResult<Note>));
+        matched = matched.filter((note) => keywords.every((keyword) => this.contains(note, keyword)));
       }
+    }
+
+    const terms = [...exactPhrases, ...keywords];
+    return matched.map((note) => new LazySearchResult(note, () => this.snippets(note, terms, keywords)));
+  }
+
+  private normalize(text: string): string {
+    return this.caseSensitive ? text : text.toLowerCase();
+  }
+
+  private indexed(note: Note): IndexedNote {
+    let entry = this.index.get(note);
+    if (!entry) {
+      entry = { title: this.normalize(note.title), content: this.normalize(note.content) };
+      this.index.set(note, entry);
+    }
+    return entry;
+  }
+
+  private contains(note: Note, term: string): boolean {
+    const entry = this.indexed(note);
+    return entry.title.includes(term) || entry.content.includes(term);
+  }
+
+  // Lower is better; null when some keyword is in neither field. Each matching field multiplies in its own score,
+  // weighted by how short the field is, so a hit in a title outranks one in a long body.
+  private score(note: Note, keywords: string[]): number | null {
+    const entry = this.indexed(note);
+    let total = 1;
+    for (const keyword of keywords) {
+      const title = fuzzyScore(entry.title, keyword);
+      const content = fuzzyScore(entry.content, keyword);
+      if (title === null && content === null) return null;
+      if (title !== null) total *= Math.pow(title || Number.EPSILON, 0.5 * (entry.titleNorm ??= fieldNorm(note.title)));
+      if (content !== null) total *= Math.pow(content || Number.EPSILON, 0.5 * (entry.contentNorm ??= fieldNorm(note.content)));
+    }
+    return total;
+  }
+
+  // Literal occurrences are highlighted in preference to the fuzzy run, which is a fallback for misspellings.
+  private snippets(note: Note, terms: string[], keywords: string[]): { title: string; content: string } {
+    const { title, content } = note;
+    const entry = this.index.get(note) ?? EMPTY_INDEX;
+    const hasLiteral = (text: string) => terms.some((term) => this.normalize(text).includes(term));
+    const fuzzyRange = (text: string) => this.fuzzySearch
+      ? longestFuzzyRun(text, keywords.filter((keyword) => fuzzyScore(text, keyword) !== null))
+      : null;
+    const display = toSnippetText(stripTaskMarkers(content));
+    let contentSnippet: string;
+    if (display !== content || hasLiteral(display)) {
+      contentSnippet = this.literalSnippet(display, terms);
     } else {
-      results = this.notes.map((note) => ({ item: note } as FuseResult<Note>));
+      const range = fuzzyRange(entry.content);
+      contentSnippet = range ? this.rangeSnippet(content, range) : plainSnippet(content);
     }
-
-    // Filter by tags first (strict match)
-    if (tags.length > 0) {
-      results = results.filter(({ item }) =>
-        tags.every(tag => item.tags?.map(t => normalize(t)).includes(tag))
-      );
-    }
-
-    // Filter by exact phrases (strict match)
-    if (exactPhrases.length > 0) {
-      results = results.filter(({ item }) =>
-        exactPhrases.every(phrase =>
-          normalize(item.title).includes(phrase) ||
-          normalize(item.content).includes(phrase)
-        )
-      );
-    }
-
-    // Filter by in:folder
-    if (folder) {
-      const matchedFolderIds = new Set(this.folders
-        .filter(f => normalize(f.name) === folder)
-        .map(f => f.id));
-      results = results.filter(({ item }) => matchedFolderIds.has(item.folder));
-    }
-
-    // Filter by before:/after: (based on updatedAt)
-    if (before) {
-      results = results.filter(({ item }) => new Date(item.updatedAt) <= before!);
-    }
-    if (after) {
-      results = results.filter(({ item }) => new Date(item.updatedAt) >= after!);
-    }
-
-    // Literal occurrences win over Fuse's indices, which include scattered 1-char fuzzy fragments.
-    const literalTerms = [...exactPhrases, ...keywords];
-    const hasLiteral = (text: string) => literalTerms.some(term => normalize(text).includes(term));
-    const mappedResults = results.map(result => {
-      const fuseIndices = (key: string) => (result.matches ?? [])
-        .filter((match) => match.key === key)
-        .flatMap((match) => match.indices as readonly [number, number][]);
-
-      const { title, content } = result.item;
-      const displayContent = toSnippetText(stripTaskMarkers(content));
-      return {
-        note: result.item,
-        titleSnippet: hasLiteral(title)
-          ? this.highlightExact(title, literalTerms, isCaseSensitive)
-          : this.highlightRanges(title, this.pickFuseRange(fuseIndices('title'))),
-        contentSnippet: displayContent !== content || hasLiteral(displayContent)
-          ? this.getSnippet(displayContent, literalTerms, isCaseSensitive)
-          : this.getFuseSnippet(content, this.pickFuseRange(fuseIndices('content'))),
-      };
-    });
-    // True LRU: evict the first (least-recently-used) key when over the cap.
-    if (this.cache.size >= CACHE_MAX_SIZE) {
-      const oldest = this.cache.keys().next().value;
-      if (oldest !== undefined) this.cache.delete(oldest);
-    }
-    this.cache.set(cacheKey, mappedResults);
-    return mappedResults;
-  }
-
-  private createBoldMarkers(source: string): { open: string; close: string } {
-    let open = '[[__NOA_B_OPEN__]]';
-    let close = '[[__NOA_B_CLOSE__]]';
-    while (source.includes(open) || source.includes(close)) {
-      open = `${open}_`;
-      close = `${close}_`;
-    }
-    return { open, close };
-  }
-
-  // Snippets use plain markers; HighlightedText builds React nodes, so no raw HTML reaches the DOM.
-  private wrapBold(text: string, marker: { open: string; close: string }): string {
-    return `${marker.open}${text}${marker.close}`;
-  }
-
-  private escapeHtml(text: string): string {
-    return text
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
-  }
-
-  private finalizeSnippet(text: string, marker: { open: string; close: string }): string {
-    return this.escapeHtml(text)
-      .replaceAll(marker.open, '<b>')
-      .replaceAll(marker.close, '</b>');
+    const titleRange = hasLiteral(title) ? null : fuzzyRange(entry.title);
+    return {
+      title: titleRange ? highlight(title, [titleRange]) : this.highlightTerms(title, terms),
+      content: contentSnippet,
+    };
   }
 
   // Ranges are collected against the original text (then merged) so one term can't match inside another's markers.
-  private highlightExact(text: string, phrases: string[], caseSensitive: boolean = false): string {
-    const flags = caseSensitive ? 'g' : 'gi';
+  private highlightTerms(text: string, terms: string[]): string {
     const ranges: [number, number][] = [];
-    phrases.filter(Boolean).forEach(phrase => {
-      const regex = new RegExp(phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), flags);
-      for (const match of text.matchAll(regex)) {
-        ranges.push([match.index, match.index + match[0].length - 1]);
-      }
-    });
+    for (const term of terms) {
+      if (!term) continue;
+      const regex = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), this.caseSensitive ? 'g' : 'gi');
+      for (const match of text.matchAll(regex)) ranges.push([match.index, match.index + match[0].length - 1]);
+    }
     ranges.sort((a, b) => a[0] - b[0]);
     const merged: [number, number][] = [];
-    ranges.forEach(([start, end]) => {
+    for (const [start, end] of ranges) {
       const last = merged[merged.length - 1];
       if (last && start <= last[1] + 1) last[1] = Math.max(last[1], end);
       else merged.push([start, end]);
-    });
-    return this.highlightRanges(text, merged);
-  }
-
-  private getSnippet(content: string, phrases: string[], caseSensitive: boolean = false): string {
-    content = toSnippetText(stripTaskMarkers(content));
-    if (phrases.length === 0) {
-      if (!content.trim()) return '';
-      const plainSnippet = content.slice(0, 120) + (content.length > 120 ? '...' : '');
-      return this.finalizeSnippet(plainSnippet, this.createBoldMarkers(plainSnippet));
     }
-
-    const normalizedContent = caseSensitive ? content : content.toLowerCase();
-    let bestIndex = -1;
-
-    for (const phrase of phrases) {
-      const idx = normalizedContent.indexOf(phrase);
-      if (idx !== -1 && (bestIndex === -1 || idx < bestIndex)) bestIndex = idx;
-    }
-
-    if (bestIndex === -1) {
-      if (!content.trim()) return '';
-      const plainSnippet = content.slice(0, 120) + (content.length > 120 ? '...' : '');
-      return this.finalizeSnippet(plainSnippet, this.createBoldMarkers(plainSnippet));
-    }
-
-    const start = Math.max(0, bestIndex - 40);
-    const end = Math.min(content.length, bestIndex + 80);
-    const snippet = (start > 0 ? '...' : '') + content.slice(start, end) + (end < content.length ? '...' : '');
-
-    return this.highlightExact(snippet, phrases, caseSensitive);
+    return highlight(text, merged);
   }
 
-  // Fuzzy fallback noise rule: keep only the single longest Fuse range (earliest on ties), and only if it spans >= 2 chars.
-  private pickFuseRange(indices: readonly [number, number][]): [number, number][] {
-    let best: [number, number] | undefined;
-    indices.forEach(([start, end]) => {
-      if (end - start + 1 >= 2 && (!best || end - start > best[1] - best[0])) best = [start, end];
-    });
-    return best ? [best] : [];
+  private literalSnippet(text: string, terms: string[]): string {
+    const normalized = this.normalize(text);
+    const hits = terms.map((term) => normalized.indexOf(term)).filter((index) => index !== -1);
+    if (hits.length === 0) return plainSnippet(text);
+    const start = Math.max(0, Math.min(...hits) - 40);
+    const end = Math.min(text.length, Math.min(...hits) + 80);
+    return this.highlightTerms(ellipsize(text, start, end), terms);
   }
 
-  private highlightRanges(text: string, indices: readonly [number, number][]): string {
-    const marker = this.createBoldMarkers(text);
-    let result = '';
-    let lastIndex = 0;
-
-    indices.forEach(([start, end]) => {
-      result += text.slice(lastIndex, start);
-      result += this.wrapBold(text.slice(start, end + 1), marker);
-      lastIndex = end + 1;
-    });
-    result += text.slice(lastIndex);
-    return this.finalizeSnippet(result, marker);
+  private rangeSnippet(text: string, [from, to]: [number, number]): string {
+    const start = Math.max(0, from - 40);
+    const end = Math.min(text.length, from + 80);
+    const body = highlight(text.slice(start, end), to <= end ? [[from - start, to - start]] : []);
+    return (start > 0 ? '...' : '') + body + (end < text.length ? '...' : '');
   }
+}
 
-  private getFuseSnippet(content: string, indices: readonly [number, number][]): string {
-    if (indices.length === 0) {
-      if (!content.trim()) return '';
-      const plainSnippet = content.slice(0, 120) + (content.length > 120 ? '...' : '');
-      return this.finalizeSnippet(plainSnippet, this.createBoldMarkers(plainSnippet));
-    }
+// Snippets scan the whole note, and only the rows on screen need them.
+class LazySearchResult implements SearchResult {
+  private built?: { title: string; content: string };
+  constructor(readonly note: Note, private readonly build: () => { title: string; content: string }) {}
+  get titleSnippet() { return (this.built ??= this.build()).title; }
+  get contentSnippet() { return (this.built ??= this.build()).content; }
+}
 
-    const [firstMatchStart] = indices[0];
-    const start = Math.max(0, firstMatchStart - 40);
-    const end = Math.min(content.length, firstMatchStart + 80);
+const ellipsize = (text: string, start: number, end: number): string =>
+  (start > 0 ? '...' : '') + text.slice(start, end) + (end < text.length ? '...' : '');
 
-    const adjustedIndices = indices
-      .filter(([s, e]) => s >= start && e <= end)
-      .map(([s, e]) => [s - start, e - start] as [number, number]);
+const plainSnippet = (text: string): string => (text.trim() ? escapeHtml(ellipsize(text, 0, SNIPPET_LENGTH)) : '');
 
-    const snippet = this.highlightRanges(content.slice(start, end), adjustedIndices);
+const escapeHtml = (text: string): string => text
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;');
 
-    return (start > 0 ? '...' : '') + snippet + (end < content.length ? '...' : '');
+// The text is escaped piece by piece, so the only tags in a snippet are the <b> pairs added here. HighlightedText
+// turns those into React nodes; no raw HTML reaches the DOM.
+function highlight(text: string, ranges: readonly [number, number][]): string {
+  let result = '';
+  let last = 0;
+  for (const [start, end] of ranges) {
+    result += `${escapeHtml(text.slice(last, start))}<b>${escapeHtml(text.slice(start, end + 1))}</b>`;
+    last = end + 1;
   }
+  return result + escapeHtml(text.slice(last));
 }

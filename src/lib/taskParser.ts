@@ -199,7 +199,7 @@ export const parseTasksFromNotes = (notes: Note[]): GlobalTask[] => {
       noteTasks = parseTasksFromNote(note);
       noteTasksCache.set(note, noteTasks);
     }
-    tasks.push(...noteTasks);
+    for (const task of noteTasks) tasks.push(task);
   });
 
   // Default sort: incomplete first, high priority first, due date first

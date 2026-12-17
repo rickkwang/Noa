@@ -99,7 +99,6 @@ const SYNC_WATCHDOG_INTERVAL_MS = 45_000;
 // External-change polling cadence. The FSA API has no watcher; window focus is
 // the primary signal (returning from Obsidian/Finder), the interval the backstop.
 const EXTERNAL_POLL_INTERVAL_MS = 60_000;
-const VAULT_AUTHORITATIVE_MERGE = { mode: 'vault-authoritative' as const };
 
 export function shouldAutoRetrySyncFailure(error: unknown): boolean {
   return !(error instanceof VaultWriteConflictError)
@@ -446,7 +445,6 @@ export function useFileSync({
         handle,
         currentNotes,
         currentFolders,
-        VAULT_AUTHORITATIVE_MERGE,
       );
       if (generation !== retryGeneration.current || disconnectingRef.current) return null;
       await onImportData(merged, mergedFolders, workspaceNameRef.current, true, deletedNoteIds, 'vault');

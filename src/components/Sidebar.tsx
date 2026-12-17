@@ -1,6 +1,7 @@
 import React, { memo, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { STORAGE_KEYS } from '../constants/storageKeys';
+import { useOutsidePointerDown } from '../hooks/useOutsidePointerDown';
 import { useSidebarDrag } from '../hooks/useSidebarDrag';
 import { useSidebarSearch } from '../hooks/useSidebarSearch';
 import { classifyFolderImportFile } from '../lib/importUtils';
@@ -10,8 +11,10 @@ import { builtinTemplates, applyTemplate } from '../lib/templates';
 import { VAULT_ROOT_FOLDER_ID } from '../lib/workspaceOwnership';
 import { Note, Folder as FolderType } from '../types';
 import { FileNode, buildFolderTree, FolderTreeNode } from './sidebar/FileNode';
+import { SearchResults } from './sidebar/SearchResults';
 import { VaultFooter, VaultFooterProps } from './sidebar/VaultFooter';
-import { FileText, Plus, Folder, FolderPlus, BookOpen, Calendar, SquarePen, Users, ChevronsUpDown, ChevronsDownUp, Dices, X, MoreHorizontal, Check, Search } from '@/src/lib/icons';
+import { WindowedRows } from './sidebar/WindowedRows';
+import { FileText, Plus, Folder, FolderPlus, BookOpen, Calendar, SquarePen, Users, ChevronsUpDown, ChevronsDownUp, Dices, MoreHorizontal, Check, Search } from '@/src/lib/icons';
 
 interface SidebarSearchField {
   inputRef: React.RefObject<HTMLInputElement | null>;
@@ -37,32 +40,13 @@ const templateMenuIcons: Record<string, typeof FileText> = {
   reading: BookOpen,
 };
 
-// Renders a search-highlight snippet safely without dangerouslySetInnerHTML.
-// The search engine wraps matched characters in <b>…</b>; we parse those tags
-// out and reconstruct the content as React nodes — no raw HTML ever reaches the DOM.
-function HighlightedText({ text }: { text: string | null | undefined }) {
-  if (!text) return null;
-  const parts = text.split(/(<b>|<\/b>)/);
-  const nodes: React.ReactNode[] = [];
-  let inBold = false;
-  for (let i = 0; i < parts.length; i++) {
-    const part = parts[i];
-    if (part === '<b>') { inBold = true; continue; }
-    if (part === '</b>') { inBold = false; continue; }
-    if (part === '') continue;
-    // SearchEngine escapes these characters before inserting its <b> markers.
-    // Decode one layer into React text nodes, which remain safe without raw HTML.
-    const plain = part.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-    nodes.push(inBold ? <b key={i}>{plain}</b> : <React.Fragment key={i}>{plain}</React.Fragment>);
-  }
-  return <>{nodes}</>;
-}
-
 function isInlinePreviewableAttachment(file: File): boolean {
   return file.type.startsWith('image/')
     || /\.(jpg|jpeg|png|gif|webp|svg|avif|bmp|ico|tif|tiff)$/i.test(file.name);
 }
 
+const titleOrder = new Intl.Collator();
+const getNoteId = (note: Note) => note.id;
 const NOA_ROOT_DROP_TARGET_ID = '__root_noa__';
 
 // Whether a folder or any folder below it holds the note; drives the kept branch guides.
@@ -216,14 +200,7 @@ export default memo(function Sidebar({
   useEffect(() => { lsSet(STORAGE_KEYS.NOTE_SORT_ORDER, noteSortOrder); }, [noteSortOrder]);
   const [isActionsMenuOpen, setIsActionsMenuOpen] = useState(false);
   const actionsMenuRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!isActionsMenuOpen) return;
-    const close = (event: Event) => {
-      if (!actionsMenuRef.current?.parentElement?.contains(event.target as Node)) setIsActionsMenuOpen(false);
-    };
-    document.addEventListener('pointerdown', close);
-    return () => document.removeEventListener('pointerdown', close);
-  }, [isActionsMenuOpen]);
+  useOutsidePointerDown(isActionsMenuOpen, (target) => actionsMenuRef.current?.parentElement?.contains(target), () => setIsActionsMenuOpen(false));
 
 
   // Sorted once per notes/sort-order change, not per render.
@@ -236,8 +213,9 @@ export default memo(function Sidebar({
       map.set(key, list);
     });
     const compare: (a: Note, b: Note) => number =
-      noteSortOrder === 'name' ? (a, b) => (a.title || '').localeCompare(b.title || '')
-      : (a, b) => b.updatedAt.localeCompare(a.updatedAt);
+      noteSortOrder === 'name' ? (a, b) => titleOrder.compare(a.title || '', b.title || '')
+      // ISO timestamps order as plain strings; this runs on every edit.
+      : (a, b) => (a.updatedAt === b.updatedAt ? 0 : a.updatedAt < b.updatedAt ? 1 : -1);
     map.forEach((list) => list.sort(compare));
     return map;
   }, [notes, noteSortOrder]);
@@ -338,6 +316,27 @@ export default memo(function Sidebar({
     [handleDragTarget]
   );
 
+  const renderNoteRows = useCallback((rows: Note[], depth: number) => (
+    <WindowedRows items={rows} getId={getNoteId} keepId={activeNoteId}>
+      {(note) => (
+        <SidebarNoteRow
+          key={note.id}
+          note={note}
+          depth={depth}
+          isActive={activeNoteId === note.id}
+          isSelected={selectedNoteIds.has(note.id)}
+          isDragging={draggingId === note.id}
+          onSelect={handleNoteRowSelect}
+          onRequestDelete={handleNoteRowDelete}
+          onRename={onRenameNote}
+          onDuplicate={onDuplicateNote}
+          onDragStart={handleDragStartItem}
+          onDragEnd={handleDragEndItem}
+        />
+      )}
+    </WindowedRows>
+  ), [activeNoteId, draggingId, handleDragEndItem, handleDragStartItem, handleNoteRowDelete, handleNoteRowSelect, onDuplicateNote, onRenameNote, selectedNoteIds]);
+
   const renderFolderNode = useCallback((node: FolderTreeNode, depth: number, activeId: string, parentPath: string = '') => {
     const leafName = getFolderLeafName(node.folder.name);
     const markFolderTarget = handleDragTarget(node.folder.id, node.folder.id);
@@ -394,29 +393,18 @@ export default memo(function Sidebar({
           autoRename={renameFolderPath === node.folder.name}
           onAutoRenameStart={clearRenameFolderPath}
         >
-          {node.children.map((child) => renderFolderNode(child, depth + 1, activeId, nextPath))}
-          {childNotes.map((note) => (
-            <SidebarNoteRow
-              key={note.id}
-              note={note}
-              depth={depth + 1}
-              isActive={activeId === note.id}
-              isSelected={selectedNoteIds.has(note.id)}
-              isDragging={draggingId === note.id}
-              onSelect={handleNoteRowSelect}
-              onRequestDelete={handleNoteRowDelete}
-              onRename={onRenameNote}
-              onDuplicate={onDuplicateNote}
-              onDragStart={handleDragStartItem}
-              onDragEnd={handleDragEndItem}
-            />
-          ))}
-          {/* 22px aligns with FileNode's icon column: 2 (child padding) + 16 (chevron) + 4 (gap). */}
-          {!hasChildren && <div className="text-[var(--sidebar-text-muted,#898781)] py-1 font-ui" style={{ paddingLeft: '22px' }}>Empty</div>}
+          {() => (
+            <>
+              {node.children.map((child) => renderFolderNode(child, depth + 1, activeId, nextPath))}
+              {renderNoteRows(childNotes, depth + 1)}
+              {/* 22px aligns with FileNode's icon column: 2 (child padding) + 16 (chevron) + 4 (gap). */}
+              {!hasChildren && <div className="text-[var(--sidebar-text-muted,#898781)] py-1 font-ui" style={{ paddingLeft: '22px' }}>Empty</div>}
+            </>
+          )}
         </FileNode>
       </div>
     );
-  }, [activeAncestorFolderIds, activeNoteId, clearRenameFolderPath, createFolder, draggingId, dropTargetId, folderTreeResetKey, foldersExpandedByDefault, handleDragEndItem, handleDragTarget, handleDragStartItem, handleDropItem, handleNoteRowDelete, handleNoteRowSelect, notesByFolderId, onCreateNote, onDuplicateNote, onRenameNote, renameFolderPath, renameFolderWithValidation, revealActiveBranch, selectedNoteIds, templateMenuFolderId]);
+  }, [activeAncestorFolderIds, activeNoteId, clearRenameFolderPath, createFolder, draggingId, dropTargetId, folderTreeResetKey, foldersExpandedByDefault, handleDragEndItem, handleDragTarget, handleDragStartItem, handleDropItem, notesByFolderId, onCreateNote, renameFolderPath, renameFolderWithValidation, renderNoteRows, revealActiveBranch, templateMenuFolderId]);
 
   useEffect(() => {
     if (!blankMenu) return;
@@ -432,17 +420,7 @@ export default memo(function Sidebar({
     };
   }, [blankMenu]);
 
-  useEffect(() => {
-    if (!templateMenuFolderId) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as Element;
-      if (!target.closest('[data-template-menu]') && !target.closest('[data-template-btn]')) {
-        setTemplateMenuFolderId(null);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [templateMenuFolderId]);
+  useOutsidePointerDown(!!templateMenuFolderId, (target) => target.closest('[data-template-menu], [data-template-btn]'), () => setTemplateMenuFolderId(null));
 
   const [isDragOver, setIsDragOver] = useState(false);
 
@@ -656,7 +634,7 @@ export default memo(function Sidebar({
       {pendingDelete && (
         <div className="noa-confirm-reveal bg-[color-mix(in_srgb,var(--accent-color,#CC7D5E)_10%,transparent)] px-3 py-2.5 flex flex-col gap-2 font-ui shrink-0 z-10">
           <p className="text-xs leading-relaxed text-[var(--text-primary,#2D2D2B)]">
-            Delete "{pendingDelete.name}"?{' '}
+            Delete "<span data-capture-redact>{pendingDelete.name}</span>"?{' '}
             {pendingDelete.type === 'folder'
               ? (() => {
                   const target = folders.find((folder) => folder.id === pendingDelete.id);
@@ -679,7 +657,7 @@ export default memo(function Sidebar({
                           : `This folder and its subfolders contain ${count} note${count !== 1 ? 's' : ''}. All notes will be permanently deleted.`}</span>
                         <ul className="mt-1 list-disc list-inside">
                           {preview.map((n) => (
-                            <li key={n.id} className="truncate">{n.title}</li>
+                            <li key={n.id} className="truncate" data-capture-redact>{n.title}</li>
                           ))}
                           {affectedNotes.length > 5 && <li>…and {affectedNotes.length - 5} more</li>}
                         </ul>
@@ -693,7 +671,7 @@ export default memo(function Sidebar({
               : (() => {
                   const note = notes.find((n) => n.id === pendingDelete.id);
                   if (note?.origin === 'vault') {
-                    return `This will move "${note.vaultPath ?? `${note.title}.md`}" to .trash in the connected folder. Restore it using your file manager.`;
+                    return <>This will move "<span data-capture-redact>{note.vaultPath ?? `${note.title}.md`}</span>" to .trash in the connected folder. Restore it using your file manager.</>;
                   }
                   return 'You can undo this right after deleting.';
                 })()}
@@ -810,52 +788,7 @@ export default memo(function Sidebar({
       >
         <div className="pt-1 pb-2">
           {searchQuery ? (
-              <div>
-                <div className="text-xs text-[var(--sidebar-text-muted,#898781)] mb-1 mx-2 pl-3 pr-1 h-6 font-ui flex items-center justify-between">
-                  {/* With no hits the list below says so; the header keeps only the close button. */}
-                  <span>{searchResults.length > 0 && <><span className="tabular-nums">{searchResults.length}</span> {searchResults.length === 1 ? 'result' : 'results'}</>}</span>
-                  {onClearSearch && (
-                    <button
-                      onClick={onClearSearch}
-                      className="noa-sidebar-hover-surface text-[var(--sidebar-text-muted,#898781)] hover:text-[var(--sidebar-text,#52514E)] noa-press shrink-0 flex size-5 items-center justify-center rounded-md"
-                      title="Close search"
-                    >
-                      <X size={16} />
-                    </button>
-                  )}
-                </div>
-                {searchResults.map(result => (
-                  <div
-                    key={result.note.id}
-                    data-testid="search-result"
-                    data-active={activeNoteId === result.note.id || undefined}
-                    className={`noa-search-hit mx-2 rounded-lg px-3 py-2 cursor-pointer font-ui ${activeNoteId === result.note.id ? 'noa-ink-selected' : 'noa-sidebar-hover-surface-subtle'} transition-colors`}
-                    onClick={() => onSelectNote(result.note.id)}
-                  >
-                    <div className="noa-search-hit-title flex h-5 items-center gap-2 text-sm">
-                      <FileText size={16} className="shrink-0 text-[var(--sidebar-text-muted,#898781)]" />
-                      <span className="truncate" data-capture-redact={activeNoteId === result.note.id ? undefined : ''}>
-                        {result.titleSnippet ? <HighlightedText text={result.titleSnippet} /> : 'Untitled'}
-                      </span>
-                    </div>
-                    {result.contentSnippet && (
-                      <div className="mt-0.5 pl-[22px] text-xs leading-[18px] text-[var(--sidebar-text-muted,#898781)] break-words line-clamp-2" data-capture-redact={activeNoteId === result.note.id ? undefined : ''}>
-                        <HighlightedText text={result.contentSnippet} />
-                      </div>
-                    )}
-                    {result.note.tags && result.note.tags.length > 0 && (
-                      <div className="mt-0.5 truncate pl-[22px] text-xs leading-[18px] text-[var(--sidebar-text-muted,#898781)]" data-capture-redact={activeNoteId === result.note.id ? undefined : ''}>
-                        {result.note.tags.map(tag => `#${tag}`).join('  ')}
-                      </div>
-                    )}
-                  </div>
-                ))}
-                {searchResults.length === 0 && (
-                  <div className="noa-hint-in text-[var(--sidebar-text-muted,#898781)] px-2 py-4 font-ui text-sm text-center">
-                    No matches found
-                  </div>
-                )}
-              </div>
+              <SearchResults query={searchQuery} results={searchResults} activeNoteId={activeNoteId} onSelect={onSelectNote} onClear={onClearSearch} />
             ) : (
               <>
               <div
@@ -883,22 +816,7 @@ export default memo(function Sidebar({
                   className={dropTargetId === NOA_ROOT_DROP_TARGET_ID ? 'noa-sidebar-drop-root' : ''}
                 >
                   {noaFolderTree.map((node) => renderFolderNode(node, 0, activeNoteId))}
-                  {rootNoaNotes.map((note) => (
-                    <SidebarNoteRow
-                      key={note.id}
-                      note={note}
-                      depth={0}
-                      isActive={activeNoteId === note.id}
-                      isSelected={selectedNoteIds.has(note.id)}
-                      isDragging={draggingId === note.id}
-                      onSelect={handleNoteRowSelect}
-                      onRequestDelete={handleNoteRowDelete}
-                      onRename={onRenameNote}
-                      onDuplicate={onDuplicateNote}
-                      onDragStart={handleDragStartItem}
-                      onDragEnd={handleDragEndItem}
-                    />
-                  ))}
+                  {renderNoteRows(rootNoaNotes, 0)}
                 </div>
 
                 {/* Connected vault section — ownership is origin, not import provenance. */}
@@ -918,22 +836,7 @@ export default memo(function Sidebar({
                       className={dropTargetId === IMPORT_ROOT_DROP_TARGET_ID ? 'noa-sidebar-drop-root' : ''}
                     >
                       {vaultFolderTree.map((node) => renderFolderNode(node, 0, activeNoteId))}
-                      {rootVaultNotes.map((note) => (
-                        <SidebarNoteRow
-                          key={note.id}
-                          note={note}
-                          depth={0}
-                          isActive={activeNoteId === note.id}
-                          isSelected={selectedNoteIds.has(note.id)}
-                          isDragging={draggingId === note.id}
-                          onSelect={handleNoteRowSelect}
-                          onRequestDelete={handleNoteRowDelete}
-                          onRename={onRenameNote}
-                          onDuplicate={onDuplicateNote}
-                          onDragStart={handleDragStartItem}
-                          onDragEnd={handleDragEndItem}
-                        />
-                      ))}
+                      {renderNoteRows(rootVaultNotes, 0)}
                     </div>
                   </>
                 )}

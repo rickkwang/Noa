@@ -394,7 +394,7 @@ test('sidebar search keeps the latest query when an older refresh is pending', a
       return React.createElement(
         'pre',
         { id: 'search-result-ids' },
-        results.map((item: { note: { id: string } }) => item.note.id).join(','),
+        (results ?? []).map((item: { note: { id: string } }) => item.note.id).join(','),
       );
     }
 

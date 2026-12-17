@@ -32,6 +32,12 @@ const historyStore = localforage.createInstance({
   storeName: 'history'
 });
 
+// Finds one note's snapshots by key, so saving a version never reads every other note's history.
+// The id is matched whole, up to the timestamp: one note's id can be a prefix of another's.
+async function snapshotKeys(noteId: string): Promise<string[]> {
+  return (await historyStore.keys()).filter((key) => /^history:(.*):\d{4}-\d\d-\d\d/s.exec(key)?.[1] === noteId);
+}
+
 const VAULT_PENDING_OPERATIONS_KEY = 'vault-pending-operations';
 let vaultOperationQueue: Promise<void> = Promise.resolve();
 
@@ -232,13 +238,7 @@ export const storage = {
   async pruneOrphanedNotes(validIds: string[]): Promise<void> {
     try {
       const validSet = new Set(validIds);
-      const keysToDelete: string[] = [];
-      await notesStore.iterate<Note, void>((_value, key) => {
-        if (key.startsWith('note:')) {
-          const id = key.slice(5);
-          if (!validSet.has(id)) keysToDelete.push(key);
-        }
-      });
+      const keysToDelete = (await notesStore.keys()).filter((key) => key.startsWith('note:') && !validSet.has(key.slice(5)));
       // allSettled, not all: one failed removeItem must not strand later orphans,
       // which would resurrect on next load.
       const results = await Promise.allSettled(keysToDelete.map(k => notesStore.removeItem(k)));
@@ -317,12 +317,9 @@ export const storage = {
   },
 
   async getSnapshots(noteId: string): Promise<NoteSnapshot[]> {
-    const snapshots: NoteSnapshot[] = [];
-    await historyStore.iterate<NoteSnapshot, void>((value) => {
-      if (value.noteId === noteId) {
-        snapshots.push(value);
-      }
-    });
+    const keys = await snapshotKeys(noteId);
+    const snapshots = (await Promise.all(keys.map((key) => historyStore.getItem<NoteSnapshot>(key))))
+      .filter((value): value is NoteSnapshot => value !== null);
     snapshots.sort((a, b) => b.savedAt.localeCompare(a.savedAt));
     return snapshots;
   },
@@ -359,10 +356,7 @@ export const storage = {
   },
 
   async deleteSnapshotsForNote(noteId: string): Promise<void> {
-    const keys: string[] = [];
-    await historyStore.iterate<NoteSnapshot, void>((value, key) => {
-      if (value.noteId === noteId) keys.push(key);
-    });
+    const keys = await snapshotKeys(noteId);
     await Promise.allSettled(keys.map(k => historyStore.removeItem(k)));
   },
 

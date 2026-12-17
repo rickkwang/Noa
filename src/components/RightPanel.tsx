@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { RIGHT_TABS, RIGHT_TAB_LABELS, type PaneBadges, type RightTab } from '../constants/rightTabs';
 import { STORAGE_KEYS } from '../constants/storageKeys';
 import { useIsDark } from '../hooks/useIsDark';
+import { useOutsidePointerDown } from '../hooks/useOutsidePointerDown';
 import { useTopologySnapshot } from '../hooks/useTopologySnapshot';
 import { buildGraphModel, pruneGraphTagFilter, type GraphGroup } from '../lib/graphModel';
 import { THEME_SURFACES } from '../lib/themePalette';
@@ -248,14 +249,7 @@ export default memo(function RightPanel({
   const [animateKey, setAnimateKey] = useState(0);
   const [graphForces, setGraphForces] = useState<GraphForces>(DEFAULT_GRAPH_FORCES);
   const [labelFadeThreshold, setLabelFadeThreshold] = useState(DEFAULT_LABEL_FADE_THRESHOLD);
-  useEffect(() => {
-    if (!showGraphSearch) return;
-    const handlePointerDown = (event: PointerEvent) => {
-      if (!graphSearchRef.current?.contains(event.target as Node)) setShowGraphSearch(false);
-    };
-    document.addEventListener('pointerdown', handlePointerDown);
-    return () => document.removeEventListener('pointerdown', handlePointerDown);
-  }, [showGraphSearch]);
+  useOutsidePointerDown(showGraphSearch, (target) => graphSearchRef.current?.contains(target), () => setShowGraphSearch(false));
   // Counts only settings that drop nodes; colour and size are display-only.
   const activeFilterCount =
     (localDepth > 0 && activeNoteId ? 1 : 0) +

@@ -4,6 +4,8 @@ import { parseProperties, tagsFromProperties } from './frontmatterProperties';
 
 // Keep line boundaries while removing text that is inactive in the preview.
 const stripCodeSpans = (content: string): string => {
+  // Runs on every keystroke, and most notes have neither comments nor code.
+  if (!['`', '~~~', '%%', '<!--'].some((marker) => content.includes(marker))) return content;
   const blank = (value: string) => value.replace(/[^\r\n]/g, ' ');
   return content
     .replace(/%%[\s\S]*?%%|<!--[\s\S]*?-->/g, blank)
@@ -37,6 +39,7 @@ export const parseMarkdownLinkTarget = (rawHref: string): string | null => {
 };
 
 export const extractLinks = (content: string): string[] => {
+  if (!content.includes('[')) return [];
   const sanitized = stripCodeSpans(content);
   const targets = new Set<string>();
 
@@ -63,6 +66,8 @@ export const extractLinks = (content: string): string[] => {
     if (target) targets.add(target);
   });
 
+  // Reference links need a `[label]: target` definition somewhere in the note.
+  if (!sanitized.includes(']:')) return Array.from(targets);
   const definitions = new Map<string, string | null>();
   const referenceSource = sanitized.replace(/^ {0,3}(?:>[ \t]?)+/gm, '').replace(
     /^ {0,3}(?:[-+*][ \t]+|\d+[.)][ \t]+)?\[([^\]\n]+)\]:[ \t]*(?:\r?\n[ \t]*)?(<[^>\n]+>|[^\s]+)/gm,
@@ -330,33 +335,26 @@ export const resolveLinkTarget = (rawTarget: string, index: LinkIndex, sourceFol
   return null;
 };
 
-const computeLinkRefs = (note: Note, index: LinkIndex): string[] => {
+// Returns the same object when the links still resolve to the same notes: caches and memoised rows key on identity.
+const withLinkRefs = (note: Note, index: LinkIndex): Note => {
   const refs = new Set<string>();
   (note.links ?? []).forEach((target) => {
     const id = resolveLinkTarget(target, index, note.folder ?? '');
     if (id) refs.add(id);
   });
-  return Array.from(refs);
+  const linkRefs = Array.from(refs);
+  return sameValues(note.linkRefs, linkRefs) ? note : { ...note, linkRefs };
 };
 
 export const recomputeLinkRefsForNotes = (notes: Note[], folders: Array<Pick<Folder, 'id' | 'name'>> = []): Note[] => {
   const index = buildLinkIndex(notes, folders);
-  return notes.map((note) => ({
-    ...note,
-    linkRefs: computeLinkRefs(note, index),
-  }));
+  return notes.map((note) => withLinkRefs(note, index));
 };
 
 export const recomputeLinkRefsForSubset = (notes: Note[], targetIds: Set<string>, folders: Array<Pick<Folder, 'id' | 'name'>> = []): Note[] => {
   if (targetIds.size === 0) return notes;
   const index = buildLinkIndex(notes, folders);
-  return notes.map((note) => {
-    if (!targetIds.has(note.id)) return note;
-    return {
-      ...note,
-      linkRefs: computeLinkRefs(note, index),
-    };
-  });
+  return notes.map((note) => (targetIds.has(note.id) ? withLinkRefs(note, index) : note));
 };
 
 type TopologyNote = Pick<Note, 'id' | 'title' | 'links' | 'linkRefs'> & Partial<Pick<Note, 'tags' | 'folder'>>;

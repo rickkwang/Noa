@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { useOutsidePointerDown } from '../../hooks/useOutsidePointerDown';
 import { SettingsCheck as Check, SettingsChevronDown as ChevronDown } from '@/src/lib/icons';
 
 interface SettingsSelectOption<T extends string> {
@@ -26,14 +27,7 @@ export default function SettingsSelect<T extends string>({ value, options, onCha
   const baseId = useId();
   const current = options.find((option) => option.value === value);
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    return () => document.removeEventListener('pointerdown', onPointerDown);
-  }, [open]);
+  useOutsidePointerDown(open, (target) => rootRef.current?.contains(target), () => setOpen(false));
 
   // Opening puts focus on the current option so the list can be driven from the keyboard.
   useEffect(() => {

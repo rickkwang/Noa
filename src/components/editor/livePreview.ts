@@ -38,6 +38,20 @@ const calloutLines = {
   warn: Decoration.line({ class: 'cm-lp-callout cm-lp-callout-warn' }),
   alert: Decoration.line({ class: 'cm-lp-callout cm-lp-callout-alert' }),
 };
+// Wrapped list lines start under the item's text, as in the Reading view. Padding and a negative indent cancel out on
+// the first line, so the width, an estimate in em, only places the lines after it. It stays the same while the cursor
+// shows the marker's source, so nothing shifts.
+const hangingIndents = new Map<string, Decoration>();
+const hangingIndent = (leading: string, marker: string, isTask: boolean) => {
+  const space = 0.28;
+  const box = 1.4;
+  const indent = leading.length * space;
+  const bullet = /^[-*+]$/.test(marker);
+  const width = (indent + (bullet ? box : (marker.length - 0.5) * 0.5) + (isTask && !bullet ? space + box : 0) + space).toFixed(2);
+  let deco = hangingIndents.get(width);
+  if (!deco) hangingIndents.set(width, deco = Decoration.line({ attributes: { style: `padding-left: ${width}em; text-indent: -${width}em` } }));
+  return deco;
+};
 const taskDone = Decoration.mark({ class: 'cm-lp-task-done' });
 const listNumber = Decoration.mark({ class: 'cm-lp-list-number' });
 const footnoteDefLine = Decoration.line({ class: 'cm-lp-footnote-def' });
@@ -75,16 +89,6 @@ const HIGHLIGHT = /==([^=\n]+?)==/g;
 const FOOTNOTE_REF = /\[\^([^\]\s]+)\](?!:)/g;
 const FOOTNOTE_DEF = /^ {0,3}\[\^[^\]\s]+\]:/;
 
-// `%%comments%%`, which the Reading view drops. Cached per document, like the link definitions.
-const commentsByDoc = new WeakMap<EditorState['doc'], { from: number; to: number }[]>();
-function commentRanges(doc: EditorState['doc']) {
-  let ranges = commentsByDoc.get(doc);
-  if (!ranges) {
-    ranges = [...doc.toString().matchAll(/%%[\s\S]*?%%/g)].map((m) => ({ from: m.index ?? 0, to: (m.index ?? 0) + m[0].length }));
-    commentsByDoc.set(doc, ranges);
-  }
-  return ranges;
-}
 // Only at the start of a quote line: "> [!note]", not "> see [!note]".
 const CALLOUT_MARKER = /(?<=^\s*>\s*)\[!([A-Za-z-]+)\][+-]?/;
 const CODE_NODES = new Set(['InlineCode', 'FencedCode', 'CodeBlock', 'CodeText']);
@@ -113,21 +117,40 @@ function isInCode(state: EditorState, pos: number): boolean {
 
 const normalizeLabel = (label: string) => label.trim().replace(/\s+/g, ' ').toLowerCase();
 
-// Reference definitions, `[label]: url`. The first definition of a label wins, as in CommonMark.
-// Cached per document: the plugin rebuilds on every cursor move, and a document never changes in place.
-const definitionsByDoc = new WeakMap<EditorState['doc'], Map<string, string>>();
-function linkDefinitions(doc: EditorState['doc']): Map<string, string> {
-  const cached = definitionsByDoc.get(doc);
+interface DocScan {
+  /** Reference definitions, `[label]: url`. The first definition of a label wins, as in CommonMark. */
+  definitions: Map<string, string>;
+  /** Lines containing `$$`. */
+  mathLines: { from: number; to: number; text: string }[];
+  /** `%%comments%%`, which the Reading view drops. */
+  comments: { from: number; to: number }[];
+}
+
+// One pass over the lines for the document-wide constructs the syntax tree does not have.
+// Cached per document: the plugins rebuild on every cursor move, and a document never changes in place.
+const scans = new WeakMap<EditorState['doc'], DocScan>();
+function scanDoc(doc: EditorState['doc']): DocScan {
+  const cached = scans.get(doc);
   if (cached) return cached;
-  const defs = new Map<string, string>();
-  for (let n = 1; n <= doc.lines; n++) {
-    const match = /^ {0,3}\[([^\]]+)\]:\s*<?([^\s>]+)>?/.exec(doc.line(n).text);
-    if (!match || match[1].startsWith('^')) continue;
-    const key = normalizeLabel(match[1]);
-    if (!defs.has(key)) defs.set(key, match[2]);
+  const scan: DocScan = { definitions: new Map(), mathLines: [], comments: [] };
+  let from = 0;
+  let hasComments = false;
+  for (const text of doc.iterLines()) {
+    const to = from + text.length;
+    if (text.includes('$$')) scan.mathLines.push({ from, to, text: text.trim() });
+    if (text.includes('%%')) hasComments = true;
+    const match = text.includes(']:') && /^ {0,3}\[([^\]]+)\]:\s*<?([^\s>]+)>?/.exec(text);
+    if (match && !match[1].startsWith('^')) {
+      const key = normalizeLabel(match[1]);
+      if (!scan.definitions.has(key)) scan.definitions.set(key, match[2]);
+    }
+    from = to + 1;
   }
-  definitionsByDoc.set(doc, defs);
-  return defs;
+  if (hasComments) {
+    scan.comments = [...doc.toString().matchAll(/%%[\s\S]*?%%/g)].map((m) => ({ from: m.index, to: m.index + m[0].length }));
+  }
+  scans.set(doc, scan);
+  return scan;
 }
 
 // Markdown `$$` blocks: a `$$` line opens one, the next `$$` line closes it, or a single `$$…$$` line.
@@ -135,28 +158,29 @@ function linkDefinitions(doc: EditorState['doc']): Map<string, string> {
 export function mathBlocks(state: EditorState, bodyStart: number): { from: number; to: number; tex: string }[] {
   const { doc } = state;
   const blocks: { from: number; to: number; tex: string }[] = [];
-  let open: number | null = null;
-  for (let n = 1; n <= doc.lines; n++) {
-    const line = doc.line(n);
+  let open: { from: number; to: number } | null = null;
+  for (const line of scanDoc(doc).mathLines) {
     if (line.from < bodyStart) continue;
-    const text = line.text.trim();
     if (open === null) {
-      if (text === '$$' && !isInCode(state, line.from)) {
-        open = n;
+      if (line.text === '$$' && !isInCode(state, line.from)) {
+        open = line;
         continue;
       }
-      const single = /^\$\$(.+)\$\$$/.exec(text);
+      const single = /^\$\$(.+)\$\$$/.exec(line.text);
       if (single && !isInCode(state, line.from)) blocks.push({ from: line.from, to: line.to, tex: single[1] });
-    } else if (text === '$$') {
-      const start = doc.line(open);
-      if (line.from - 1 > start.to) {
-        blocks.push({ from: start.from, to: line.to, tex: doc.sliceString(start.to + 1, line.from - 1) });
+    } else if (line.text === '$$') {
+      if (line.from - 1 > open.to) {
+        blocks.push({ from: open.from, to: line.to, tex: doc.sliceString(open.to + 1, line.from - 1) });
       }
       open = null;
     }
   }
   return blocks;
 }
+
+// A long note is parsed in the background. Each step arrives as an update that changes neither text nor cursor, and
+// the markup it uncovers must be drawn then, not on the next key press.
+export const parsedFurther = (from: EditorState, to: EditorState): boolean => syntaxTree(from) !== syntaxTree(to);
 
 // `pointerSelection`: the caret came from a mouse click. Markup stays hidden then, so the text under the pointer does not move.
 function build(view: EditorView, bodyStart: number, context: LivePreviewContext, pointerSelection: boolean): { decorations: DecorationSet; atomic: DecorationSet } {
@@ -205,7 +229,7 @@ function build(view: EditorView, bodyStart: number, context: LivePreviewContext,
     for (const token of texTokens(tex)) mark(start + token.from, start + token.to, texMarks[token.type]);
   };
 
-  const defs = linkDefinitions(doc);
+  const { definitions: defs, comments } = scanDoc(doc);
   const mathLines = mathBlocks(state, bodyStart);
   const inMathBlock = (line: { from: number; to: number }) =>
     mathLines.some((block) => line.from >= block.from && line.to <= block.to);
@@ -323,10 +347,17 @@ function build(view: EditorView, bodyStart: number, context: LivePreviewContext,
         hide(node.from, node.to + trailingSpace(node.to));
       } else if (name === 'ListItem') {
         const [listMark] = childrenNamed(node.node, ['ListMark']);
-        if (!listMark || touchesLine(listMark.from)) return;
+        if (!listMark) return;
         const [task] = childrenNamed(node.node, ['Task']);
         const [taskMarker] = task ? childrenNamed(task, ['TaskMarker']) : [];
-        const isBullet = /^[-*+]$/.test(doc.sliceString(listMark.from, listMark.to));
+        const marker = doc.sliceString(listMark.from, listMark.to);
+        const markedLine = doc.lineAt(listMark.from);
+        const leading = markedLine.text.slice(0, listMark.from - markedLine.from);
+        // Not for a list in a quote, whose lines carry the quote's own padding, or one nested on its parent's line. Nor
+        // for a line with a tab: a negative text-indent moves the stops tabs run to, pulling the first line out of place.
+        if (!leading.trim() && !markedLine.text.includes('\t')) all.push(hangingIndent(leading, marker, Boolean(taskMarker)).range(markedLine.from));
+        if (touchesLine(listMark.from)) return;
+        const isBullet = /^[-*+]$/.test(marker);
         if (taskMarker) {
           // Bullets fold into the checkbox; ordered markers ("1.") stay visible, as in Obsidian.
           const checked = doc.sliceString(taskMarker.from, taskMarker.to) !== '[ ]';
@@ -339,6 +370,7 @@ function build(view: EditorView, bodyStart: number, context: LivePreviewContext,
               mark(start, Math.min(line.to, task.to), taskDone);
             }
           }
+          if (!isBullet) mark(listMark.from, listMark.to, listNumber);
           replaceWith(isBullet ? listMark.from : taskMarker.from, taskMarker.to, new CheckboxWidget(taskMarker.from, checked));
         } else if (isBullet) {
           replaceWith(listMark.from, listMark.to, bullet);
@@ -452,7 +484,7 @@ function build(view: EditorView, bodyStart: number, context: LivePreviewContext,
 
   for (const [lineFrom, nest] of quoteNest) all.push(nestedQuoteLine(nest).range(lineFrom));
 
-  for (const comment of commentRanges(doc)) {
+  for (const comment of comments) {
     if (comment.to < from || comment.from > to || isInCode(state, comment.from)) continue;
     mark(Math.max(comment.from, bodyStart), comment.to, commentText);
   }
@@ -481,7 +513,7 @@ export const livePreview = (getContext: () => LivePreviewContext) => ViewPlugin.
         this.pointerSelection = !update.docChanged && update.transactions.some((tr) => tr.isUserEvent('select.pointer'));
       }
       const refresh = update.transactions.some((tr) => tr.effects.some((e) => e.is(livePreviewRefresh)));
-      if (update.docChanged || update.viewportChanged || update.selectionSet || refresh) {
+      if (update.docChanged || update.viewportChanged || update.selectionSet || refresh || parsedFurther(update.startState, update.state)) {
         ({ decorations: this.decorations, atomic: this.atomic } = build(update.view, this.bodyStart, getContext(), this.pointerSelection));
       }
     }
@@ -520,7 +552,7 @@ export function linkAt(state: EditorState, pos: number): OpenableLink | null {
       const [labelNode] = childrenNamed(node, ['LinkLabel']);
       const inner = labelNode ? state.doc.sliceString(labelNode.from + 1, labelNode.to - 1) : '';
       const label = inner.trim() ? normalizeLabel(inner) : normalizeLabel(state.doc.sliceString(node.from + 1, node.to - 1).replace(/\[[^\]]*\]$/, ''));
-      const href = linkDefinitions(state.doc).get(label);
+      const href = scanDoc(state.doc).definitions.get(label);
       return href ? hrefLink(href) : null;
     }
     if (node.name === 'Autolink') {

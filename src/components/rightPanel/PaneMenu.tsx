@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { RIGHT_TAB_LABELS, type PaneBadges, type RightTab } from '../../constants/rightTabs';
+import { useOutsidePointerDown } from '../../hooks/useOutsidePointerDown';
 import { Check, CheckSquare, PanelRight, SlidersHorizontal } from '@/src/lib/icons';
 
 // Backlinks: arrow coming in from the lower left (incoming links)
@@ -74,24 +75,18 @@ export function PaneMenu({ activePanes, onSelect, badges, isDark, triggerClassNa
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  useOutsidePointerDown(isOpen, (target) => rootRef.current?.contains(target), () => setIsOpen(false));
 
   useEffect(() => {
     if (!isOpen) return;
-    const handlePointerDown = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setIsOpen(false);
-    };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       event.stopPropagation();
       setIsOpen(false);
       triggerRef.current?.focus();
     };
-    document.addEventListener('mousedown', handlePointerDown);
     document.addEventListener('keydown', handleKeyDown, true);
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown, true);
-    };
+    return () => document.removeEventListener('keydown', handleKeyDown, true);
   }, [isOpen]);
 
   const muted = isDark ? 'text-[rgba(249,249,247,0.5)]' : 'text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_50%,transparent)]';

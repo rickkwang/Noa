@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { STORAGE_KEYS } from '../../constants/storageKeys';
+import { useOutsidePointerDown } from '../../hooks/useOutsidePointerDown';
 import { SYSTEM_DEFAULT_FONT, isSafeFontFamilyName, resolveFontFamily } from '../../lib/fontFamily';
 import { SettingsCheck as Check, SettingsChevronDown as ChevronDown, SettingsSearch as Search } from '@/src/lib/icons';
 
@@ -134,14 +135,7 @@ export default function FontPicker({ value, onChange }: FontPickerProps) {
     node?.scrollIntoView({ block: 'nearest' });
   }, [activeIndex, open]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    return () => document.removeEventListener('pointerdown', onPointerDown);
-  }, [open]);
+  useOutsidePointerDown(open, (target) => rootRef.current?.contains(target), () => setOpen(false));
 
   const openPicker = useCallback(() => {
     ensureFontsLoaded();
