@@ -100,7 +100,7 @@ export default function WritingSettings({ group, settings, updateSettings, defau
   };
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-section">
       {group === 'general' && (
         <SettingSection title="Editor" description="How the editor behaves while you write.">
           <SettingItem label="Default editing mode" description="The view the app starts in. Live Preview edits with formatting shown; Reading view is read-only. Switching views while you work does not change it.">
@@ -124,17 +124,17 @@ export default function WritingSettings({ group, settings, updateSettings, defau
             />
           </SettingItem>
           <SettingItem label="Date Format" description="Format for the daily note title. Uses YYYY MM DD HH mm tokens.">
-            <div className="space-y-1">
+            <div className="space-y-bond">
               <input
                 type="text"
                 value={settings.dailyNotes.dateFormat}
                 onChange={(e) => updateSettings(s => ({ ...s, dailyNotes: { ...s.dailyNotes, dateFormat: e.target.value } }))}
                 placeholder="YYYY-MM-DD"
                 aria-label="Daily note date format"
-                className={settingsFieldClass('px-3 py-1.5 w-40')}
+                className={settingsFieldClass('h-8 px-group w-40')}
               />
               {settings.dailyNotes.dateFormat.trim() && (
-                <p className="text-xs text-[var(--settings-text-muted)]">Today: {formatDate(settings.dailyNotes.dateFormat)}</p>
+                <p className="text-xs text-ink-solid-muted">Today: {formatDate(settings.dailyNotes.dateFormat)}</p>
               )}
             </div>
         </SettingItem>
@@ -145,22 +145,22 @@ export default function WritingSettings({ group, settings, updateSettings, defau
             placeholder={"## Focus\n\n## Notes\n\n"}
             rows={5}
             aria-label="Daily note template"
-            className={settingsFieldClass('px-3 py-2 w-full font-ui resize-none')}
+            className={settingsFieldClass('px-group py-item w-full font-ui resize-none')}
           />
         </SettingItem>
       </SettingSection>
 
       <SettingSection title="Custom Templates" description="Create reusable note templates. Supports {{date}}, {{title}}, {{time}}, {{week}}, {{weeknum}}.">
-        <div className="space-y-2">
+        <div className="space-y-item">
           {userTemplates.map(t => (
-            <div key={t.id} className="border border-[var(--divider-subtle)] rounded p-3 flex items-center justify-between gap-3">
+            <div key={t.id} className="border border-divider rounded-lg p-group flex items-center justify-between gap-group">
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-medium truncate">{t.name}</div>
                 {t.content && (
-                  <div className="text-xs text-[var(--settings-text-muted)] truncate mt-0.5">{t.content.slice(0, 60)}{t.content.length > 60 ? '…' : ''}</div>
+                  <div className="text-xs text-ink-solid-muted truncate mt-bond">{t.content.slice(0, 60)}{t.content.length > 60 ? '…' : ''}</div>
                 )}
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-item shrink-0">
                 <SettingsButton size="compact" onClick={() => openEdit(t)}>
                   Edit
                 </SettingsButton>
@@ -181,11 +181,11 @@ export default function WritingSettings({ group, settings, updateSettings, defau
             <div
               ref={editFormRef}
               data-inline-edit="true"
-              className={`space-y-3 ${userTemplates.length > 0 ? 'border-t border-[var(--divider-subtle)] pt-4 mt-4' : ''}`}
+              className={`space-y-group ${userTemplates.length > 0 ? 'border-t border-divider pt-surface mt-surface' : ''}`}
               onKeyDown={(e) => { if (e.key === 'Escape') cancelEdit(); }}
             >
               <div>
-                <div className="text-xs font-medium text-[var(--settings-text-secondary)] mb-1.5">Name</div>
+                <div className="text-xs font-medium text-ink-solid mb-bond">Name</div>
                 <input
                   type="text"
                   value={editName}
@@ -193,24 +193,24 @@ export default function WritingSettings({ group, settings, updateSettings, defau
                   maxLength={60}
                   placeholder="Template name"
                   aria-label="Template name"
-                  className={settingsFieldClass('px-3 py-1.5 w-full')}
+                  className={settingsFieldClass('h-8 px-group w-full')}
                   autoFocus
                 />
               </div>
               <div>
-                <div className="text-xs font-medium text-[var(--settings-text-secondary)] mb-1.5">Content</div>
+                <div className="text-xs font-medium text-ink-solid mb-bond">Content</div>
                 <textarea
                   value={editContent}
                   onChange={e => setEditContent(e.target.value)}
                   rows={7}
                   placeholder={"# {{title}}\n\n{{date}}\n\n"}
                   aria-label="Template content"
-                  className={settingsFieldClass('px-3 py-2 w-full font-ui resize-none')}
+                  className={settingsFieldClass('px-group py-item w-full font-ui resize-none')}
                 />
               </div>
-              <div className="flex items-center justify-end gap-2">
+              <div className="flex items-center justify-end gap-item">
                 {!editName.trim() && (
-                  <span className="mr-auto text-xs text-[var(--settings-text-muted)]">Name is required</span>
+                  <span className="mr-auto text-xs text-ink-solid-muted">Name is required</span>
                 )}
                 <SettingsButton variant="ghost" size="compact" onClick={cancelEdit}>
                   Cancel
@@ -230,13 +230,13 @@ export default function WritingSettings({ group, settings, updateSettings, defau
             // caption stranded above a separate button.
             <button
               onClick={openNew}
-              className={`w-full rounded border border-dashed border-[var(--border-strong)] px-3 text-xs font-medium text-[var(--settings-text-secondary)] transition-colors hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_5%,transparent)] hover:text-[var(--text-primary,#2D2D2B)] ${
-                userTemplates.length === 0 ? 'flex flex-col items-center gap-1 py-6' : 'py-2'
+              className={`w-full rounded-lg border border-dashed border-divider-strong px-group text-xs font-medium text-ink-solid transition-colors hover:bg-wash hover:text-ink ${
+                userTemplates.length === 0 ? 'flex flex-col items-center gap-bond py-region' : 'py-item'
               }`}
             >
               <span>+ New Template</span>
               {userTemplates.length === 0 && (
-                <span className="text-caption font-normal text-[var(--settings-text-muted)]">
+                <span className="text-caption font-normal text-ink-solid-muted">
                   A reusable starting point for new notes
                 </span>
               )}

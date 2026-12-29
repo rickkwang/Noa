@@ -2,7 +2,7 @@
  * One-shot effects (a flock, a shooting star, a falling leaf, a wisp of
  * steam). Each is a tiny actor: a draw function called every animation frame
  * that returns the cells to paint at that moment, or null when it is done.
- * Positions are rounded to whole cells, so motion stays on the pixel grid the
+ * Positions are rounded-chip to whole cells, so motion stays on the pixel grid the
  * way hand-animated sprites do, instead of sliding a group with a CSS
  * transform.
  *

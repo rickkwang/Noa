@@ -7,8 +7,6 @@ describe('theme palette', () => {
   it('keeps the pre-paint bootstrap in sync with THEME_SURFACES', () => {
     const bootstrap = readFileSync('public/theme-bootstrap.js', 'utf8');
     for (const surfaces of [THEME_SURFACES.dark, THEME_SURFACES.light]) {
-      expect(bootstrap).toContain(`setProperty('--bg-primary', '${surfaces.primary}')`);
-      expect(bootstrap).toContain(`setProperty('--bg-secondary', '${surfaces.secondary}')`);
       expect(bootstrap).toContain(`backgroundColor = '${surfaces.primary}'`);
     }
   });

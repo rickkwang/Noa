@@ -8,9 +8,9 @@ export default function AppUpdateSettings() {
   const { isDesktop, version, status, busy, checkForUpdates, installUpdate } = useDesktopUpdater();
 
   const statusColor =
-    status.state === 'error' ? 'text-[#C24444]' :
-    status.state === 'available' || status.state === 'downloaded' || status.state === 'ready' ? 'text-[#37876B]' :
-    'text-[var(--settings-text-secondary)]';
+    status.state === 'error' ? 'text-danger' :
+    status.state === 'available' || status.state === 'downloaded' || status.state === 'ready' ? 'text-success' :
+    'text-ink-solid';
 
   const installLabel =
     status.downloadUrl ? 'Open Release Page' :
@@ -28,7 +28,7 @@ export default function AppUpdateSettings() {
   return (
     <SettingSection title="App Update" description="Desktop app version and update channel status.">
       {!isDesktop && (
-        <div className="border border-[var(--divider-subtle)] rounded-chip px-3 py-2 text-xs text-[var(--settings-text-secondary)]">
+        <div className="border border-divider rounded-md px-group py-item text-xs text-ink-solid">
           You are using web mode. In-app updates are available in the Electron desktop build.
         </div>
       )}
@@ -38,18 +38,18 @@ export default function AppUpdateSettings() {
       </SettingItem>
 
       <SettingItem label="Update Status" description="Updates are downloaded and installed inside the app." stacked>
-        <div className="space-y-3">
+        <div className="space-y-group">
         <div className={`text-sm break-words ${statusColor}`}>
-          <span className="font-medium mr-2 capitalize">{status.state}</span>
+          <span className="font-medium mr-item capitalize">{status.state}</span>
           <span>{status.message || (status.state === 'idle' ? 'Click "Check Updates" to check.' : '')}</span>
         </div>
-        <div className="flex gap-2 flex-wrap">
+        <div className="flex gap-item flex-wrap">
           <SettingsButton onClick={() => void checkForUpdates()} disabled={!isDesktop || busy}>
-            <RefreshCcw size={14} className={busy ? 'animate-spin' : ''} />
+            <RefreshCcw className={busy ? 'animate-spin' : ''} />
             <span>{busy ? 'Checking…' : 'Check Updates'}</span>
           </SettingsButton>
           <SettingsButton variant="primary" onClick={() => void installUpdate()} disabled={installDisabled}>
-            <Download size={14} />
+            <Download />
             <span>{installLabel}</span>
           </SettingsButton>
         </div>

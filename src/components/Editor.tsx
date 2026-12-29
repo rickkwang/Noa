@@ -560,11 +560,15 @@ export default memo(function Editor({
     if (!printNote) return;
     let cancelled = false;
     const previousTitle = document.title;
+    const pageRoot = document.documentElement;
+    let wasDark = false;
+    const restoreTheme = () => { if (wasDark) pageRoot.setAttribute('data-theme', 'dark'); wasDark = false; };
     let finished = false;
     const finish = () => {
       if (finished) return;
       finished = true;
       document.title = previousTitle;
+      restoreTheme();
       setPrintNote(null);
     };
     const run = async () => {
@@ -594,6 +598,9 @@ export default memo(function Editor({
       if (cancelled) return;
       // The document title becomes the default PDF filename.
       document.title = printNote.title || 'Untitled';
+      // Paper is white, and every colour follows data-theme: print the light set, then put the theme back.
+      wasDark = pageRoot.getAttribute('data-theme') === 'dark';
+      pageRoot.removeAttribute('data-theme');
       window.addEventListener('afterprint', finish, { once: true });
       // window.print() blocks until the dialog closes in Chromium/Electron;
       // the timeout covers engines where afterprint never fires.
@@ -603,17 +610,17 @@ export default memo(function Editor({
     void run();
     return () => {
       cancelled = true;
+      restoreTheme();
     };
   }, [printNote]);
 
   // Lasts a frame or two, between a note leaving the workspace and the app clearing the selection: stay blank, so
   // nothing flashes before the empty state.
-  if (!note) return <div className="flex-1 bg-[var(--surface-page,#F9F9F7)]" />;
+  if (!note) return <div className="flex-1 bg-page" />;
 
   const editorActions = (
     <EditorActions
       exportSlot={titlebarExportSlot}
-      isDark={isDark}
       viewMode={viewMode}
       setViewMode={setViewMode}
       onExportMd={() => exportNoteAsMd(note)}
@@ -637,11 +644,10 @@ export default memo(function Editor({
 
   return (
     <div
-      className="flex-1 flex flex-col min-w-0 bg-[var(--surface-page,#F9F9F7)] relative"
+      className="flex-1 flex flex-col min-w-0 bg-page relative"
     >
       <EditorHeader
         note={note}
-        isDark={isDark}
         tabs={tabs}
         isEditingTitle={isEditingTitle}
         titleInput={titleInput}
@@ -669,23 +675,22 @@ export default memo(function Editor({
         <FindReplacePanel
           editorViewRef={editorViewRef}
           content={note?.content ?? ''}
-          isDark={isDark}
           onClose={() => setIsFindReplaceOpen(false)}
         />
       )}
 
       {(imageError || attachmentLoadError) && (
-        <div className="px-4 py-1.5 bg-[#D45555]/10 border-b border-[#D45555]/60 text-[#A93B3B] text-xs font-ui flex items-center justify-between shrink-0 z-20">
+        <div className="px-surface py-item bg-danger-wash border-b border-danger-line text-danger text-xs font-ui flex items-center justify-between shrink-0 z-chrome">
           <span>{imageError || attachmentLoadError}</span>
-          {imageError && <button onClick={() => setImageError(null)} className="ml-2 opacity-60 hover:opacity-100">✕</button>}
+          {imageError && <button onClick={() => setImageError(null)} className="ml-item opacity-60 hover:opacity-100">✕</button>}
         </div>
       )}
 
       <div
-        className="flex-1 flex overflow-hidden z-10 relative"
+        className="flex-1 flex overflow-hidden z-sticky relative"
       >
         <div
-          className="absolute top-1 z-30"
+          className="absolute top-1 z-overlay"
           // 15px matches the titlebar actions' trailing inset (TopBar), so the two rows share a right edge.
           style={{ right: 'calc(15px + var(--noa-rail-reserve, 0px))', WebkitAppRegion: 'no-drag' } as React.CSSProperties}
         >
@@ -694,7 +699,6 @@ export default memo(function Editor({
         {isHistoryOpen && onRestoreSnapshot && onLoadSnapshots && (
           <HistoryPanel
             noteId={note.id}
-            isDark={isDark}
             loadSnapshots={onLoadSnapshots}
             onRestore={async (snapshot) => {
               await onRestoreSnapshot(snapshot);
@@ -722,8 +726,8 @@ export default memo(function Editor({
           {/* Plain muted caption in the bottom-right corner, on the page colour. Opaque, with a soft edge, so a line of text
               scrolling under it fades out instead of being cut. Clear of the note rail reserve (same inset as the editor toolbar). */}
           <div
-            className="absolute bottom-0 z-10 h-7 flex items-center px-2 text-xs font-ui whitespace-nowrap pointer-events-none text-[var(--text-secondary,#7B7974)] bg-[var(--bg-primary,#FCFCFB)] shadow-[0_0_10px_8px_var(--bg-primary,#FCFCFB)]"
-            style={{ right: 'calc(0.75rem + var(--noa-rail-reserve, 0px))' }}
+            className="absolute bottom-0 z-sticky h-7 flex items-center px-item text-xs font-ui whitespace-nowrap pointer-events-none text-ink-muted bg-page"
+            style={{ right: 'calc(0.75rem + var(--noa-rail-reserve, 0px))', boxShadow: '0 0 10px 8px var(--bg-primary)' }}
           >
             {stats.words} words · {stats.chars} chars
           </div>

@@ -6,26 +6,7 @@ import { describe, expect, it } from 'vitest';
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const componentsRoot = join(repoRoot, 'src/components');
 
-// Frozen legacy ratchet: existing call sites cannot grow, and every new component must stay at 0.
-const LEGACY_ALLOWLIST: Record<string, { hex: number; rgba: number }> = {
-  'src/components/ErrorBoundary.tsx': { hex: 2, rgba: 0 },
-  'src/components/GraphView.tsx': { hex: 0, rgba: 2 },
-  'src/components/RightPanel.tsx': { hex: 1, rgba: 24 },
-  'src/components/Sidebar.tsx': { hex: 2, rgba: 0 },
-  'src/components/TopBar.tsx': { hex: 0, rgba: 1 },
-  'src/components/sidebar/FileNode.tsx': { hex: 2, rgba: 0 },
-  'src/components/sidebar/VaultFooter.tsx': { hex: 7, rgba: 0 },
-  'src/components/settings/SettingsButton.tsx': { hex: 3, rgba: 0 },
-  'src/components/settings/sections/AppUpdateSettings.tsx': { hex: 1, rgba: 0 },
-  'src/components/settings/sections/AppearanceSettings.tsx': { hex: 1, rgba: 0 },
-  'src/components/settings/sections/DataSettings.tsx': { hex: 1, rgba: 0 },
-  'src/components/settings/sections/data/BackupSection.tsx': { hex: 3, rgba: 0 },
-  'src/components/rightPanel/PaneMenu.tsx': { hex: 1, rgba: 3 },
-  'src/components/rightPanel/TasksPanel.tsx': { hex: 4, rgba: 10 },
-  'src/components/editor/EditorActions.tsx': { hex: 0, rgba: 1 },
-};
-
-const REMAPPED_HEX_RE = /\b(?:hover:|focus:|active:|group-hover:)?(?:bg|text|border)-\[#(?:EFEAE3|CC7D5E|2D2D2B|C24444|A26721|D9862B)\b/g;
+const LITERAL_HEX_RE = /\b(?:hover:|focus:|active:|group-hover:)?(?:bg|text|border)-\[#(?:EFEAE3|CC7D5E|2D2D2B|C24444|A26721|D9862B)\b/g;
 const RGBA_DODGE_RE = /\b(?:hover:|focus:|active:|group-hover:)?(?:bg|text|border)-\[rgba\(249,\s*249,\s*247,/g;
 
 // Strip JS/TS/JSX block and line comments without eating URL schemes like "https://...".
@@ -50,7 +31,7 @@ async function walkComponentFiles(dir: string): Promise<string[]> {
 }
 
 describe('theme colour token guard', () => {
-  it('blocks new remapped literal-hex classes and rgba selector dodges in components', async () => {
+  it('blocks new literal-hex classes and rgba selector dodges in components', async () => {
     const files = await walkComponentFiles(componentsRoot);
     const violations: string[] = [];
 
@@ -58,18 +39,17 @@ describe('theme colour token guard', () => {
       const rel = relative(repoRoot, file).replace(/\\/g, '/');
       const source = await readFile(file, 'utf8');
       const stripped = stripComments(source);
-      const hexCount = (stripped.match(REMAPPED_HEX_RE) ?? []).length;
+      const hexCount = (stripped.match(LITERAL_HEX_RE) ?? []).length;
       const rgbaCount = (stripped.match(RGBA_DODGE_RE) ?? []).length;
-      const limit = LEGACY_ALLOWLIST[rel] ?? { hex: 0, rgba: 0 };
 
-      if (hexCount > limit.hex) {
+      if (hexCount > 0) {
         violations.push(
-          `${rel}: found ${hexCount} remapped literal-hex Tailwind classes (limit ${limit.hex}). Dark mode globally rewrites literal hex classes with !important in index.css/ThemeInjector. Use semantic CSS tokens (e.g. text-[var(--text-primary,#2D2D2B)], bg-[var(--bg-secondary)], var(--accent-color), var(--divider-subtle)) instead.`,
+          `${rel}: found ${hexCount} literal-hex Tailwind classes. A literal colour does not follow the theme. Use semantic CSS tokens (e.g. text-ink, bg-[var(--bg-secondary)], var(--accent-color), var(--divider-subtle)) instead.`,
         );
       }
-      if (rgbaCount > limit.rgba) {
+      if (rgbaCount > 0) {
         violations.push(
-          `${rel}: found ${rgbaCount} rgba(249,249,247,...) selector-dodge classes (limit ${limit.rgba}). Use semantic CSS tokens or color-mix(in srgb, var(--text-primary,#2D2D2B) ..., transparent) instead.`,
+          `${rel}: found ${rgbaCount} rgba(249,249,247,...) selector-dodge classes. Use the ink-* and wash-* colour tokens instead.`,
         );
       }
     }
@@ -80,6 +60,6 @@ describe('theme colour token guard', () => {
   it('still catches forbidden literal-hex classes on lines containing URL strings', () => {
     const sample = `<a href="https://example.com" className="text-[#2D2D2B]">link</a> // bg-[#EFEAE3]`;
     const stripped = stripComments(sample);
-    expect(stripped.match(REMAPPED_HEX_RE)).toEqual(['text-[#2D2D2B']);
+    expect(stripped.match(LITERAL_HEX_RE)).toEqual(['text-[#2D2D2B']);
   });
 });

@@ -11,10 +11,10 @@ interface SettingSectionProps {
 export default function SettingSection({ title, description, children, id }: SettingSectionProps) {
   return (
     <section id={id}>
-      <div className="mb-2">
-        <h2 className="text-[15px] leading-5 font-medium text-[var(--text-primary,#2D2D2B)]">{title}</h2>
+      <div className="mb-item">
+        <h2 className="text-title font-medium text-ink">{title}</h2>
         {description && (
-          <p className="text-sm leading-5 text-[var(--settings-text-muted)] mt-1">{description}</p>
+          <p className="text-sm text-ink-solid-muted mt-bond">{description}</p>
         )}
       </div>
       <div>{children}</div>

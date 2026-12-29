@@ -16,11 +16,10 @@ describe('structural divider tokens', () => {
       readFile(editorActionsPath, 'utf8'),
     ]);
 
-    expect(themeInjector).toContain("root.style.setProperty('--border-default', 'var(--divider-subtle)');");
-    expect(globalStyles).toContain('.border-\\[\\#2D2D2B\\]      { border-color: var(--border-default) !important; }');
+    expect(globalStyles).not.toContain('.border-\\[\\#2D2D2B\\]');
     expect(themeInjector).not.toContain('.border-\\\\[\\\\#2D2D2B\\\\]\\\\/15 { border-color: var(--divider-subtle) !important; }');
-    expect(editorActions).toContain('h-[0.5px] bg-[var(--divider-subtle)]');
-    expect(previewPane).toContain("const borderColor = 'var(--divider-subtle, #E6E2DA)';");
-    expect(previewPane).not.toContain("isDark ? 'rgba(249,249,247,0.5)' : 'var(--divider-subtle, #E6E2DA)'");
+    expect(editorActions).toContain('h-[0.5px] bg-divider');
+    expect(previewPane).toContain("const borderColor = 'var(--divider-subtle)';");
+    expect(previewPane).not.toContain("isDark ? 'rgba(249,249,247,0.5)' : 'var(--divider-subtle)'");
   });
 });

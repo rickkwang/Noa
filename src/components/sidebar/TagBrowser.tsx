@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { buildTagTree, shapeTagTree, type TagNode, type TagSort } from '../../lib/tagTree';
 import { Note } from '../../types';
 import { ArrowUpDown, ChevronRight, Search } from '@/src/lib/icons';
+import { ICON_SIZE } from '@/src/lib/iconSize';
 
 interface TagBrowserProps {
   notes: Note[];
@@ -115,8 +116,8 @@ export function TagBrowser({ notes, onSearchTag, searchQuery, isOpen: isTagsOpen
       <li key={node.path} className="noa-row-in" style={{ '--noa-i': stagger ? index : 0 } as React.CSSProperties}>
         <div
           data-active={isActive}
-          style={{ paddingLeft: 4 + depth * 14 }}
-          className="noa-tag-row group flex h-5 w-full items-center gap-2.5 rounded-[5px] pr-1 text-xs leading-[15px]"
+          style={{ paddingLeft: `calc(var(--spacing-bond) + ${depth} * var(--spacing-indent))` }}
+          className="noa-tag-row group flex h-5 w-full items-center gap-item rounded-md pr-bond text-xs"
         >
           {hasChildren ? (
             <button
@@ -124,20 +125,20 @@ export function TagBrowser({ notes, onSearchTag, searchQuery, isOpen: isTagsOpen
               aria-label={isOpen ? `Collapse ${node.path}` : `Expand ${node.path}`}
               className="noa-tag-muted flex h-5 w-3 shrink-0 items-center justify-center"
             >
-              <ChevronRight size={11} style={{ transition: 'transform 150ms ease', transform: isOpen ? 'rotate(90deg)' : undefined }} />
+              <ChevronRight size={ICON_SIZE.glyph} style={{ transition: 'transform var(--dur-base) var(--ease-out)', transform: isOpen ? 'rotate(90deg)' : undefined }} />
             </button>
           ) : (
-            <span aria-hidden="true" data-swatch={swatchFor(node.path)} className="noa-tag-swatch size-2.5 shrink-0 rounded-[2px]" />
+            <span aria-hidden="true" data-swatch={swatchFor(node.path)} className="noa-tag-swatch mx-px size-2.5 shrink-0 rounded-mark" />
           )}
           <button
             onClick={() => (node.isTag ? onSearchTag?.(node.path) : toggle(node.path))}
             title={node.isTag ? `#${node.path} · ${node.ownCount} note${node.ownCount === 1 ? '' : 's'}${hasChildren ? ` (${node.count} with subtags)` : ''}` : `${node.path} · ${node.count} note${node.count === 1 ? '' : 's'}`}
-            className={`flex min-w-0 flex-1 items-center gap-1.5 self-stretch text-left ${node.isTag ? '' : 'noa-tag-group'}`}
+            className={`flex min-w-0 flex-1 items-center gap-bond self-stretch text-left ${node.isTag ? '' : 'noa-tag-group'}`}
           >
             <span className="truncate" data-capture-redact>{node.name}</span>
             {node.similarTo.length > 0 && (
               <span
-                className="noa-tag-similar shrink-0 rounded px-1 text-micro leading-4"
+                className="noa-tag-similar shrink-0 rounded-chip px-bond text-micro"
                 title={`Looks like a duplicate of ${node.similarTo.map(t => `#${t}`).join(', ')}`}
               >
                 ≈
@@ -154,63 +155,63 @@ export function TagBrowser({ notes, onSearchTag, searchQuery, isOpen: isTagsOpen
   // The rail card supplies the title row; this is only its body. It grows with the tag list: the rail as a
   // whole scrolls, so there's one scrollbar, at the rail's edge.
   if (!isBodyMounted) return null;
-  if (tagCount === 0) return <div className="noa-tag-muted px-3 pb-1 pt-1 text-body">No tags in notes yet</div>;
+  if (tagCount === 0) return <div className="noa-tag-muted px-group pb-bond pt-bond text-body">No tags in notes yet</div>;
   return (
     <div className="flex flex-col font-ui">
-      <div className="shrink-0 px-2 pt-1">
+      <div className="shrink-0 px-item pt-bond">
         {/* One quiet control: search + sort share a single field so the header reads as a unit. */}
-        <label className="noa-tag-filter flex h-[26px] items-center gap-2 rounded-md pl-2 pr-1">
-          <span className="flex w-3 shrink-0 justify-center"><Search size={13} className="noa-tag-muted" /></span>
+        <label className="noa-tag-filter flex h-7 items-center gap-item rounded-md pl-item pr-bond">
+          <span className="flex w-3 shrink-0 justify-center"><Search size={ICON_SIZE.glyph} className="noa-tag-muted" /></span>
           <input
             value={filter}
             onChange={e => setFilter(e.target.value)}
             onKeyDown={e => { if (e.key === 'Escape') setFilter(''); }}
             placeholder="Filter"
             aria-label="Filter tags"
-            className="min-w-0 flex-1 bg-transparent text-xs leading-normal outline-none"
+            className="min-w-0 flex-1 bg-transparent text-xs outline-none"
           />
           <button
             type="button"
             onClick={() => setSortBy(s => (s === 'count' ? 'name' : 'count'))}
             title={sortBy === 'count' ? 'Sort: usage' : 'Sort: A–Z'}
             aria-label="Toggle tag sort order"
-            className="noa-tag-icon-button flex h-5 w-5 shrink-0 items-center justify-center rounded-md"
+            className="noa-tag-icon-button noa-icon-button-sm"
           >
-            <ArrowUpDown size={13} />
+            <ArrowUpDown size={ICON_SIZE.glyph} />
           </button>
         </label>
       </div>
 
-      <div className="shrink-0 px-3 pb-2 pt-2.5">
+      <div className="shrink-0 px-group pb-item pt-item">
         <div className="flex items-baseline justify-between">
-          <span className="text-body leading-[19px] text-[var(--text-primary,#2D2D2B)]">{tagCount} {tagCount === 1 ? 'tag' : 'tags'}</span>
-          <span className="text-xs leading-[15px] tabular-nums text-[var(--text-secondary,#7B7974)]">{taggedNotes} {taggedNotes === 1 ? 'note' : 'notes'} tagged</span>
+          <span className="text-body text-ink">{tagCount} {tagCount === 1 ? 'tag' : 'tags'}</span>
+          <span className="text-xs tabular-nums text-ink-muted">{taggedNotes} {taggedNotes === 1 ? 'note' : 'notes'} tagged</span>
         </div>
         {/* Share of all tag uses: the leaders in their colours, then everyone else as one neutral segment. */}
-        <div className="noa-tag-bar mt-1 flex h-1 gap-px overflow-hidden rounded-full" aria-hidden="true">
+        <div className="noa-tag-bar mt-bond flex h-1 gap-px overflow-hidden rounded-full" aria-hidden="true">
           {leaders.map((node, i) => (
-            <span key={node.path} data-swatch={i} className="noa-tag-swatch h-full rounded-[1px]" style={{ width: `${(node.count / barTotal) * 100}%` }} />
+            <span key={node.path} data-swatch={i} className="noa-tag-swatch h-full rounded-mark" style={{ width: `${(node.count / barTotal) * 100}%` }} />
           ))}
-          {otherTotal > 0 && <span data-swatch="other" className="noa-tag-swatch h-full rounded-[1px]" style={{ width: `${(otherTotal / barTotal) * 100}%` }} />}
+          {otherTotal > 0 && <span data-swatch="other" className="noa-tag-swatch h-full rounded-mark" style={{ width: `${(otherTotal / barTotal) * 100}%` }} />}
         </div>
       </div>
 
-      <div className="px-2 pb-0.5">
+      <div className="px-item pb-bond">
         {rows.length === 0 ? (
-          <div className="noa-tag-muted px-1 py-1 text-xs">No matching tags</div>
+          <div className="noa-tag-muted px-bond py-bond text-xs">No matching tags</div>
         ) : (
           <ul className="flex flex-col">
             {visibleRows.map(renderRow)}
             {restRows.length > 0 && (
-              <li className="mt-1.5">
+              <li className="mt-item">
                 <button
                   type="button"
                   onClick={() => setShowRest(v => !v)}
                   aria-expanded={showRest}
-                  className="noa-tag-row flex h-5 w-full items-center gap-2.5 rounded-[5px] pl-1 pr-1 text-xs leading-[15px]"
+                  className="noa-tag-row flex h-5 w-full items-center gap-item rounded-md pl-bond pr-bond text-xs"
                 >
-                  <span className="noa-tag-muted flex w-2.5 shrink-0 justify-center">
-                    <ChevronRight size={11} style={{ transform: showRest ? 'rotate(90deg)' : undefined }} />
+                  <span className="noa-tag-muted flex w-3 shrink-0 justify-center">
+                    <ChevronRight size={ICON_SIZE.glyph} style={{ transform: showRest ? 'rotate(90deg)' : undefined }} />
                   </span>
                   <span className="min-w-0 flex-1 truncate text-left">Other tags</span>
                   <span className="noa-tag-count min-w-5 shrink-0 text-right tabular-nums">{restTagCount}</span>

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { flushSync } from 'react-dom';
 import { Note } from '../../types';
 import { X, SettingsPlus } from '@/src/lib/icons';
+import { ICON_SIZE } from '@/src/lib/iconSize';
 
 const noDragRegion: React.CSSProperties & { WebkitAppRegion: string } = { WebkitAppRegion: 'no-drag' };
 const dragRegion: React.CSSProperties & { WebkitAppRegion: string } = { WebkitAppRegion: 'drag' };
@@ -17,10 +18,10 @@ const TAB_MIN_W = 44;
 // The active tab stops compressing here, as in Obsidian: it holds the close
 // glyph and, right after a new note, the rename field.
 const TAB_ACTIVE_MIN_W = 96;
-// Fixed chrome sharing the strip's frame with the tabs: the strip's px-1, each
-// divider (w-px + mx-0.5), and the new-tab button (w-6 + ml-1).
+// Fixed chrome sharing the strip's frame with the tabs: the strip's px-bond, each
+// divider (w-bond), and the new-tab button (24px + ml-bond).
 const TAB_STRIP_PADDING = 8;
-const TAB_DIVIDER_W = 5;
+const TAB_DIVIDER_W = 4;
 const NEW_TAB_BUTTON_W = 28;
 
 // Stable identity for the optional id lists, so the memos below don't rebuild on
@@ -54,7 +55,6 @@ interface EditorHeaderProps {
   liftTabStrip?: boolean;
   reserveTitlebarTraffic?: boolean;
   reserveTitlebarActions?: boolean;
-  isDark: boolean;
   readOnly?: boolean;
 }
 
@@ -112,7 +112,6 @@ export function EditorHeader({
   liftTabStrip = false,
   reserveTitlebarTraffic = false,
   reserveTitlebarActions = false,
-  isDark,
   readOnly = false,
 }: EditorHeaderProps) {
   const tabStripRef = useRef<HTMLDivElement>(null);
@@ -390,15 +389,15 @@ export function EditorHeader({
 
   return (
     <div
-      className={`h-11 flex items-center justify-between shrink-0 z-20 font-ui overflow-visible gap-3 relative ${liftTabStrip ? '-mt-11 noa-editor-header-floor' : ''} ${liftTabStrip && reserveTitlebarTraffic ? 'noa-editor-header-floor-reserved' : ''} ${isDark ? 'bg-[var(--bg-primary)]' : 'bg-[var(--surface-page,#F9F9F7)]'}`}
+      className={`h-11 flex items-center justify-between shrink-0 z-chrome font-ui overflow-visible gap-group relative ${liftTabStrip ? '-mt-11 noa-editor-header-floor' : ''} ${liftTabStrip && reserveTitlebarTraffic ? 'noa-editor-header-floor-reserved' : ''} bg-page`}
       style={{
         ...dragRegion,
         // 4px here plus the strip's own 4px puts the first pill 8px from the
         // sidebar edge, the same gutter the right column's cards keep.
-        paddingLeft: '0.25rem',
-        paddingRight: '0.5rem',
+        paddingLeft: 'var(--spacing-bond)',
+        paddingRight: 'var(--spacing-item)',
         marginLeft: liftTabStrip && reserveTitlebarTraffic ? 'var(--noa-titlebar-reserve)' : undefined,
-        marginRight: reserveTitlebarActions ? '7.25rem' : undefined,
+        marginRight: reserveTitlebarActions ? 'var(--noa-titlebar-actions-reserve)' : undefined,
         // Two edges, two clocks. The left reservation is the sidebar's traffic
         // -light clearance and has to arrive exactly when the sidebar edge does
         // — under a translucent sidebar the titlebar is transparent, so a strip
@@ -423,24 +422,24 @@ export function EditorHeader({
           marginLeft: liftTabStrip && reserveTitlebarTraffic
             ? 'var(--noa-titlebar-search-extra, 0px)'
             : undefined,
-          transition: liftTabStrip ? 'margin-left 220ms cubic-bezier(0.4, 0, 0.2, 1)' : undefined,
+          transition: liftTabStrip ? 'margin-left var(--dur-base) var(--ease-snap)' : undefined,
         }}
       >
-        {/* z-[1] keeps the strip above the header's bottom line even when the
+        {/* z-raised keeps the strip above the header's bottom line even when the
             mask-image below forces this subtree into its own stacking context */}
-        <div className="relative z-[1] min-w-0 flex items-center overflow-visible">
+        <div className="relative z-raised min-w-0 flex items-center overflow-visible">
           <div
             ref={tabStripRef}
             data-tab-resizing={tabLayout.resizing || undefined}
             className="noa-edge-fade-x min-w-0 flex-1 flex items-center overflow-x-auto overflow-y-visible [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
           >
-            {/* py-1 and px-1 are room for the active pill's ring and shadow,
+            {/* py-bond and px-bond are room for the active pill's ring and shadow,
                 which this scroller would otherwise cut off at its edge.
                 w-max, not w-full: at the scroller's width the tabs overflow
                 this row once the strip scrolls, and overflowing children do
                 not carry their parent's padding — the last pill then ends
                 flush against the clip edge and loses its right side. */}
-            <div className="flex items-center py-1 px-1 w-max min-w-full shrink-0">
+            <div className="flex items-center py-bond px-bond w-max min-w-full shrink-0">
             {tabs && tabs.length > 0 ? (
               tabs.map((tab, idx) => {
                 const isActiveTab = tab.id === note.id;
@@ -454,8 +453,8 @@ export function EditorHeader({
                   <React.Fragment key={tab.id}>
                     {idx > 0 && (
                       <div
-                        // A plain 4.5px gap between tabs (no rule): the active tab's wash is enough to separate them.
-                        className="editor-tab-divider self-center h-3.5 w-[0.5px] shrink-0 mx-0.5"
+                        // A plain 4px gap between tabs (no rule): the active tab's wash is enough to separate them.
+                        className="editor-tab-divider self-center h-3.5 w-bond shrink-0"
                         aria-hidden="true"
                         style={tabDrag && idx !== sourceIndex ? { transform: `translateX(${shift}px)`, transition: 'transform 150ms ease-out' } : undefined}
                       />
@@ -515,18 +514,17 @@ export function EditorHeader({
                         if (isClosingTab) onTabCloseAnimationComplete?.(tab.id);
                         if (isEnteringTab) onTabEnterComplete?.(tab.id);
                       }}
-                      className={`group editor-tab ${isEnteringTab ? 'editor-tab-enter' : ''} ${isClosingTab ? 'editor-tab-exit' : ''} flex items-center gap-1.5 h-[26px] rounded-md cursor-pointer transition-colors relative flex-none w-[var(--noa-tab-w)] ${
-                        // The active tab's wash comes from .editor-tab[data-active-tab] in index.css, so the
-                        // dark-mode colour remap can't touch it.
+                      className={`group editor-tab ${isEnteringTab ? 'editor-tab-enter' : ''} ${isClosingTab ? 'editor-tab-exit' : ''} flex items-center gap-bond h-7 rounded-md cursor-pointer transition-colors relative flex-none w-[var(--noa-tab-w)] ${
+                        // The active tab's wash comes from .editor-tab[data-active-tab] in index.css.
                         isActiveTab
-                          ? `z-[1] ${isDark ? 'text-[var(--ink-on-dark,#F9F9F7)]' : 'text-[var(--text-primary,#2D2D2B)]'}`
-                          : isDark ? 'text-[color-mix(in_srgb,var(--ink-on-dark,#F9F9F7)_70%,transparent)] hover:text-[var(--ink-on-dark,#F9F9F7)]' : 'text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_70%,transparent)] hover:text-[var(--text-primary,#2D2D2B)]'
+                          ? 'z-raised text-ink'
+                          : 'text-ink-muted hover:text-ink'
                       }`}
                       style={tabDrag ? {
                         ...noDragRegion,
                         transform: tabDrag.id === tab.id ? 'translateX(var(--noa-tab-drag-x, 0px))' : `translateX(${shift}px)`,
                         transition: tabDrag.id === tab.id ? 'none' : 'transform 150ms ease-out',
-                        zIndex: tabDrag.id === tab.id ? 2 : undefined,
+                        zIndex: tabDrag.id === tab.id ? 'calc(var(--z-index-raised) + 1)' : undefined,
                       } : noDragRegion}
                     >
                       {isActiveTab && isEditingTitle ? (
@@ -540,7 +538,7 @@ export function EditorHeader({
                           onCompositionStart={handleCompositionStart}
                           onCompositionEnd={handleCompositionEnd}
                           disabled={readOnly}
-                          className={`text-xs font-bold bg-transparent outline-none border-b w-28 min-w-0 ${isDark ? 'text-[var(--ink-on-dark,#F9F9F7)] border-[var(--accent-color,#CC7D5E)]' : 'text-[var(--text-primary,#2D2D2B)] border-[var(--accent-color,#CC7D5E)]'}`}
+                          className="text-xs font-bold bg-transparent outline-none border-b w-28 min-w-0 text-ink border-accent"
                         />
                       ) : (
                         <span
@@ -558,11 +556,11 @@ export function EditorHeader({
                           e.stopPropagation();
                           onTabClose?.(tab.id);
                         }}
-                        className={`noa-tab-close flex size-5 shrink-0 items-center justify-center rounded ${isActiveTab ? '' : 'opacity-0 pointer-events-none'} group-hover:opacity-100 group-hover:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto transition-opacity noa-press`}
+                        className={`noa-tab-close noa-icon-button-sm ${isActiveTab ? '' : 'opacity-0 pointer-events-none'} group-hover:opacity-100 group-hover:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto transition-opacity noa-press`}
                         aria-label={`Close ${tab.title || 'Untitled'} tab`}
                         title="Close tab"
                       >
-                        <X size={11} />
+                        <X size={ICON_SIZE.glyph} />
                       </button>
                     </div>
                   </React.Fragment>
@@ -572,7 +570,7 @@ export function EditorHeader({
               /* Fallback when no tab list is provided */
               <div
                 data-active-tab="true"
-                className="editor-tab flex items-center gap-1.5 h-[26px] px-3 rounded-md relative z-[1] shrink-0"
+                className="editor-tab flex items-center gap-bond h-7 px-group rounded-md relative z-raised shrink-0"
                 style={noDragRegion}
               >
                 {isEditingTitle ? (
@@ -586,11 +584,11 @@ export function EditorHeader({
                     onCompositionStart={handleCompositionStart}
                     onCompositionEnd={handleCompositionEnd}
                     disabled={readOnly}
-                    className={`text-xs font-bold bg-transparent outline-none border-b w-28 shrink min-w-0 ${isDark ? 'text-[var(--ink-on-dark,#F9F9F7)] border-[var(--accent-color,#CC7D5E)]' : 'text-[var(--text-primary,#2D2D2B)] border-[var(--accent-color,#CC7D5E)]'}`}
+                    className="text-xs font-bold bg-transparent outline-none border-b w-28 shrink min-w-0 text-ink border-accent"
                   />
                 ) : (
                   <span
-                    className={`text-xs font-bold cursor-text truncate max-w-[120px] ${isDark ? 'text-[var(--ink-on-dark,#F9F9F7)]' : 'text-[var(--text-primary,#2D2D2B)]'}`}
+                    className="text-xs font-bold cursor-text truncate max-w-[120px] text-ink"
                     onClick={readOnly ? undefined : () => onSetEditingTitle(true)}
                     title={readOnly ? note.title : 'Click to rename'}
                   >
@@ -598,8 +596,8 @@ export function EditorHeader({
                   </span>
                 )}
                 {onClose && (
-                  <button onClick={onClose} className="noa-tab-close flex size-5 shrink-0 items-center justify-center rounded noa-press" aria-label="Close tab" title="Close tab">
-                    <X size={11} />
+                  <button onClick={onClose} className="noa-tab-close noa-icon-button-sm noa-press" aria-label="Close tab" title="Close tab">
+                    <X size={ICON_SIZE.glyph} />
                   </button>
                 )}
               </div>
@@ -610,12 +608,12 @@ export function EditorHeader({
         {onNewTab && (
           <button
             onClick={onNewTab}
-            className={`flex items-center justify-center w-6 h-6 ml-1 rounded-md shrink-0 self-center noa-press ${isDark ? 'text-[color-mix(in_srgb,var(--ink-on-dark,#F9F9F7)_30%,transparent)] hover:text-[color-mix(in_srgb,var(--ink-on-dark,#F9F9F7)_75%,transparent)] hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_5%,transparent)]' : 'text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_35%,transparent)] hover:text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_80%,transparent)] hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_5%,transparent)]'}`}
+            className="noa-icon-button ml-bond self-center noa-press text-ink-ghost hover:text-ink-strong hover:bg-wash"
             style={noDragRegion}
             title="New tab"
             aria-label="New tab"
           >
-            <SettingsPlus size={13} stroke={1.33} />
+            <SettingsPlus />
           </button>
         )}
       </div>

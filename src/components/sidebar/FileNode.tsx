@@ -98,7 +98,7 @@ export const FileNode = React.memo(({
   const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
   const rowRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const menuItemClass = 'noa-sidebar-hover-surface flex h-8 w-full items-center rounded-lg px-2.5 text-left text-body text-[var(--text-primary,#2D2D2B)]';
+  const menuItemClass = 'noa-sidebar-hover-surface noa-menu-row text-ink';
 
   // `defaultOpen` is a one-way trigger: turning it on opens this node, while
   // turning it off must not close a branch the user opened by hand. Collapse
@@ -203,7 +203,7 @@ export const FileNode = React.memo(({
            hover class too would hand the background to the hover wash, whose
            `!important` out-specifies the fill (and Chromium freezes :hover at
            dragstart, so it never comes back mid-drag). */
-        className={`noa-sidebar-tree-row mb-px relative mx-2 flex min-h-7 items-center justify-between py-0 pr-2 rounded-lg cursor-pointer select-none group ${
+        className={`noa-sidebar-tree-row mb-px relative mx-item flex min-h-7 items-center justify-between py-0 pr-item rounded-lg cursor-pointer select-none group ${
           isDragging
             ? 'noa-sidebar-row-dragging'
             : isDropTarget
@@ -212,7 +212,7 @@ export const FileNode = React.memo(({
                 ? 'noa-ink-selected'
                 : (isActive ? 'noa-sidebar-active-surface' : 'noa-sidebar-hover-surface-subtle')
         }`}
-        style={{ paddingLeft: 6 + depth * 16 }}
+        style={{ paddingLeft: `calc(var(--spacing-item) + ${depth} * var(--spacing-indent))` }}
         draggable={draggable}
         // Roving focus: the tree (Sidebar) moves focus between rows with the arrow keys, so rows sit out of the Tab order.
         tabIndex={-1}
@@ -260,14 +260,14 @@ export const FileNode = React.memo(({
       >
         <div className="flex items-center overflow-hidden flex-1">
           {isFolder && showFolderChevron && (
-            <span className="w-4 flex justify-center mr-1 shrink-0">
-              <ChevronRight size={16} style={{ transition: 'transform var(--dur-base) var(--ease-out)', transform: isOpen ? 'rotate(90deg)' : 'rotate(0deg)' }} />
+            <span className="w-4 flex justify-center mr-bond shrink-0">
+              <ChevronRight style={{ transition: 'transform var(--dur-base) var(--ease-out)', transform: isOpen ? 'rotate(90deg)' : 'rotate(0deg)' }} />
             </span>
           )}
-          <span className={`mr-2.5 flex size-4 shrink-0 items-center justify-center ${isDragging || isSelected ? '' : isActive ? 'text-[var(--text-primary,#2D2D2B)]' : 'opacity-75'}`}>
+          <span className={`mr-item flex size-4 shrink-0 items-center justify-center ${isDragging || isSelected ? '' : isActive ? 'text-ink' : 'opacity-70'}`}>
             {(() => {
               const RenderIcon = isFolder ? (isOpen ? FolderOpen : Folder) : Icon;
-              return <RenderIcon size={16} />;
+              return <RenderIcon />;
             })()}
           </span>
           {isEditing ? (
@@ -281,48 +281,48 @@ export const FileNode = React.memo(({
               // Clicking away from a rejected name abandons the rename instead of leaving the row stuck in edit mode.
               onBlur={() => { if (!handleRenameSubmit()) cancelRename(); }}
               onKeyDown={handleKeyDown}
-              className="bg-transparent border-b border-[#2D2D2B] outline-none w-full text-[var(--text-primary,#2D2D2B)] font-ui"
+              className="bg-transparent border-b border-divider outline-none w-full text-ink font-ui"
               onClick={(e) => e.stopPropagation()}
             />
           ) : (
-            <span className={`noa-fade-truncate ${isActive && !isDragging ? 'text-[var(--text-primary,#2D2D2B)]' : ''}`} data-capture-redact={isActive && !isFolder ? undefined : ''} title={name}>
+            <span className={`noa-fade-truncate ${isActive && !isDragging ? 'text-ink' : ''}`} data-capture-redact={isActive && !isFolder ? undefined : ''} title={name}>
               {name}
             </span>
           )}
         </div>
-        <div className="noa-sidebar-row-actions flex items-center opacity-0 group-hover:opacity-100 group-hover:delay-100 transition-opacity duration-150 ease-out shrink-0 ml-2">
+        <div className="noa-sidebar-row-actions flex items-center opacity-0 group-hover:opacity-100 group-hover:delay-100 transition-opacity ease-out shrink-0 ml-item">
           {isFolder && onAddFolder && (
             <button
               onClick={(e) => { e.stopPropagation(); onAddFolder(); }}
-              className="hover:text-[var(--accent-color,#CC7D5E)] p-1"
+              className="hover:text-accent noa-icon-button"
               title="Add subfolder"
               tabIndex={-1}
               aria-label={`Add subfolder in ${name}`}
             >
-              <FolderPlus size={16} />
+              <FolderPlus />
             </button>
           )}
           {isFolder && onAdd && (
             <button
               {...addButtonProps}
               onClick={(e) => { e.stopPropagation(); onAdd(); }}
-              className="hover:text-[var(--accent-color,#CC7D5E)] p-1"
+              className="hover:text-accent noa-icon-button"
               title="Add"
               tabIndex={-1}
               aria-label={`New note in ${name}`}
             >
-              <Plus size={16} />
+              <Plus />
             </button>
           )}
           {onDelete && (
             <button
               onClick={(e) => { e.stopPropagation(); onDelete(); }}
-              className="hover:text-[#D45555] p-1"
+              className="hover:text-danger noa-icon-button"
               title="Delete"
               tabIndex={-1}
               aria-label={`Delete ${name}`}
             >
-              <Trash2 size={16} />
+              <Trash2 />
             </button>
           )}
         </div>
@@ -332,7 +332,7 @@ export const FileNode = React.memo(({
           ref={menuRef}
           role="menu"
           aria-label={`${name} actions`}
-          className="fixed z-[90] w-44 max-h-[calc(100vh-16px)] overflow-y-auto rounded-panel bg-[var(--surface-page,#F9F9F7)] p-1 font-ui noa-floating-panel"
+          className="fixed z-popup w-44 max-h-[calc(100vh-16px)] overflow-y-auto rounded-panel bg-sheet p-bond font-ui shadow-floating"
           style={{ left: menuPosition.x, top: menuPosition.y }}
           onBlur={(e) => {
             if (!e.currentTarget.contains(e.relatedTarget)) setMenuPosition(null);
@@ -353,23 +353,23 @@ export const FileNode = React.memo(({
         >
           {onNewNote && <button role="menuitem" className={menuItemClass} onClick={() => { setMenuPosition(null); onNewNote(); }}>New note</button>}
           {onAddFolder && <button role="menuitem" className={menuItemClass} onClick={() => { setMenuPosition(null); onAddFolder(); }}>New folder</button>}
-          {(onNewNote || onAddFolder) && <div className="mx-1 my-1 h-[0.5px] bg-[var(--divider-subtle)]" />}
+          {(onNewNote || onAddFolder) && <div className="mx-item my-bond h-[0.5px] bg-divider" />}
           {onDuplicate && <button role="menuitem" className={menuItemClass} onClick={() => { setMenuPosition(null); onDuplicate(); }}>Duplicate</button>}
           {onCopyLink && <button role="menuitem" className={menuItemClass} onClick={() => { setMenuPosition(null); onCopyLink(); }}>Copy link</button>}
-          {(onDuplicate || onCopyLink) && <div className="mx-1 my-1 h-[0.5px] bg-[var(--divider-subtle)]" />}
+          {(onDuplicate || onCopyLink) && <div className="mx-item my-bond h-[0.5px] bg-divider" />}
           {onRename && <button role="menuitem" className={menuItemClass} onClick={startRename}>Rename…</button>}
           {onDelete && <button role="menuitem" className={menuItemClass} onClick={() => { setMenuPosition(null); onDelete(); }}>Delete</button>}
         </div>,
         document.body,
       )}
       {isEditing && renameError && (
-        <div className="px-2 pt-1 text-micro text-[#C24444] font-ui leading-snug">
+        <div className="px-item pt-bond text-micro text-danger font-ui">
           {renameError}
         </div>
       )}
       {isFolder && children && (
         <div
-          className="transition-[grid-template-rows] duration-200 ease-out"
+          className="transition-[grid-template-rows] duration-(--dur-base)"
           role="group"
           // A collapsed branch stays mounted for the height animation; inert keeps its rows out of focus and the a11y tree.
           inert={isOpen ? undefined : true}
@@ -380,8 +380,8 @@ export const FileNode = React.memo(({
         >
           {/* Guides show only while the tree is hovered or focused; at rest the tree stays quiet. */}
           <div
-            style={{ '--branch-guide-x': `${22 + depth * 16}px` } as React.CSSProperties}
-            className={`relative overflow-hidden before:pointer-events-none before:absolute before:inset-y-1 before:left-[var(--branch-guide-x)] before:w-px before:bg-[var(--divider-subtle)] before:transition-opacity before:duration-200 ${hasActiveDescendant ? 'before:opacity-100' : 'before:opacity-0 group-hover/tree:before:opacity-100 group-focus-within/tree:before:opacity-100'}`}
+            style={{ '--branch-guide-x': `calc(2 * var(--spacing-item) + 8px + ${depth} * var(--spacing-indent))` } as React.CSSProperties}
+            className={`relative overflow-hidden before:pointer-events-none before:absolute before:inset-y-1 before:left-[var(--branch-guide-x)] before:w-px before:bg-divider before:transition-opacity before:duration-(--dur-base) ${hasActiveDescendant ? 'before:opacity-100' : 'before:opacity-0 group-hover/tree:before:opacity-100 group-focus-within/tree:before:opacity-100'}`}
           >
             {hasOpened && children()}
           </div>

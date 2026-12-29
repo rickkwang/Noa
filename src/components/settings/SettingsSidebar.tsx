@@ -96,13 +96,12 @@ export default function SettingsSidebar({ activeTab, setActiveTab, onRevealSetti
 
   return (
     // Same surface as the content pane; the right hairline alone splits the columns.
-    <div className="w-full border-b border-[var(--divider-subtle)] bg-[var(--bg-primary,#FCFCFB)] shrink-0 md:w-[200px] md:border-b-0 md:border-r md:overflow-y-auto">
-      <div className="px-4 pt-4 pb-3">
+    <div className="w-full border-b border-divider bg-page shrink-0 md:w-[200px] md:border-b-0 md:border-r md:overflow-y-auto">
+      <div className="px-surface pt-surface pb-group">
         <div className="relative">
           <Search
-            size={17}
             aria-hidden="true"
-            className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[var(--settings-text-muted)]"
+            className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-ink-solid-muted"
           />
           <input
             type="search"
@@ -111,34 +110,34 @@ export default function SettingsSidebar({ activeTab, setActiveTab, onRevealSetti
             onKeyDown={handleSearchKeyDown}
             placeholder="Search"
             aria-label="Search settings"
-            className="noa-settings-field h-8 w-full rounded-lg pl-[37px] pr-2 text-sm outline-none transition-shadow placeholder:text-[var(--settings-text-muted)] [&::-webkit-search-cancel-button]:appearance-none"
+            className="noa-settings-field h-8 w-full rounded-lg pl-[calc(var(--spacing-item)+var(--spacing-hang))] pr-item text-sm outline-none transition-shadow placeholder:text-ink-solid-muted [&::-webkit-search-cancel-button]:appearance-none"
           />
         </div>
       </div>
 
       {searching ? (
-        <div className="flex flex-col gap-px px-4 pb-3" role="group" aria-label="Search results">
+        <div className="flex flex-col gap-px px-surface pb-group" role="group" aria-label="Search results">
           {results.map((entry) => (
             <button
               key={`${entry.tab}-${entry.label}`}
               type="button"
               onClick={() => reveal(entry)}
-              className="rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[var(--settings-fill-hover)]"
+              className="rounded-lg px-item py-bond text-left transition-colors hover:bg-wash"
             >
-              <span className="block text-sm leading-5">{entry.label}</span>
-              <span className="block text-caption text-[var(--settings-text-muted)] leading-snug">{TAB_META[entry.tab].label} · {entry.section}</span>
+              <span className="block text-sm">{entry.label}</span>
+              <span className="block text-caption text-ink-solid-muted">{TAB_META[entry.tab].label} · {entry.section}</span>
             </button>
           ))}
           {results.length === 0 && (
-            <p className="noa-hint-in px-2 py-2 text-sm text-[var(--settings-text-muted)]">No matching setting</p>
+            <p className="noa-hint-in px-item py-item text-sm text-ink-solid-muted">No matching setting</p>
           )}
         </div>
       ) : (
-        <div className="flex min-w-max flex-row gap-px overflow-x-auto px-4 pb-3 md:min-w-0 md:flex-col md:overflow-x-visible">
+        <div className="flex min-w-max flex-row gap-px overflow-x-auto px-surface pb-group md:min-w-0 md:flex-col md:overflow-x-visible">
           {SETTINGS_TAB_GROUPS.map((group) => (
             <div key={group.label} role="group" aria-label={group.label} className="flex flex-row gap-px md:flex-col">
               {group !== SETTINGS_TAB_GROUPS[0] && (
-                <div aria-hidden="true" className="mx-2 my-3 hidden border-t border-[var(--divider-subtle)] md:block" />
+                <div aria-hidden="true" className="mx-item my-group hidden border-t border-divider md:block" />
               )}
               <div role="tablist" className="flex flex-row gap-px md:flex-col">
                 {group.tabs.map((tabId) => {
@@ -167,13 +166,13 @@ export default function SettingsSidebar({ activeTab, setActiveTab, onRevealSetti
                       // background swap lands, so the two changes stacked into the
                       // same "fade then flicker" this was meant to fix. The
                       // background fill already answers "did my click register".
-                      className={`flex h-[30px] min-w-[9.5rem] items-center space-x-3 px-2 rounded-lg text-left transition-colors text-sm md:min-w-0 md:w-full ${
+                      className={`flex h-8 min-w-[9.5rem] items-center gap-item px-item rounded-lg text-left transition-colors text-sm md:min-w-0 md:w-full ${
                         activeTab === tab.id
-                          ? 'bg-[var(--settings-fill-active)] text-[var(--text-primary)]'
-                          : 'text-[var(--settings-text-secondary)] hover:bg-[var(--settings-fill-hover)] hover:text-[var(--text-primary)]'
+                          ? 'bg-wash-strong text-ink'
+                          : 'text-ink-solid hover:bg-wash hover:text-ink'
                       }`}
                     >
-                      <tab.icon size={17} />
+                      <tab.icon />
                       <span>{tab.label}</span>
                     </button>
                   );

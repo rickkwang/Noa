@@ -19,7 +19,7 @@ describe('sidebar search result layout', () => {
 
     expect(source).toContain('className="noa-sidebar-scroll noa-sidebar-scroll-fade group/tree flex-1 min-h-0 overflow-y-auto overflow-x-hidden"');
     expect(source).not.toContain('[scrollbar-gutter:stable]');
-    expect(searchResults).toContain('noa-search-hit mx-2 rounded-lg px-3 py-2 cursor-pointer font-ui');
+    expect(searchResults).toContain('noa-search-hit mx-item rounded-lg px-group py-item cursor-pointer font-ui');
     expect(styles).not.toContain('scrollbar-width: none;');
     expect(styles).not.toContain('.noa-sidebar-scroll::-webkit-scrollbar');
   });
@@ -30,10 +30,10 @@ describe('sidebar search result layout', () => {
       readFile(indexCssPath, 'utf8'),
     ]);
 
-    expect(source).toContain('className="noa-sidebar-toolbar-mask h-8 flex items-center pl-[10px] pr-2 gap-0.5 shrink-0 z-10 overflow-visible"');
+    expect(source).toContain('className="noa-sidebar-toolbar-mask h-8 flex items-center px-item gap-bond shrink-0 z-sticky overflow-visible"');
     expect(source).not.toContain('className="h-8 border-b flex items-center px-2 gap-0.5 shrink-0 z-10 overflow-hidden"');
     expect(source).not.toContain('shrink-0 bg-[#EFEAE3] z-10 overflow-hidden');
-    expect(source).not.toContain("borderBottomColor: 'var(--panel-divider, #2D2D2B)'");
+    expect(source).not.toContain("borderBottomColor: 'var(--divider-subtle)'");
     expect(styles).toContain('.noa-sidebar-toolbar-mask::after {');
     // Fade must stop short of the scrollbar gutter, and that inset must match ::-webkit-scrollbar.
     const toolbarFade = styles.slice(
@@ -46,7 +46,7 @@ describe('sidebar search result layout', () => {
     expect(toolbarFade).toContain('bottom: -28px;');
     expect(toolbarFade).toContain('opacity: var(--noa-fade-top, 0);');
     expect(toolbarFade).toContain('animation-timeline: --noa-sidebar-tree;');
-    expect(styles).not.toContain('background: linear-gradient(to bottom, var(--bg-sidebar, #F4F4F2) 0%, transparent 100%);');
+    expect(styles).not.toContain('background: linear-gradient(to bottom, var(--bg-sidebar) 0%, transparent 100%);');
     expect(source).toContain('noa-sidebar-fade-scope');
   });
 
@@ -69,21 +69,21 @@ describe('sidebar search result layout', () => {
 
     expect(vaultSection).toContain('Markdown folder');
     expect(vaultSection).not.toContain('border-t');
-    expect(vaultSection).toContain('className="mx-2 pl-2 pr-2 pb-3 pt-3"');
-    expect(fileNode).toContain('paddingLeft: 6 + depth * 16');
+    expect(vaultSection).toContain('className="mx-item px-item py-group"');
+    expect(fileNode).toContain('paddingLeft: `calc(var(--spacing-item) + ${depth} * var(--spacing-indent))`');
   });
 
-  it('keeps the sidebar scrollbar gutter, its pull-back, and the row margin all at 6px', async () => {
+  it('keeps the sidebar scrollbar gutter and its pull-back at 6px, with rows inset by the item step', async () => {
     const [styles, fileNode] = await Promise.all([
       readFile(indexCssPath, 'utf8'),
       readFile(fileNodePath, 'utf8'),
     ]);
 
-    // Gutter, pull-back, and row margin must all be 6px; a larger pull-back clips the right corner radius.
+    // Gutter and pull-back must both be 6px; a larger pull-back clips the right corner radius.
     expect(styles).toContain('.noa-sidebar-scroll {\n  scrollbar-gutter: stable;\n}');
     expect(styles).toContain('.noa-sidebar-scroll > * {\n  margin-right: -6px;\n}');
     expect(styles).toContain('::-webkit-scrollbar {\n  width: 6px;');
-    expect(fileNode).toMatch(/noa-sidebar-tree-row[^`]*\bmx-2\b[^`]*\brounded-lg\b/);
+    expect(fileNode).toMatch(/noa-sidebar-tree-row[^`]*\bmx-item\b[^`]*\brounded-lg\b/);
   });
 
   it('does not retain a right-edge scrollbar-gutter compensation on file rows', async () => {
@@ -96,7 +96,7 @@ describe('sidebar search result layout', () => {
   it('uses a subtle semantic branch line and one resting text weight for folders and notes', async () => {
     const fileNode = await readFile(fileNodePath, 'utf8');
 
-    expect(fileNode).toContain('before:w-px before:bg-[var(--divider-subtle)]');
+    expect(fileNode).toContain('before:w-px before:bg-divider');
     expect(fileNode).toContain("hasActiveDescendant ? 'before:opacity-100' : 'before:opacity-0");
     expect(fileNode).toContain('group-hover/tree:before:opacity-100 group-focus-within/tree:before:opacity-100');
     expect(fileNode).not.toContain('border-l border-[#2D2D2B]/15');
@@ -125,7 +125,7 @@ describe('sidebar search result layout', () => {
   it('anchors each branch line to its folder icon center at every depth', async () => {
     const fileNode = await readFile(fileNodePath, 'utf8');
 
-    expect(fileNode).toContain("'--branch-guide-x': `${22 + depth * 16}px`");
+    expect(fileNode).toContain("'--branch-guide-x': `calc(2 * var(--spacing-item) + 8px + ${depth} * var(--spacing-indent))`");
     expect(fileNode).toContain('before:left-[var(--branch-guide-x)]');
     expect(fileNode).not.toContain("marginLeft: '18px'");
   });
@@ -153,6 +153,6 @@ describe('sidebar search result layout', () => {
     // Guards the height chain (h-full + min-h-0 + flex-col), not the class list's leading position.
     expect(sidebar).toMatch(/className="[^"]*\bw-full h-full min-h-0 flex flex-col/);
     expect(sidebar).toContain('className="noa-sidebar-scroll noa-sidebar-scroll-fade group/tree flex-1 min-h-0 overflow-y-auto overflow-x-hidden');
-    expect(rightPanel).toContain('className={`w-full h-full min-h-0 flex flex-col');
+    expect(rightPanel).toContain('className="w-full h-full min-h-0 flex flex-col');
   });
 });

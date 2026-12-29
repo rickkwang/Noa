@@ -507,8 +507,8 @@ test('dark mode sidebar preview uses the docked sidebar plane without creating a
     const sidebar = document.querySelector<HTMLElement>('.noa-sidebar-surface');
     const appShell = document.querySelector<HTMLElement>('.noa-app-shell');
     return {
-      sidebarToken: rootStyle.getPropertyValue('--bg-sidebar').trim(),
-      primaryToken: rootStyle.getPropertyValue('--bg-primary').trim(),
+      sidebarToken: rootStyle.getPropertyValue('--bg-sidebar').trim().toUpperCase(),
+      primaryToken: rootStyle.getPropertyValue('--bg-primary').trim().toUpperCase(),
       previewColor: getComputedStyle(shell).backgroundColor,
       sidebarColor: sidebar ? getComputedStyle(sidebar).backgroundColor : null,
       primaryColor: appShell ? getComputedStyle(appShell).backgroundColor : null,
@@ -527,7 +527,6 @@ test('dark mode sidebar preview uses the docked sidebar plane without creating a
     previewBounds: { x: 0, y: 0, height: 720 },
   });
   expectPreviewShadowShape(palette.previewShadow);
-  // Only dark exposes a fallback-vs-token mismatch, since index.css's fallback is the light value.
   expect(parseShadowLayers(palette.previewShadow)).toEqual(parseShadowLayers(palette.previewShadowToken));
 });
 

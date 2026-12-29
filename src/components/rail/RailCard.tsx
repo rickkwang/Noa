@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChevronDown, ChevronRight } from '@/src/lib/icons';
+import { ICON_SIZE } from '@/src/lib/iconSize';
 
 interface RailCardProps {
   title: string;
@@ -28,30 +29,30 @@ export function RailCard({ title, summary, open, onToggle, onGripPointerDown, fi
     <section
       ref={cardRef}
       data-rail-first={first || undefined}
-      className="noa-rail-card group/railcard relative shrink-0 rounded-[10px] py-2 font-ui"
+      className="noa-rail-card group/railcard relative shrink-0 rounded-panel py-item font-ui"
       style={style}
     >
-      <div className="flex h-[26px] items-center gap-1.5 px-2">
+      <div className="flex h-7 items-center gap-bond px-item">
         <h3 className="flex min-w-0 flex-1">
           <button
             type="button"
             onClick={onToggle}
             aria-expanded={open}
-            className="noa-rail-card-title flex h-[26px] min-w-0 items-center gap-1 rounded-md px-1 text-xs leading-[15px] font-[500]"
+            className="noa-rail-card-title flex h-7 min-w-0 items-center gap-bond rounded-md px-bond text-xs font-strong"
           >
             <span className="truncate">{title}</span>
-            <Chevron size={12} className="noa-rail-muted shrink-0" />
+            <Chevron size={ICON_SIZE.glyph} className="noa-rail-muted shrink-0" />
           </button>
         </h3>
-        {!open && summary && <span className="noa-rail-muted ms-auto min-w-0 truncate pl-1.5 text-xs group-hover/railcard:invisible">{summary}</span>}
+        {!open && summary && <span className="noa-rail-muted ms-auto min-w-0 truncate pl-item text-xs group-hover/railcard:invisible">{summary}</span>}
         {onGripPointerDown && (
           <button
             type="button"
             aria-label={`Move ${title}`}
             onPointerDown={onGripPointerDown}
-            className="noa-rail-grip noa-rail-muted absolute right-2 top-2 flex h-[26px] w-5 cursor-grab touch-none items-center justify-center rounded-md opacity-0 group-hover/railcard:opacity-100 focus-visible:opacity-100"
+            className="noa-rail-grip noa-rail-muted absolute right-2 top-2 flex h-7 w-5 cursor-grab touch-none items-center justify-center rounded-md opacity-0 group-hover/railcard:opacity-100 focus-visible:opacity-100"
           >
-            <span aria-hidden="true" className="grid grid-cols-2 gap-[2.5px]">
+            <span aria-hidden="true" className="grid size-[5.5px] grid-cols-[1.5px_1.5px] content-between justify-between">
               <i className="size-[1.5px] rounded-full bg-current" />
               <i className="size-[1.5px] rounded-full bg-current" />
               <i className="size-[1.5px] rounded-full bg-current" />

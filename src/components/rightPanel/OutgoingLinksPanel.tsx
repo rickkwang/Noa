@@ -23,7 +23,7 @@ export const OutgoingLinksPanel = memo(function OutgoingLinksPanel({ activeNote,
   // gets its own message instead of folding into the same "0" the panel uses
   // for a real, linkless note.
   return (
-    <div className="flex-1 overflow-y-auto noa-panel-scroll noa-edge-fade-y px-1 pb-3 pt-2 font-ui">
+    <div className="flex-1 overflow-y-auto noa-panel-scroll noa-edge-fade-y px-bond pb-group pt-item font-ui">
       {!activeNote ? (
         <LinkNoNoteState />
       ) : (
@@ -43,7 +43,7 @@ export const OutgoingLinksPanel = memo(function OutgoingLinksPanel({ activeNote,
             </div>
           )}
           {unresolvedTitles.length > 0 && (
-            <div className="mt-4">
+            <div className="mt-surface">
               {/* A broken-link glyph and the muted title carry the state on
                   their own. The dashed outline this replaces drew a box around
                   every miss, which made the absent notes the loudest thing in

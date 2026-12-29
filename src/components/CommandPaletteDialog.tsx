@@ -28,7 +28,7 @@ export default function CommandPaletteDialog({ palette }: { palette: CommandPale
   }, [selectedOptionId]);
 
   return (
-    <div className="fixed inset-0 z-[70] bg-black/30 flex items-start justify-center pt-24 px-4" onClick={palette.close}>
+    <div className="fixed inset-0 z-dialog bg-scrim flex items-start justify-center pt-clear px-surface" onClick={palette.close}>
       <div
         ref={dialogRef}
         role="dialog"
@@ -36,10 +36,10 @@ export default function CommandPaletteDialog({ palette }: { palette: CommandPale
         aria-label="Command palette"
         tabIndex={-1}
         onKeyDown={onKeyDown}
-        className="outline-none w-full max-w-xl bg-[var(--surface-page,#F9F9F7)] noa-floating-panel slide-down rounded-dialog overflow-hidden"
+        className="outline-none w-full max-w-xl bg-page shadow-dialog slide-down rounded-dialog overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="border-b-[0.5px] border-[var(--divider-subtle)] px-4 py-3">
+        <div className="border-b-[0.5px] border-divider px-surface py-group">
           <input
             ref={palette.inputRef}
             type="text"
@@ -69,12 +69,12 @@ export default function CommandPaletteDialog({ palette }: { palette: CommandPale
               }
             }}
             placeholder="Type a command or note title..."
-            className="w-full bg-transparent text-sm font-ui outline-none placeholder:text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_40%,transparent)]"
+            className="w-full bg-transparent text-sm font-ui outline-none placeholder:text-ink-faint"
           />
         </div>
-        <div id="command-palette-list" role="listbox" aria-label="Commands and notes" className="max-h-80 overflow-y-auto [scrollbar-gutter:stable] p-2 space-y-1">
+        <div id="command-palette-list" role="listbox" aria-label="Commands and notes" className="max-h-80 overflow-y-auto [scrollbar-gutter:stable] p-bond space-y-bond">
           {palette.items.length === 0 ? (
-            <div className="px-2 py-3 text-xs text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_60%,transparent)]">No matching commands.</div>
+            <div className="p-group text-xs text-ink-muted">No matching commands.</div>
           ) : (
             GROUPS.map(({ key, label }) => {
               const entries = palette.items
@@ -84,8 +84,8 @@ export default function CommandPaletteDialog({ palette }: { palette: CommandPale
               const labelId = `command-palette-group-${key}`;
               return (
                 // Labels sit outside the options, so arrow keys (which step through items) never land on them.
-                <div key={key} role="group" aria-labelledby={labelId} className="space-y-1">
-                  <div id={labelId} className="px-3 pt-2 pb-1 text-[11px] font-ui text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_50%,transparent)]">
+                <div key={key} role="group" aria-labelledby={labelId} className="space-y-bond">
+                  <div id={labelId} className="px-group pt-item pb-bond text-caption font-ui text-ink-faint">
                     {label}
                   </div>
                   {entries.map(({ item, index }) => (
@@ -97,16 +97,16 @@ export default function CommandPaletteDialog({ palette }: { palette: CommandPale
                       onClick={() => palette.run(item.action)}
                       // onMouseMove, not onMouseEnter, so scrolling under a resting pointer doesn't steal the arrow-key highlight.
                       onMouseMove={() => { if (index !== palette.selectedIndex) palette.setSelectedIndex(index); }}
-                      className={`w-full flex items-center gap-3 text-left px-3 py-2 text-sm rounded-md font-ui ${index === palette.selectedIndex ? 'noa-ink-selected' : ''}`}
+                      className={`w-full flex items-center gap-group text-left px-group py-item text-sm rounded-md font-ui ${index === palette.selectedIndex ? 'noa-ink-selected' : ''}`}
                     >
                       <span className="min-w-0 flex-1 truncate" data-capture-redact={item.redact ? '' : undefined}>{item.label}</span>
                       {item.detail && (
-                        <span className="shrink-0 max-w-[40%] truncate text-xs text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_50%,transparent)]" data-capture-redact>
+                        <span className="shrink-0 max-w-[40%] truncate text-xs text-ink-faint" data-capture-redact>
                           {item.detail}
                         </span>
                       )}
                       {item.shortcut && (
-                        <kbd className="shrink-0 font-ui text-xs text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_50%,transparent)]">{item.shortcut}</kbd>
+                        <kbd className="shrink-0 font-ui text-xs text-ink-faint">{item.shortcut}</kbd>
                       )}
                     </button>
                   ))}

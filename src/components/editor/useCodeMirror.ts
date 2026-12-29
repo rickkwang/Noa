@@ -7,7 +7,7 @@ import { tags } from '@lezer/highlight';
 import { useEffect, useRef, useCallback } from 'react';
 import { headingLineIndex } from '../../lib/noteUtils';
 import { Note } from '../../types';
-import { CALLOUT_TONES } from './callouts';
+import { CALLOUT_TONES, calloutTint } from './callouts';
 import { codeDecorations } from './codeDecorations';
 import { buildMinimalReplaceChange } from './contentSync';
 import { hiddenFrontmatter } from './hiddenFrontmatter';
@@ -40,34 +40,33 @@ function applyInlineFormat(view: EditorView, before: string, after: string, plac
 // Callout lines take their tone from callouts.ts, as the Reading view's callouts do (PreviewPane).
 function calloutTheme(isDark: boolean) {
   const rules: Record<string, Record<string, string>> = {
-    '.cm-lp-callout': { paddingLeft: '1rem' },
+    '.cm-lp-callout': { paddingLeft: 'var(--spacing-surface)' },
     '.cm-lp-callout-title': { fontWeight: 'var(--font-weight-content-bold)', fontSize: '0.85em', textTransform: 'uppercase', letterSpacing: '0.05em' },
   };
   for (const [name, tone] of Object.entries(CALLOUT_TONES)) {
     const color = isDark ? tone.dark : tone.light;
-    rules[`.cm-lp-callout-${name}`] = { borderLeft: `3px solid ${color}`, backgroundColor: isDark ? tone.darkBg : tone.lightBg };
+    rules[`.cm-lp-callout-${name}`] = { borderLeft: `3px solid ${color}`, backgroundColor: calloutTint(color) };
     rules[`.cm-lp-callout-${name} .cm-lp-callout-title`] = { color };
   }
   return rules;
 }
 
 const editorTheme = (dark: boolean) => {
-  const ink = dark ? 'var(--text-primary, #F9F9F7)' : '#2D2D2B';
-  const textInk = dark ? '#F9F9F7' : '#2D2D2B';
-  const hairline = dark ? 'rgba(249,249,247,0.14)' : '#2D2D2B24';
-  const faint = dark ? 'rgba(249,249,247,0.45)' : '#2D2D2B73';
+  const ink = 'var(--text-primary)';
+  const hairline = 'var(--color-wash-strong)';
+  const faint = 'var(--color-ink-faint)';
   return EditorView.theme({
     '&': { height: '100%', backgroundColor: 'transparent', color: ink },
-    '.cm-content': { caretColor: ink, fontFamily: 'inherit', fontSize: 'inherit', lineHeight: 'inherit', padding: '2rem 2rem 3.5rem 0.375rem' },
+    '.cm-content': { caretColor: ink, fontFamily: 'inherit', fontSize: 'inherit', lineHeight: 'inherit', padding: 'var(--spacing-page) var(--spacing-page) calc(var(--spacing-page) + var(--spacing-region)) var(--spacing-item)' },
     '.cm-focused': { outline: 'none !important' },
     '&.cm-focused': { outline: 'none !important' },
     // CodeMirror's base theme pins the scroller at 1.4, which .cm-content then
     // inherits — without this the Line Height setting never reaches edit mode.
-    // The text sits 2rem in on each side, as in the reading view: 1.625rem here plus .cm-content's padding. The side
-    // padding stays inside .cm-content so a click there still lands in the editor, and the 0.375rem on its left keeps
+    // The text sits 2rem in on each side, as in the reading view: region (1.5rem) here plus .cm-content's padding. The side
+    // padding stays inside .cm-content so a click there still lands in the editor, and the item step (0.5rem) on its left keeps
     // Properties rows (which hang that far left of the text) clear of the scroller's clip. The note rail's reserve (0
     // while hidden) is right padding here, as in the reading view, so the scrollbar stays at the window edge.
-    '.cm-scroller': { overflow: 'auto', scrollbarGutter: 'stable', fontFamily: 'inherit', lineHeight: 'inherit', paddingLeft: '1.625rem', paddingRight: 'var(--noa-rail-reserve, 0px)' },
+    '.cm-scroller': { overflow: 'auto', scrollbarGutter: 'stable', fontFamily: 'inherit', lineHeight: 'inherit', paddingLeft: 'var(--spacing-region)', paddingRight: 'var(--noa-rail-reserve, 0px)' },
     '.cm-line': { padding: '0' },
     // Obsidian 1.14's heading scale, mirrored by `.prose h1…h6` in index.css so headings don't jump between edit and preview.
     '.cm-lp-h1': { fontSize: '1.618em', lineHeight: '1.2' },
@@ -76,32 +75,32 @@ const editorTheme = (dark: boolean) => {
     '.cm-lp-h4': { fontSize: '1.188em', lineHeight: '1.4' },
     '.cm-lp-h5': { fontSize: '1.076em', lineHeight: '1.5' },
     '.cm-lp-h6': { lineHeight: '1.5' },
-    '.cm-lp-heading': { paddingTop: '1rem' },
-    '.cm-code-line': { background: dark ? 'rgba(204,125,94,0.06)' : 'rgba(204,125,94,0.09)', borderLeft: dark ? '2px solid rgba(204,125,94,0.45)' : '2px solid rgba(204,125,94,0.6)', color: ink },
-    '.cm-inline-code': { background: dark ? 'rgba(204,125,94,0.10)' : 'rgba(204,125,94,0.14)', color: '#CC7D5E' },
-    '.cm-lp-table code': { background: dark ? 'rgba(204,125,94,0.10)' : 'rgba(204,125,94,0.14)', color: '#CC7D5E' },
-    '.cm-lp-table mark': { backgroundColor: 'rgba(204,125,94,0.25)', color: 'inherit', borderRadius: '2px', padding: '0 2px' },
+    '.cm-lp-heading': { paddingTop: 'var(--spacing-surface)' },
+    '.cm-code-line': { background: 'var(--color-accent-wash)', borderLeft: '2px solid var(--color-accent-line)', color: ink },
+    '.cm-inline-code': { background: 'var(--color-accent-wash)', color: 'var(--accent-color)' },
+    '.cm-lp-table code': { background: 'var(--color-accent-wash)', color: 'var(--accent-color)' },
+    '.cm-lp-table mark': { backgroundColor: 'var(--color-accent-mark)', color: 'inherit', borderRadius: 'var(--radius-mark)', padding: '0 0.15em' },
     // The ListMark's own highlight span sits inside the mark, so it is coloured too.
-    '.cm-lp-list-number, .cm-lp-list-number *': { color: textInk },
-    '.cm-lp-footnote-def, .cm-lp-comment': { color: dark ? 'rgba(249,249,247,0.6)' : '#2D2D2B99' },
-    '.cm-lp-quote': { borderLeft: '2px solid #CC7D5E', paddingLeft: '1rem', color: dark ? 'rgba(249,249,247,0.72)' : 'rgba(45,45,43,0.75)' },
-    '.cm-lp-wikilink': { color: '#CC7D5E', textDecoration: 'underline' },
-    '.cm-lp-bullet': { display: 'inline-block', width: '1.4em', textAlign: 'center', color: textInk },
+    '.cm-lp-list-number, .cm-lp-list-number *': { color: ink },
+    '.cm-lp-footnote-def, .cm-lp-comment': { color: 'var(--color-ink-muted)' },
+    '.cm-lp-quote': { borderLeft: '2px solid var(--accent-color)', paddingLeft: 'var(--spacing-surface)', color: 'var(--color-ink-strong)' },
+    '.cm-lp-wikilink': { color: 'var(--accent-color)', textDecoration: 'underline' },
+    '.cm-lp-bullet': { display: 'inline-block', width: '1.4em', textAlign: 'center', color: ink },
     // A list line's hanging indent is inherited, and would shift what is inside these.
     '.cm-lp-bullet, .cm-lp-checkbox, .cm-lp-image': { textIndent: '0' },
     '.cm-lp-hr': { display: 'block', padding: '0.9em 0' },
     '.cm-lp-hr::after': { content: "''", display: 'block', borderTop: `1px solid ${hairline}` },
-    '.cm-lp-checkbox': { display: 'inline-block', boxSizing: 'border-box', width: '0.95em', height: '0.95em', margin: '0 0.45em 0 0', border: `1.5px solid ${faint}`, borderRadius: '3px', verticalAlign: '-0.12em', cursor: 'pointer' },
-    '.cm-lp-checkbox-checked': { backgroundColor: '#CC7D5E', borderColor: '#CC7D5E', color: 'var(--surface-page, #F9F9F7)' },
+    '.cm-lp-checkbox': { display: 'inline-block', boxSizing: 'border-box', width: '0.95em', height: '0.95em', margin: '0 0.45em 0 0', border: `1.5px solid ${faint}`, borderRadius: 'var(--radius-chip)', verticalAlign: '-0.12em', cursor: 'pointer' },
+    '.cm-lp-checkbox-checked': { backgroundColor: 'var(--accent-color)', borderColor: 'var(--accent-color)', color: 'var(--bg-primary)' },
     // Block, not a flex child: with a line of its own inside, a ticked box would sit lower than an empty one.
     '.cm-lp-checkbox svg': { display: 'block', width: '70%', height: '100%', margin: '0 auto' },
     '.cm-lp-task-done': { textDecoration: 'line-through', opacity: '0.45' },
-    '.cm-lp-link': { color: '#CC7D5E', textDecoration: 'underline' },
-    '.cm-lp-highlight': { backgroundColor: 'rgba(204,125,94,0.25)', borderRadius: '2px', padding: '0 2px' },
-    '.cm-lp-footnote': { color: '#CC7D5E', fontSize: '0.75em', verticalAlign: 'super', fontWeight: 'var(--font-weight-content-bold)' },
+    '.cm-lp-link': { color: 'var(--accent-color)', textDecoration: 'underline' },
+    '.cm-lp-highlight': { backgroundColor: 'var(--color-accent-mark)', borderRadius: 'var(--radius-mark)', padding: '0 0.15em' },
+    '.cm-lp-footnote': { color: 'var(--accent-color)', fontSize: '0.75em', verticalAlign: 'super', fontWeight: 'var(--font-weight-content-bold)' },
     ...calloutTheme(dark),
     '.cm-lp-image': { display: 'block', padding: '0.5em 0' },
-    '.cm-lp-image img': { display: 'block', maxWidth: '100%', height: 'auto', borderRadius: '4px' },
+    '.cm-lp-image img': { display: 'block', maxWidth: '100%', height: 'auto', borderRadius: 'var(--radius-chip)' },
     '.cm-lp-block': { display: 'block', padding: '0.6em 0', overflowX: 'auto' },
     '.cm-lp-math-block': { textAlign: 'center' },
     '.cm-lp-mermaid': { textAlign: 'center' },
@@ -111,17 +110,17 @@ const editorTheme = (dark: boolean) => {
     '.cm-lp-table tr': { height: '1px' },
     '.cm-lp-table th, .cm-lp-table td': { border: `1px solid ${hairline}`, padding: '0', position: 'relative', height: 'inherit', textAlign: 'left' },
     '.cm-lp-cell': { padding: '0.3em 0.6em', height: '100%', boxSizing: 'border-box', outline: 'none' },
-    '.cm-lp-table-selected': { backgroundColor: 'rgba(204,125,94,0.12)' },
-    '.cm-lp-table-drop': { boxShadow: 'inset 0 0 0 2px #CC7D5E' },
+    '.cm-lp-table-selected': { backgroundColor: 'var(--color-accent-wash)' },
+    '.cm-lp-table-drop': { boxShadow: 'inset 0 0 0 2px var(--accent-color)' },
     // The padding holds the handles (top, left) and the add buttons (bottom, right), as Obsidian's 16px widget padding
     // does; the negative margin keeps the table as wide as the text column.
     // Focused while a row or column is selected (for its keys); the selection tint is the only highlight.
     // Line wrapping's `overflow-wrap: anywhere` would let every cell shrink to one character, squeezing columns; Obsidian
     // resets the same three properties on its table widget.
-    '.cm-lp-table': { padding: '1rem', margin: '0 -1rem', outline: 'none', whiteSpace: 'normal', overflowWrap: 'normal', wordBreak: 'normal' },
-    '.cm-lp-table-handle': { position: 'absolute', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '4px', color: 'var(--noa-tex-bracket)', opacity: '0', cursor: 'grab', userSelect: 'none' },
+    '.cm-lp-table': { padding: 'var(--spacing-surface)', margin: '0 calc(-1 * var(--spacing-surface))', outline: 'none', whiteSpace: 'normal', overflowWrap: 'normal', wordBreak: 'normal' },
+    '.cm-lp-table-handle': { position: 'absolute', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 'var(--radius-chip)', color: 'var(--noa-tex-bracket)', opacity: '0', cursor: 'grab', userSelect: 'none' },
     '.cm-lp-table-handle:hover': { opacity: '1' },
-    '.cm-lp-table-handle-active': { opacity: '1', backgroundColor: '#CC7D5E', color: '#FFFFFF' },
+    '.cm-lp-table-handle-active': { opacity: '1', backgroundColor: 'var(--accent-color)', color: '#FFFFFF' },
     '.cm-lp-table-row-handle': { top: '0', right: '100%', width: 'calc(1rem - 2px)', height: '100%' },
     '.cm-lp-table-column-handle': { bottom: '100%', left: '0', width: '100%', height: 'calc(1rem - 2px)' },
     // As wide as the table when it overflows the column, so the add buttons stay on its edges (Obsidian's fit-content
@@ -137,20 +136,20 @@ const editorTheme = (dark: boolean) => {
     '.cm-lp-fold-closed': { opacity: '1' },
     '.cm-gutterElement:hover .cm-lp-fold': { opacity: '1' },
     '.cm-cursor': { borderLeftColor: ink },
-    '.cm-selectionBackground': { backgroundColor: dark ? 'rgba(204,125,94,0.25)' : '#CC7D5E40' },
-    '&.cm-focused .cm-selectionBackground': { backgroundColor: dark ? 'rgba(204,125,94,0.38)' : '#CC7D5E60' },
-    '.cm-activeLine': { backgroundColor: dark ? 'rgba(249,249,247,0.03)' : 'transparent' },
+    '.cm-selectionBackground': { backgroundColor: 'var(--color-accent-mark)' },
+    '&.cm-focused .cm-selectionBackground': { backgroundColor: 'var(--color-accent-line)' },
+    '.cm-activeLine': { backgroundColor: dark ? 'var(--color-wash)' : 'transparent' },
     // CodeMirror pins the gutter with an inline position: sticky, so it stays in the flex flow; the negative margin
     // hangs it in the scroller's left inset instead of pushing the text column right. A sticky inset of 0 would
     // clamp it back inside that inset (sticky honours scroller padding), and lines wrap, so there's nothing to pin.
-    '.cm-gutters': { width: '1.25rem', marginInlineStart: '-1.25rem', insetInlineStart: 'auto', backgroundColor: 'transparent', border: 'none' },
-    '.cm-placeholder': { color: dark ? 'rgba(249,249,247,0.28)' : '#2D2D2B50' },
+    '.cm-gutters': { width: 'calc(5 * var(--spacing))', marginInlineStart: 'calc(-5 * var(--spacing))', insetInlineStart: 'auto', backgroundColor: 'transparent', border: 'none' },
+    '.cm-placeholder': { color: 'var(--color-ink-ghost)' },
   }, { dark });
 };
 const darkTheme = editorTheme(true);
 const lightTheme = editorTheme(false);
 
-const highlightStyle = (dark: boolean) => HighlightStyle.define([
+const markdownHighlightStyle = HighlightStyle.define([
   // Heading sizes are line classes (.cm-lp-h1…h6 in the editor theme); these only set the weight (--noa-h1-weight… in index.css).
   { tag: tags.heading1, fontWeight: 'var(--noa-h1-weight)' },
   { tag: tags.heading2, fontWeight: 'var(--noa-h2-weight)' },
@@ -161,19 +160,17 @@ const highlightStyle = (dark: boolean) => HighlightStyle.define([
   // Matches `.prose strong` in index.css.
   { tag: tags.strong, fontWeight: 'var(--font-weight-content-bold)' },
   { tag: tags.emphasis, fontStyle: 'italic' },
-  { tag: tags.link, color: '#CC7D5E', textDecoration: 'underline' },
+  { tag: tags.link, color: 'var(--accent-color)', textDecoration: 'underline' },
   // Dimmed as `del` is in the Reading view (PreviewPane).
   { tag: tags.strikethrough, textDecoration: 'line-through', opacity: '0.55' },
-  { tag: [tags.processingInstruction, tags.meta], color: dark ? 'rgba(249,249,247,0.32)' : '#2D2D2B40', fontFamily: 'inherit' },
+  { tag: [tags.processingInstruction, tags.meta], color: 'var(--color-ink-ghost)', fontFamily: 'inherit' },
 ]);
-const darkMarkdownHighlightStyle = highlightStyle(true);
-const markdownHighlightStyle = highlightStyle(false);
 
 // Caps the text column to a reading width. Padding stays in the base theme's .cm-content shorthand so
-// this compartment's ordering can't clobber it; the cap adds that side padding back (0.375rem + 2rem) so the
+// this compartment's ordering can't clobber it; the cap adds that side padding back (item + page) so the
 // text itself is as wide as the reading view's.
 const buildWidthTheme = (w: number) => EditorView.theme({
-  '.cm-content': { maxWidth: `calc(${w}px + 2.375rem)`, margin: '0 auto', boxSizing: 'border-box' },
+  '.cm-content': { maxWidth: `calc(${w}px + var(--spacing-item) + var(--spacing-page))`, margin: '0 auto', boxSizing: 'border-box' },
 });
 
 const buildReadOnlyExtensions = (readOnly: boolean) => [
@@ -368,7 +365,7 @@ export function useCodeMirror({
       // GFM base: task items and ~~strike~~ must parse as markup, as they do in the Reading view (remark-gfm).
       markdown({ base: markdownLanguage }),
       dashesToProperties,
-      syntaxHighlighting(isDark ? darkMarkdownHighlightStyle : markdownHighlightStyle),
+      syntaxHighlighting(markdownHighlightStyle),
       hideTaskMarkers,
       codeDecorations,
       landedLine,

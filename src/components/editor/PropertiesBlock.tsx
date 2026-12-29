@@ -43,12 +43,12 @@ const KIND_ICON: Record<PropertyKind, React.ComponentType<{ size?: number | stri
 };
 
 // Foreground colours go through semantic CSS tokens (enforced by tests/unit/themeColorGuard.test.ts).
-const fg = 'text-[var(--text-primary,#2D2D2B)]';
+const fg = 'text-ink';
 // One box for every value cell (inputs, chips, links) so rows share a height and text starts at one x.
-const valueBox = 'min-h-[1.9em] flex items-center px-1.5 rounded';
+const valueBox = 'min-h-[1.9em] flex items-center px-item rounded-chip';
 const inputBase = `w-full min-w-0 bg-transparent outline-none ${valueBox} ${fg}`;
 // Outline rather than fill, as in Obsidian, so tag chips keep their contrast while hovered.
-const rowHighlight = 'border border-transparent hover:border-[var(--divider-subtle)] focus-within:border-[var(--divider-subtle)]';
+const rowHighlight = 'border border-transparent hover:border-divider focus-within:border-divider';
 
 function localDate(): string {
   const d = new Date();
@@ -85,7 +85,7 @@ function LinkedText({ value, onOpenLink }: { value: string; onOpenLink?: (target
         href="#"
         onMouseDown={(e) => e.preventDefault()}
         onClick={(e) => { e.preventDefault(); e.stopPropagation(); onOpenLink(target); }}
-        className="noa-property-link text-[var(--accent-color,#CC7D5E)] underline underline-offset-2"
+        className="noa-property-link text-accent underline underline-offset-2"
       >
         {label}
       </a>
@@ -119,11 +119,11 @@ function TextValue({ value, readOnly, autoFocus, onCommit, onOpenLink }: { value
               target="_blank"
               rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}
-              className="noa-property-link text-[var(--accent-color,#CC7D5E)] underline underline-offset-2"
+              className="noa-property-link text-accent underline underline-offset-2"
             >
               {value}
             </a>
-            <ExternalLink size="0.85em" className="inline ml-0.5 align-baseline opacity-50" />
+            <ExternalLink size="0.85em" className="inline ml-bond align-baseline opacity-50" />
           </span>
         ) : <LinkedText value={value} onOpenLink={onOpenLink} />}
       </div>
@@ -181,8 +181,8 @@ function ListValue({ items, isTags, readOnly, autoFocus, onCommit, onOpenLink }:
     <div
       onClick={(e) => { if (e.target === e.currentTarget) inputRef.current?.focus(); }}
       className={isTags
-        ? 'flex flex-wrap items-center gap-1.5 min-w-0 min-h-[1.9em] px-1.5 py-[0.2em]'
-        : `min-w-0 min-h-[1.9em] px-1.5 py-[0.2em] leading-[1.6] break-words cursor-text ${fg}`}
+        ? 'flex flex-wrap items-center gap-bond min-w-0 min-h-[1.9em] px-item py-[0.2em]'
+        : `min-w-0 min-h-[1.9em] px-item py-[0.2em] leading-[1.6] break-words cursor-text ${fg}`}
     >
       {items.map((item) => (
         <span
@@ -190,11 +190,11 @@ function ListValue({ items, isTags, readOnly, autoFocus, onCommit, onOpenLink }:
           className={isTags
             ? 'noa-tag inline-flex items-center gap-[0.35em] !rounded-full !px-[0.65em] !font-medium leading-[1.7] !text-[1em]'
             // Plain items carry no fill or border, as in Obsidian; only tags read as pills.
-            : 'mr-2'}
+            : 'mr-item'}
         >
           {isTags ? item : <LinkedText value={item} onOpenLink={onOpenLink} />}
           {!readOnly && (
-            <button type="button" aria-label={`Remove ${item}`} onMouseDown={(e) => e.preventDefault()} onClick={() => onCommit(items.filter((i) => i !== item))} className={`${isTags ? 'flex' : 'inline-flex align-middle ml-1'} items-center opacity-45 hover:opacity-100`}>
+            <button type="button" aria-label={`Remove ${item}`} onMouseDown={(e) => e.preventDefault()} onClick={() => onCommit(items.filter((i) => i !== item))} className={`${isTags ? 'flex' : 'inline-flex align-middle ml-bond'} items-center opacity-50 hover:opacity-100`}>
               <SettingsX size="0.8em" stroke={1.75} />
             </button>
           )}
@@ -239,7 +239,7 @@ function PropertyValueEditor({ prop, readOnly, autoFocus, onCommit, onOpenLink }
           checked={value.toLowerCase() === 'true'}
           disabled={readOnly}
           onChange={(e) => onCommit(e.target.checked ? 'true' : 'false')}
-          className="accent-[#CC7D5E]"
+          className="accent-accent"
         />
       </div>
     );
@@ -287,13 +287,13 @@ export function PropertiesBlock({ block, readOnly, onChange, style, getSuggestio
 
   return (
     // The 2rem bottom margin keeps the note body visibly apart from its properties.
-    <div className={`noa-properties font-ui leading-normal text-[0.875em] ${compact ? 'px-1.5' : 'py-2 mb-8'}`} style={style}>
-      {!compact && <div className={`font-semibold pb-1 ${fg}`}>Properties</div>}
+    <div className={`noa-properties font-ui leading-normal text-[0.875em] ${compact ? 'px-item' : 'py-item mb-page'}`} style={style}>
+      {!compact && <div className={`font-semibold pb-bond ${fg}`}>Properties</div>}
       {properties.map((prop) => {
         const Icon = KIND_ICON[prop.editable ? kindOf(prop) : 'text'];
         return (
-          <div key={prop.key} className={`group ${grid} items-start gap-1 -mx-1.5 px-1.5 my-[2px] rounded-md ${readOnly ? '' : rowHighlight}`}>
-            <div className={`flex items-center gap-2 min-h-[1.9em] pr-1.5 min-w-0 opacity-55 ${fg}`} title={prop.key}>
+          <div key={prop.key} className={`group ${grid} items-start gap-bond -mx-item px-item my-bond rounded-md ${readOnly ? '' : rowHighlight}`}>
+            <div className={`flex items-center gap-item min-h-[1.9em] pr-item min-w-0 opacity-60 ${fg}`} title={prop.key}>
               <Icon size="1.15em" className="shrink-0" />
               <span className="truncate">{prop.key}</span>
             </div>
@@ -306,7 +306,7 @@ export function PropertiesBlock({ block, readOnly, onChange, style, getSuggestio
                   type="button"
                   aria-label={`Remove property ${prop.key}`}
                   onClick={() => onChange(removeProperty(block, prop.key))}
-                  className={`shrink-0 h-[1.9em] px-1.5 flex items-center opacity-0 group-hover:opacity-40 hover:!opacity-80 focus:opacity-60 ${fg}`}
+                  className={`shrink-0 h-[1.9em] px-item flex items-center opacity-0 group-hover:opacity-40 hover:!opacity-80 focus:opacity-60 ${fg}`}
                 >
                   <X size="1em" />
                 </button>
@@ -316,10 +316,10 @@ export function PropertiesBlock({ block, readOnly, onChange, style, getSuggestio
         );
       })}
       {!readOnly && (adding ? (
-        <div className={`${grid} items-start gap-1 -mx-1.5 px-1.5 my-[2px] rounded-md border border-[var(--divider-subtle)]`}>
+        <div className={`${grid} items-start gap-bond -mx-item px-item my-bond rounded-md border border-divider`}>
           <div className="relative">
-            <div className={`flex items-center gap-2 ${fg}`}>
-              <AlignLeft size="1.15em" className="shrink-0 opacity-55" />
+            <div className={`flex items-center gap-item ${fg}`}>
+              <AlignLeft size="1.15em" className="shrink-0 opacity-60" />
               <input
                 autoFocus
                 type="text"
@@ -349,7 +349,7 @@ export function PropertiesBlock({ block, readOnly, onChange, style, getSuggestio
             {matches.length > 0 && (
               <div
                 role="listbox"
-                className="absolute left-0 top-full z-30 mt-1 w-56 max-h-72 overflow-y-auto rounded-lg border border-[var(--divider-subtle)] bg-[var(--bg-primary,#F9F9F7)] p-1 shadow-lg"
+                className="absolute left-0 top-full z-overlay mt-bond w-56 max-h-72 overflow-y-auto rounded-panel bg-sheet p-bond shadow-floating"
               >
                 {matches.map((s, i) => {
                   const Icon = KIND_ICON[s.editable ? kindOf(s) : 'text'];
@@ -361,9 +361,9 @@ export function PropertiesBlock({ block, readOnly, onChange, style, getSuggestio
                       // mousedown, not click: picking must land before the input's blur commits the typed text.
                       onMouseDown={(e) => { e.preventDefault(); addKey(s.key); }}
                       onMouseEnter={() => setHighlight(i)}
-                      className={`flex items-center gap-2 rounded px-2 py-1 cursor-pointer ${fg} ${i === highlight ? 'bg-[var(--divider-subtle)]' : ''}`}
+                      className={`flex items-center gap-item rounded-chip px-item py-bond cursor-pointer ${fg} ${i === highlight ? 'bg-divider' : ''}`}
                     >
-                      <Icon size="1.15em" className="shrink-0 opacity-55" />
+                      <Icon size="1.15em" className="shrink-0 opacity-60" />
                       <span className="truncate">{s.key}</span>
                     </div>
                   );
@@ -377,7 +377,7 @@ export function PropertiesBlock({ block, readOnly, onChange, style, getSuggestio
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className={`mt-1 flex items-center gap-2 min-h-[1.9em] pr-1.5 opacity-45 hover:opacity-80 ${fg}`}
+          className={`mt-bond flex items-center gap-item min-h-[1.9em] pr-item opacity-50 hover:opacity-80 ${fg}`}
         >
           <Plus size="1.15em" />
           <span>Add property</span>

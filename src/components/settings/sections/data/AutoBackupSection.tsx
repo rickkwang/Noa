@@ -6,6 +6,7 @@ import SettingItem from '../../SettingItem';
 import SettingsButton from '../../SettingsButton';
 import SettingSection from '../../SettingSection';
 import { SettingsAlertTriangle as AlertTriangle, SettingsCheckCircle2 as CheckCircle2, SettingsFolderOpen as FolderOpen, SettingsLoader2 as Loader2 } from '@/src/lib/icons';
+import { ICON_SIZE } from '@/src/lib/iconSize';
 
 interface AutoBackupSectionProps {
   status: AutoBackupStatus;
@@ -59,7 +60,7 @@ export default function AutoBackupSection({
   if (!isFileSystemSupported()) {
     return (
       <SettingSection title="Automatic Backup" description="Automatically save a snapshot to a folder on your disk every day.">
-        <div className="py-3 text-xs text-[var(--settings-text-secondary)]">
+        <div className="py-group text-xs text-ink-solid">
           Not supported in this browser. Use Chrome or the Noa desktop app.
         </div>
       </SettingSection>
@@ -71,11 +72,11 @@ export default function AutoBackupSection({
   return (
     <SettingSection title="Automatic Backup" description="Writes a full snapshot to a folder on your disk on first launch each day. Keeps the most recent backups and deletes the rest.">
       <SettingItem label="Backup Folder" description={directoryName ? `Connected to "${directoryName}"` : 'No folder chosen yet.'}>
-        <div className="flex gap-2">
+        <div className="flex gap-item">
           {hasBackupHandle ? (
             <>
               <SettingsButton variant="primary" onClick={() => { void onRunNow(); }} disabled={busy}>
-                {busy ? <Loader2 size={14} className="animate-spin" /> : null}
+                {busy ? <Loader2 className="animate-spin" /> : null}
                 Run backup now
               </SettingsButton>
               <SettingsButton onClick={() => { void onDisconnect(); }} disabled={busy}>
@@ -84,7 +85,7 @@ export default function AutoBackupSection({
             </>
           ) : (
             <SettingsButton variant="primary" onClick={() => { void onChooseDirectory(); }} disabled={busy}>
-              <FolderOpen size={14} />
+              <FolderOpen />
               Choose folder
             </SettingsButton>
           )}
@@ -92,19 +93,19 @@ export default function AutoBackupSection({
       </SettingItem>
 
       <SettingItem label="Last Automatic Backup" description={lastAutoBackupAt ? new Date(lastAutoBackupAt).toLocaleString() : 'No automatic backup has run yet.'}>
-        <div className="text-xs font-medium text-[var(--text-primary,#2D2D2B)]">
+        <div className="text-xs font-medium text-ink">
           {formatRelative(lastAutoBackupAt)}
         </div>
       </SettingItem>
 
       <SettingItem label="Retention" description={`The ${DEFAULT_KEEP_BACKUPS} most recent backup files are kept; older files are deleted automatically.`}>
-        <div className="text-xs text-[var(--settings-text-muted)]">Keep {DEFAULT_KEEP_BACKUPS}</div>
+        <div className="text-xs text-ink-solid-muted">Keep {DEFAULT_KEEP_BACKUPS}</div>
       </SettingItem>
 
       {status === 'needs-reauth' && hasBackupHandle && (
-        <div className="px-3 py-2 border border-[#EC9A3C] bg-[#EC9A3C]/10 rounded-chip flex items-center justify-between gap-3 text-xs">
-          <span className="text-[#74491A] flex items-center gap-1.5">
-            <AlertTriangle size={12} /> Folder permission was revoked.
+        <div className="px-group py-item border border-warning-fill bg-warning-wash rounded-md flex items-center justify-between gap-group text-xs">
+          <span className="text-warning flex items-center gap-bond">
+            <AlertTriangle size={ICON_SIZE.glyph} /> Folder permission was revoked.
           </span>
           <SettingsButton variant="warning" size="compact" onClick={() => { void onReconnect(); }}>
             Reconnect
@@ -113,14 +114,14 @@ export default function AutoBackupSection({
       )}
 
       {status === 'error' && error && !bannerDismissed && (
-        <div className="px-3 py-2 border border-[#D45555]/60 bg-[#D45555]/10 rounded-chip flex items-center gap-1.5 text-xs text-[#A93B3B]">
-          <AlertTriangle size={12} /> {error}
+        <div className="px-group py-item border border-danger-line bg-danger-wash rounded-md flex items-center gap-bond text-xs text-danger">
+          <AlertTriangle size={ICON_SIZE.glyph} /> {error}
         </div>
       )}
 
       {status === 'success' && !bannerDismissed && (
-        <div className="px-3 py-2 border border-[#37876B] bg-[#37876B]/10 rounded-chip flex items-center gap-1.5 text-xs text-[#2C6E57]">
-          <CheckCircle2 size={12} /> Backup written · {formatRelative(lastAutoBackupAt)}
+        <div className="px-group py-item border border-success bg-success-wash rounded-md flex items-center gap-bond text-xs text-success">
+          <CheckCircle2 size={ICON_SIZE.glyph} /> Backup written · {formatRelative(lastAutoBackupAt)}
         </div>
       )}
     </SettingSection>

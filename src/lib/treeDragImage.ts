@@ -7,6 +7,7 @@ const ICONS = {
   folder: '<path d="M2 12.75v-9.5a.5.5 0 0 1 .5-.5h3.2a.5.5 0 0 1 .4.2l1.1 1.45a.5.5 0 0 0 .4.2h5.9a.5.5 0 0 1 .5.5v7.65a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5Z" />',
 };
 
+import { ICON_SIZE } from './iconSize';
 export function setTreeItemDragImage(
   e: React.DragEvent,
   kind: 'note' | 'folder',
@@ -29,7 +30,7 @@ export function setTreeItemDragImage(
   ghost.style.top = '-1000px';
   ghost.style.left = '-1000px';
 
-  const icon = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+  const icon = `<svg width="${ICON_SIZE.icon}" height="${ICON_SIZE.icon}" viewBox="0 0 16 16" fill="none" stroke="currentColor"
     stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" style="flex:0 0 auto;opacity:0.7">${ICONS[kind]}</svg>`;
   ghost.innerHTML = `${icon}<span style="overflow:hidden;text-overflow:ellipsis"></span>`;
   // Label is user content — never interpolated into the markup above.

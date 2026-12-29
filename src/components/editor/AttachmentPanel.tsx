@@ -80,16 +80,16 @@ export function AttachmentPanel({
   if (attachments.length === 0 && !isDragOver) {
     return (
       <div
-        className="group bg-[var(--surface-page,#F9F9F7)] shrink-0"
+        className="group bg-page shrink-0"
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
       >
-        <div className="flex items-center px-4 opacity-0 group-hover:opacity-100 transition-opacity h-0 group-hover:h-auto overflow-hidden">
+        <div className="flex items-center px-surface opacity-0 group-hover:opacity-100 transition-opacity h-0 group-hover:h-auto overflow-hidden">
           <button
             disabled={readOnly || mutationsDisabled}
             onClick={() => fileInputRef.current?.click()}
-            className="text-micro uppercase tracking-widest text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_40%,transparent)] hover:text-[var(--accent-color,#CC7D5E)] transition-colors noa-press disabled:opacity-30 disabled:cursor-not-allowed"
+            className="text-micro uppercase tracking-widest text-ink-faint hover:text-accent transition-colors noa-press disabled:opacity-40 disabled:cursor-not-allowed"
             title={mutationsDisabledReason ?? 'Add Attachment'}
           >
             + Attachments
@@ -97,9 +97,9 @@ export function AttachmentPanel({
           <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFileInput} />
         </div>
         {error && (
-          <div className="mx-4 mb-2 px-3 py-1.5 bg-[#D45555]/10 border border-[#D45555]/40 text-[#A93B3B] text-xs font-ui flex items-center justify-between">
+          <div className="mx-surface mb-item px-group py-item bg-danger-wash border border-danger-line text-danger text-xs font-ui flex items-center justify-between">
             <span>{error}</span>
-            <button onClick={() => setError(null)} className="ml-2 opacity-60 hover:opacity-100 noa-press">✕</button>
+            <button onClick={() => setError(null)} className="ml-item opacity-60 hover:opacity-100 noa-press">✕</button>
           </div>
         )}
       </div>
@@ -108,26 +108,26 @@ export function AttachmentPanel({
 
   return (
     <div
-      className={`bg-[var(--surface-page,#F9F9F7)] shrink-0 transition-colors ${isDragOver ? 'bg-[color-mix(in_srgb,var(--accent-color,#CC7D5E)_10%,transparent)]' : ''}`}
+      className={`bg-page shrink-0 transition-colors ${isDragOver ? 'bg-accent-wash' : ''}`}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
       {/* Header bar */}
-      <div className="flex items-center gap-2 px-4 py-1.5">
+      <div className="flex items-center gap-item px-surface py-bond">
         <button
           onClick={() => setIsOpen((v) => !v)}
-          className="flex items-center gap-1.5 text-micro uppercase tracking-widest text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_50%,transparent)] hover:text-[var(--text-primary,#2D2D2B)] transition-colors noa-press"
+          className="flex items-center gap-bond text-micro uppercase tracking-widest text-ink-faint hover:text-ink transition-colors noa-press"
           title={isOpen ? 'Collapse Attachments' : 'Expand Attachments'}
         >
           <span>{isOpen ? '▾' : '▸'}</span>
           <span>Attachments</span>
-          <span className="ml-0.5 text-[var(--accent-color,#CC7D5E)]">({attachments.length})</span>
+          <span className="ml-bond text-accent">({attachments.length})</span>
         </button>
         <button
           disabled={readOnly || mutationsDisabled}
           onClick={() => fileInputRef.current?.click()}
-          className="ml-auto text-micro uppercase tracking-widest text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_40%,transparent)] hover:text-[var(--accent-color,#CC7D5E)] transition-colors noa-press disabled:opacity-30 disabled:cursor-not-allowed"
+          className="ml-auto text-micro uppercase tracking-widest text-ink-faint hover:text-accent transition-colors noa-press disabled:opacity-40 disabled:cursor-not-allowed"
           title={mutationsDisabledReason ?? 'Add Attachment'}
         >
           + Add
@@ -144,43 +144,43 @@ export function AttachmentPanel({
 
       {/* Error banner */}
       {error && (
-        <div className="mx-4 mb-2 px-3 py-1.5 bg-[#D45555]/10 border border-[#D45555]/40 text-[#A93B3B] text-xs font-ui flex items-center justify-between">
+        <div className="mx-surface mb-item px-group py-item bg-danger-wash border border-danger-line text-danger text-xs font-ui flex items-center justify-between">
           <span>{error}</span>
-          <button onClick={() => setError(null)} className="ml-2 opacity-60 hover:opacity-100 noa-press">✕</button>
+          <button onClick={() => setError(null)} className="ml-item opacity-60 hover:opacity-100 noa-press">✕</button>
         </div>
       )}
 
       {mutationsDisabled && mutationsDisabledReason && (
-        <p className="px-4 pb-1 text-micro text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_50%,transparent)] font-ui">
+        <p className="px-surface pb-bond text-micro text-ink-faint font-ui">
           {mutationsDisabledReason}
         </p>
       )}
 
       {/* Attachment list */}
       {isOpen && (
-        <div className="px-4 pb-2 space-y-0.5">
+        <div className="px-surface pb-item space-y-bond">
           {attachments.length === 0 ? (
-            <div className="text-xs text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_30%,transparent)] font-ui py-1">
+            <div className="text-xs text-ink-ghost font-ui py-bond">
               Drag files here, or click "+ Add" to upload images.
             </div>
           ) : (
             attachments.map((att) => (
               <div
                 key={att.id}
-                className="flex items-center gap-2 py-1 group"
+                className="flex items-center gap-item py-bond group"
               >
                 <span className="text-base leading-none shrink-0">{fileIcon(att.mimeType)}</span>
                   <button
                   disabled={readOnly}
                   onClick={() => onInsertReference(att.filename, att.mimeType)}
-                  className="flex-1 text-left text-xs font-ui text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_70%,transparent)] hover:text-[var(--accent-color,#CC7D5E)] truncate transition-colors disabled:hover:text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_70%,transparent)] disabled:cursor-default"
+                  className="flex-1 text-left text-xs font-ui text-ink-muted hover:text-accent truncate transition-colors disabled:hover:text-ink-muted disabled:cursor-default"
                   title={`Insert reference: ${att.filename}`}
                 >
                   {att.filename}
                 </button>
-                <span className="text-micro text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_30%,transparent)] shrink-0">{formatBytes(att.size)}</span>
+                <span className="text-micro text-ink-ghost shrink-0">{formatBytes(att.size)}</span>
                 {confirmDeleteId === att.id ? (
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex items-center gap-bond shrink-0">
                     <button
                       onClick={async () => {
                         setDeletingId(att.id);
@@ -194,13 +194,13 @@ export function AttachmentPanel({
                         }
                       }}
                       disabled={deletingId === att.id || mutationsDisabled || readOnly}
-                      className="text-micro text-[#D45555] hover:text-[#A93B3B] noa-press"
+                      className="text-micro text-danger hover:text-danger noa-press"
                     >
                       {deletingId === att.id ? '…' : 'Confirm'}
                     </button>
                     <button
                       onClick={() => setConfirmDeleteId(null)}
-                      className="text-micro text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_40%,transparent)] hover:text-[var(--text-primary,#2D2D2B)] noa-press"
+                      className="text-micro text-ink-faint hover:text-ink noa-press"
                     >
                       Cancel
                     </button>
@@ -209,7 +209,7 @@ export function AttachmentPanel({
                   <button
                     disabled={readOnly || mutationsDisabled}
                     onClick={() => setConfirmDeleteId(att.id)}
-                    className="text-micro text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_20%,transparent)] hover:text-[#D45555] opacity-0 group-hover:opacity-100 transition-[color,opacity] noa-press shrink-0 disabled:opacity-0 disabled:cursor-not-allowed"
+                    className="text-micro text-ink-ghost hover:text-danger opacity-0 group-hover:opacity-100 transition-[color,opacity] noa-press shrink-0 disabled:opacity-0 disabled:cursor-not-allowed"
                     title={mutationsDisabledReason ?? 'Delete Attachment'}
                   >
                     ✕

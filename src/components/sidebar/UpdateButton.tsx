@@ -1,5 +1,6 @@
 import { useDesktopUpdater } from '../../hooks/useDesktopUpdater';
 import { CircleArrowUp } from '@/src/lib/icons';
+import { ICON_SIZE } from '@/src/lib/iconSize';
 
 /**
  * Sidebar-footer pill shown once the desktop updater has found a new version; absent on the web and when up to date.
@@ -30,9 +31,9 @@ export function UpdateButton() {
       // The main process's 'available' message points at Settings' "Download Update" button, so that state says its own.
       title={status.state === 'available' ? `Noa v${status.version ?? ''} is available` : status.message || 'Update Noa'}
       aria-label={status.version ? `${label} Noa to v${status.version}` : `${label} Noa`}
-      className="noa-press mr-1 flex h-6 shrink-0 items-center gap-1 rounded-full pl-1.5 pr-2.5 text-caption font-ui tabular-nums bg-[color-mix(in_srgb,var(--accent-color,#CC7D5E)_12%,transparent)] text-[var(--accent-color,#CC7D5E)] hover:bg-[color-mix(in_srgb,var(--accent-color,#CC7D5E)_20%,transparent)] transition-colors cursor-pointer disabled:cursor-default disabled:hover:bg-[color-mix(in_srgb,var(--accent-color,#CC7D5E)_12%,transparent)]"
+      className="noa-press mr-bond flex h-6 shrink-0 items-center gap-bond rounded-full px-item text-caption font-ui tabular-nums bg-accent-wash text-accent hover:bg-accent-mark transition-colors cursor-pointer disabled:cursor-default disabled:hover:bg-accent-wash"
     >
-      <CircleArrowUp size={14} className={status.state === 'downloading' ? 'animate-pulse' : ''} />
+      <CircleArrowUp size={ICON_SIZE.glyph} className={status.state === 'downloading' ? 'animate-pulse' : ''} />
       <span>{label}</span>
     </button>
   );

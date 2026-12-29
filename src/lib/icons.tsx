@@ -7,15 +7,16 @@ import {
 } from '@tabler/icons-react';
 import type { Icon, IconProps } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
+import { ICON_SIZE } from './iconSize';
 
 function icon(Glyph: Icon) {
   return function WrappedIcon(props: IconProps) {
-    return <Glyph size={24} stroke={1.5} {...props} />;
+    return <Glyph size={ICON_SIZE.icon} stroke={1.5} {...props} />;
   };
 }
 
 function glyph(paths: ReactNode) {
-  return function BundledGlyph({ size = 24, stroke: _stroke, ...props }: IconProps) {
+  return function BundledGlyph({ size = ICON_SIZE.icon, stroke: _stroke, ...props }: IconProps) {
     return <svg width={size} height={size} viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" {...props}>{paths}</svg>;
   };
 }
@@ -71,7 +72,7 @@ export const ChevronRight = glyph(
   <path d="M5.96236 11.6289C5.75734 11.8339 5.75734 12.166 5.96236 12.3711C6.16739 12.5761 6.49953 12.5761 6.70455 12.3711L10.4692 8.60641C10.8039 8.27129 10.8039 7.72863 10.4692 7.39351L6.70455 3.62887C6.49952 3.42384 6.16739 3.42384 5.96236 3.62887C5.75734 3.83389 5.75734 4.16603 5.96236 4.37105L9.59127 7.99996L5.96236 11.6289Z" />
 );
 export const ChevronsUpDown = icon(IconSelector);
-export function ChevronsDownUp({ size = 24, className, style }: IconProps) {
+export function ChevronsDownUp({ size = ICON_SIZE.icon, className, style }: IconProps) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -281,7 +282,7 @@ export const ZoomIn = icon(IconZoomIn);
 export const ZoomOut = icon(IconZoomOut);
 
 function settingsGlyph(paths: ReactNode) {
-  return function SettingsGlyph({ size = 16, stroke = 1.25, ...props }: IconProps) {
+  return function SettingsGlyph({ size = ICON_SIZE.icon, stroke = 1.25, ...props }: IconProps) {
     return <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>{paths}</svg>;
   };
 }

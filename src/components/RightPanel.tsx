@@ -2,11 +2,9 @@ import React, { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect,
 import { flushSync } from 'react-dom';
 import { RIGHT_TABS, RIGHT_TAB_LABELS, type PaneBadges, type RightTab } from '../constants/rightTabs';
 import { STORAGE_KEYS } from '../constants/storageKeys';
-import { useIsDark } from '../hooks/useIsDark';
 import { useOutsidePointerDown } from '../hooks/useOutsidePointerDown';
 import { useTopologySnapshot } from '../hooks/useTopologySnapshot';
 import { buildGraphModel, pruneGraphTagFilter, type GraphGroup } from '../lib/graphModel';
-import { THEME_SURFACES } from '../lib/themePalette';
 import { GlobalTask, Note, Folder, AppSettings } from '../types';
 import GraphView, { DEFAULT_GRAPH_FORCES, DEFAULT_LABEL_FADE_THRESHOLD, DEFAULT_LINK_THICKNESS, DEFAULT_NODE_SIZE, TAG_PALETTE, type GraphColorMode, type GraphForces } from './GraphView';
 import { BacklinksPanel } from './rightPanel/BacklinksPanel';
@@ -15,6 +13,7 @@ import { PaneTabs } from './rightPanel/PaneTabs';
 import { PropertiesPanel } from './rightPanel/PropertiesPanel';
 import { TasksPanel } from './rightPanel/TasksPanel';
 import { ChevronDown, ChevronUp, Maximize2, Minimize2, Network, Search, Filter, X } from '@/src/lib/icons';
+import { ICON_SIZE } from '@/src/lib/iconSize';
 export type RightPanelTab = RightTab;
 
 // Neither card of a split may shrink below this share of the column.
@@ -112,7 +111,6 @@ function PaneCard({
   order,
   dragsWindow,
   grow,
-  isDark,
   actions,
   isExpanded,
   onToggleExpand,
@@ -128,7 +126,6 @@ function PaneCard({
   dragsWindow: boolean;
   /** Share of the column when two cards split it. */
   grow?: number;
-  isDark: boolean;
   actions?: React.ReactNode;
   isExpanded?: boolean;
   /** Absent in the phone drawer, which is already the whole screen. */
@@ -141,11 +138,9 @@ function PaneCard({
   children: React.ReactNode;
 }) {
   const title = RIGHT_TAB_LABELS[id];
-  // 20px in a 28px row: the hover wash clears the card's top edge and rounded corner.
-  const controlClass = `flex h-5 w-5 shrink-0 items-center justify-center rounded-md transition-colors cursor-pointer ${
-    isDark
-      ? 'text-[rgba(249,249,247,0.45)] hover:text-[var(--ink-on-dark,#F9F9F7)] hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_5%,transparent)]'
-      : 'text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_45%,transparent)] hover:text-[var(--text-primary,#2D2D2B)] hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_5%,transparent)]'
+  // 20px in a 28px row: the hover wash clears the card's top edge and rounded-chip corner.
+  const controlClass = `noa-icon-button-sm transition-colors cursor-pointer ${
+    'text-ink-faint hover:text-ink hover:bg-wash'
   }`;
   return (
     <section
@@ -153,7 +148,7 @@ function PaneCard({
       data-pane={id}
       data-state={state}
       inert={state === 'open' ? undefined : true}
-      className={`noa-pane-card relative flex flex-col overflow-hidden rounded-panel bg-[var(--bg-card,#FFFFFF)] ${isMoving ? 'z-20' : ''}`}
+      className={`noa-pane-card relative flex flex-col overflow-hidden rounded-panel bg-card shadow-card ${isMoving ? 'z-chrome' : ''}`}
       style={{ order, flexGrow: grow }}
     >
       {onMovePointerDown && (
@@ -162,18 +157,18 @@ function PaneCard({
           type="button"
           aria-label="Move panel"
           onPointerDown={onMovePointerDown}
-          className="noa-pane-move-handle absolute left-1/2 top-0 z-10 flex h-4 w-11 -translate-x-1/2 cursor-move touch-none items-center justify-center outline-none"
+          className="noa-pane-move-handle absolute left-1/2 top-0 z-sticky flex h-4 w-11 -translate-x-1/2 cursor-move touch-none items-center justify-center outline-none"
           style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
           data-active={isMoving || undefined}
         >
           <span className="noa-pane-move-pill h-[3px] w-8 rounded-full" />
         </button>
       )}
-      {/* Header row: pl-3/pr-1.5 gives every card's content the same 12px inset. The column is
+      {/* Header row: pl-group/pr-item gives every card's content the same 12px inset. The column is
           no-drag as a whole (see App.tsx); the top card's header opts back in so the titlebar area stays draggable. */}
-      <header className="h-7 shrink-0 flex items-center gap-0.5 pl-3 pr-1.5" style={dragsWindow ? { WebkitAppRegion: 'drag' } as React.CSSProperties : undefined}>
-        <h2 className={`mr-auto truncate text-body font-medium font-ui text-[var(--sidebar-text,#52514E)]`}>{title}</h2>
-        <div className="flex min-w-0 items-center gap-0.5" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
+      <header className="h-7 shrink-0 flex items-center gap-bond pl-group pr-item" style={dragsWindow ? { WebkitAppRegion: 'drag' } as React.CSSProperties : undefined}>
+        <h2 className="mr-auto truncate text-body font-medium font-ui text-ink-solid">{title}</h2>
+        <div className="flex min-w-0 items-center gap-bond" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
         {actions}
         {onToggleExpand && (
           <button
@@ -184,12 +179,12 @@ function PaneCard({
             // No pressed wash: the glyph already flips, and a resting fill reads as a stuck hover.
             className={controlClass}
           >
-            {isExpanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+            {isExpanded ? <Minimize2 size={ICON_SIZE.glyph} /> : <Maximize2 size={ICON_SIZE.glyph} />}
           </button>
         )}
         {onClose && (
           <button onClick={onClose} title="Close" aria-label="Close panel" className={controlClass}>
-            <X size={13} />
+            <X size={ICON_SIZE.glyph} />
           </button>
         )}
         </div>
@@ -231,7 +226,6 @@ export default memo(function RightPanel({
   expandedPane, onToggleExpandPane,
   notes, folders, settings, activeNoteId, onUpdateNote, onFrontmatterChange,
 }: RightPanelProps) {
-  const isDark = useIsDark(settings.appearance.theme);
   const [hideIsolated, setHideIsolated] = useState(false);
   const [showUnresolved, setShowUnresolved] = useState(true);
   const [graphSearch, setGraphSearch] = useState('');
@@ -317,10 +311,8 @@ export default memo(function RightPanel({
     [visiblePanes, slots]
   );
   // Mirrors PaneCard's own header controls.
-  const graphToggleClass = `relative flex h-5 w-5 shrink-0 items-center justify-center rounded-md transition-colors cursor-pointer ${
-    isDark
-      ? 'text-[rgba(249,249,247,0.45)] hover:text-[var(--ink-on-dark,#F9F9F7)] hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_5%,transparent)]'
-      : 'text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_45%,transparent)] hover:text-[var(--text-primary,#2D2D2B)] hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_5%,transparent)]'
+  const graphToggleClass = `relative noa-icon-button-sm transition-colors cursor-pointer ${
+    'text-ink-faint hover:text-ink hover:bg-wash'
   }`;
 
   // Once opened, the graph stays mounted while closed so its simulation and viewport survive.
@@ -531,7 +523,6 @@ export default memo(function RightPanel({
       order: slots.orderOf(id),
       dragsWindow: id === topPane,
       grow: splitPair && state === 'open' ? (splitPair[0] === id ? split : 1 - split) : undefined,
-      isDark,
       isExpanded: expanded === id,
       onToggleExpand: single ? undefined : () => onToggleExpandPane(id),
       onClose: single ? undefined : () => onTogglePane(id),
@@ -542,7 +533,7 @@ export default memo(function RightPanel({
       case 'tasks':
         return (
           <PaneCard key={id} {...card}>
-            <TasksPanel tasks={tasks} onToggleTask={onToggleTask} onNavigateToNoteById={onNavigateToNoteById} isDark={isDark} />
+            <TasksPanel tasks={tasks} onToggleTask={onToggleTask} onNavigateToNoteById={onNavigateToNoteById} />
           </PaneCard>
         );
       case 'backlinks':
@@ -570,7 +561,7 @@ export default memo(function RightPanel({
             {...card}
             actions={(
               <>
-                <div className="mr-0.5 flex items-center gap-0.5"
+                <div className="mr-bond flex items-center gap-bond"
                   role="group"
                   aria-label="Graph filter controls">
                   <div ref={graphSearchRef} className="relative"
@@ -587,24 +578,24 @@ export default memo(function RightPanel({
                     <button onClick={() => setShowGraphSearch(v => !v)}
                       title="Search graph" aria-label="Search graph" aria-expanded={showGraphSearch}
                       className={graphToggleClass}
-                      style={showGraphSearch || graphSearch ? { color: '#CC7D5E' } : undefined}>
-                      <Search size={13} />
+                      style={showGraphSearch || graphSearch ? { color: 'var(--accent-color)' } : undefined}>
+                      <Search size={ICON_SIZE.glyph} />
                     </button>
                     {showGraphSearch && (
                       // The same floating surface as the app's popup menus (PaneMenu):
                       // 10px corners, hairline, floating shadow, card colour. The
                       // field is one compact 28px row.
-                      <div className={`noa-floating-panel absolute right-0 top-full z-30 mt-1.5 flex h-7 w-44 items-center gap-1.5 rounded-lg pl-2 pr-1 font-ui ${isDark ? 'bg-[var(--bg-primary)]' : 'bg-[var(--surface-page,#F9F9F7)]'}`}>
-                        <Search size={11} className={`shrink-0 ${isDark ? 'text-[rgba(249,249,247,0.4)]' : 'text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_40%,transparent)]'}`} />
+                      <div className="shadow-floating absolute right-0 top-full z-overlay mt-bond flex h-7 w-44 items-center gap-bond rounded-lg pl-item pr-bond font-ui bg-page">
+                        <Search size={ICON_SIZE.glyph} className="shrink-0 text-ink-faint" />
                         <input autoFocus type="text" value={graphSearch} onChange={e => setGraphSearch(e.target.value)}
                           aria-label="Filter graph nodes" placeholder="Filter nodes…"
-                          className={`min-w-0 flex-1 bg-transparent text-xs leading-normal outline-none ${isDark ? 'placeholder:text-[rgba(249,249,247,0.35)]' : 'placeholder:text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_35%,transparent)]'}`}
-                          style={{ color: isDark ? '#F9F9F7' : '#2D2D2B' }} />
+                          className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-ink-ghost"
+                          style={{ color: 'var(--text-primary)' }} />
                         {graphSearch && (
                           <button type="button" onClick={() => setGraphSearch('')}
                             title="Clear" aria-label="Clear filter"
-                            className={`${graphToggleClass} !h-4 !w-4`}>
-                            <X size={10} />
+                            className={graphToggleClass}>
+                            <X size={ICON_SIZE.glyph} />
                           </button>
                         )}
                       </div>
@@ -615,8 +606,8 @@ export default memo(function RightPanel({
                     aria-label="Hide isolated nodes"
                     aria-pressed={hideIsolated}
                     className={graphToggleClass}
-                    style={hideIsolated ? { color: '#CC7D5E' } : undefined}>
-                    <Network size={13} />
+                    style={hideIsolated ? { color: 'var(--accent-color)' } : undefined}>
+                    <Network size={ICON_SIZE.glyph} />
                   </button>
                   {/* Colour shows the drawer is open; the dot shows filters are applied. The name may carry the count. */}
                   <button onClick={() => setShowFilters(v => !v)}
@@ -624,10 +615,10 @@ export default memo(function RightPanel({
                     aria-label={activeFilterCount > 0 ? `Filters, ${activeFilterCount} active` : 'Filters'}
                     aria-pressed={showFilters}
                     className={graphToggleClass}
-                    style={showFilters ? { color: '#CC7D5E' } : undefined}>
-                    <Filter size={13} />
+                    style={showFilters ? { color: 'var(--accent-color)' } : undefined}>
+                    <Filter size={ICON_SIZE.glyph} />
                     {activeFilterCount > 0 && (
-                      <span aria-hidden="true" className="absolute top-px right-px w-1 h-1 rounded-full bg-[var(--accent-color,#CC7D5E)]" />
+                      <span aria-hidden="true" className="absolute top-px right-px w-1 h-1 rounded-full bg-accent" />
                     )}
                   </button>
                 </div>
@@ -636,8 +627,8 @@ export default memo(function RightPanel({
           >
             <div className="flex-1 min-h-0 flex flex-col">
               {showGraphGuide && (
-                <div className={`mx-2 mb-2 shrink-0 rounded-md border border-[var(--divider-subtle)] px-3 py-2 text-xs leading-relaxed ${isDark ? 'bg-[var(--bg-secondary)] text-[rgba(249,249,247,0.65)]' : 'bg-[var(--bg-sidebar-raised,#ECEBE8)] text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_80%,transparent)]'}`}>
-                  <div className={`font-bold uppercase tracking-[0.14em] text-micro mb-1 ${isDark ? 'text-[rgba(249,249,247,0.75)]' : 'text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_60%,transparent)]'}`}>Graph Guide</div>
+                <div className="mx-item mb-item shrink-0 rounded-md border border-divider px-group py-item text-xs leading-5 bg-wash text-ink-strong">
+                  <div className="font-bold uppercase tracking-widest text-micro mb-bond text-ink-muted">Graph Guide</div>
                   <div>Node size reflects connectivity. Use the search icon to narrow nodes. Toggle the linked-nodes icon to hide isolated nodes.</div>
                   <button
                     onClick={() => {
@@ -646,7 +637,7 @@ export default memo(function RightPanel({
                     }}
                     // Same button as the storage notice's "Got it" (App.tsx), except the hover wash: this card's
                     // light floor is already the sidebar-raised surface, so it takes the stronger divider tone.
-                    className="mt-2 text-xs font-bold border border-[var(--divider-subtle)] px-3 py-1.5 rounded text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_60%,transparent)] hover:text-[var(--text-primary,#2D2D2B)] hover:bg-[var(--divider-subtle)] transition-colors"
+                    className="mt-item text-xs font-bold border border-divider px-group h-7 rounded-chip text-ink-muted hover:text-ink hover:bg-divider transition-colors"
                   >
                     Got it
                   </button>
@@ -659,10 +650,9 @@ export default memo(function RightPanel({
                 {showFilters && (
                   <div
                     onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setShowFilters(false); } }}
-                    className="noa-row-in noa-floating-panel rounded-panel absolute right-2 top-1 z-30 w-[min(300px,calc(100%-16px))] max-h-[calc(100%-12px)] overflow-y-auto overscroll-contain bg-[var(--bg-card,#FFFFFF)] px-3 py-3"
+                    className="noa-row-in shadow-floating rounded-panel absolute right-2 top-1 z-overlay w-[min(300px,calc(100%-16px))] max-h-[calc(100%-12px)] overflow-y-auto overscroll-contain bg-card px-group py-group"
                   >
                     <GraphFilterPanel
-                      isDark={isDark}
                       localDepth={localDepth}
                       onLocalDepthChange={setLocalDepth}
                       hasActiveNote={!!activeNoteId}
@@ -706,7 +696,6 @@ export default memo(function RightPanel({
                 folders={topologyFolders}
                 activeNoteId={activeNoteId}
                 onNavigateToNoteById={onNavigateToNoteById}
-                isDark={isDark}
                 hideIsolated={hideIsolated}
                 localDepth={localDepth}
                 tagFilter={tagFilter}
@@ -720,19 +709,17 @@ export default memo(function RightPanel({
   };
 
   return (
-    <div className={`w-full h-full min-h-0 flex flex-col shrink-0 relative ${isDark ? 'bg-[var(--bg-primary)]' : 'bg-[var(--surface-page,#F9F9F7)]'}`}>
+    <div className="w-full h-full min-h-0 flex flex-col shrink-0 relative bg-page">
       {single && (
-        <div className="h-10 shrink-0 flex items-center px-2">
+        <div className="h-10 shrink-0 flex items-center px-item">
           <div
-            className="w-full flex items-stretch gap-0.5 rounded-md p-0.5"
+            className="w-full flex items-stretch gap-bond rounded-md p-bond"
             style={{
-              background: isDark ? THEME_SURFACES.dark.secondary : '#ECEAE6',
-              boxShadow: isDark
-                ? 'inset 0 0 0 1px rgba(249,249,247,0.08)'
-                : 'inset 0 0 0 1px var(--divider-subtle, #E6E2DA)',
+              background: 'var(--color-wash)',
+              boxShadow: 'inset 0 0 0 1px var(--divider-subtle)',
             }}
           >
-            <PaneTabs activePanes={visiblePanes} onSelect={onShowOnlyPane} badges={badges} isDark={isDark} />
+            <PaneTabs activePanes={visiblePanes} onSelect={onShowOnlyPane} badges={badges} />
           </div>
         </div>
       )}
@@ -741,12 +728,12 @@ export default memo(function RightPanel({
           a flex gap, so a card shrinking out takes its gap with it. */}
       {/* The 8px of page above the first card drags the window too. */}
       {!single && <div aria-hidden="true" className="absolute inset-x-0 top-0 h-2" style={{ WebkitAppRegion: 'drag' } as React.CSSProperties} />}
-      <div ref={cardsRef} className="flex-1 min-h-0 flex flex-col px-2 pb-2">
+      <div ref={cardsRef} className="flex-1 min-h-0 flex flex-col px-item pb-item">
         {RIGHT_TABS.map(renderCard)}
         {splitPair && (
           // Zero-height, sharing the upper card's `order` and later in the DOM,
           // so it lands exactly on the 8px gap between the two cards.
-          <div className="relative z-10 h-0 shrink-0" style={{ order: slots.orderOf(splitPair[0]) }}>
+          <div className="relative z-sticky h-0 shrink-0" style={{ order: slots.orderOf(splitPair[0]) }}>
             <div
               role="separator"
               aria-orientation="horizontal"
@@ -759,7 +746,7 @@ export default memo(function RightPanel({
               className="group absolute inset-x-0 top-0 flex h-2 cursor-row-resize touch-none items-center justify-center"
             >
               <span
-                className={`h-[3px] w-9 rounded-full bg-[var(--text-primary,#2D2D2B)] transition-opacity duration-150 ${isSplitDragging ? 'opacity-70' : 'opacity-0 group-hover:opacity-50'}`}
+                className={`h-[3px] w-9 rounded-full bg-ink transition-opacity ${isSplitDragging ? 'opacity-70' : 'opacity-0 group-hover:opacity-50'}`}
               />
             </div>
           </div>
@@ -776,7 +763,6 @@ interface GraphInfoPanelProps {
   folders?: Folder[];
   activeNoteId?: string;
   onNavigateToNoteById: (id: string) => void;
-  isDark?: boolean;
   hideIsolated?: boolean;
   localDepth?: number;
   tagFilter?: string[];
@@ -789,7 +775,6 @@ function GraphInfoPanel({
   folders,
   activeNoteId,
   onNavigateToNoteById,
-  isDark = false,
   hideIsolated = false,
   localDepth = 0,
   tagFilter,
@@ -826,8 +811,8 @@ function GraphInfoPanel({
       return !open;
     });
   };
-  const muted = isDark ? 'text-[rgba(249,249,247,0.5)]' : 'text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_50%,transparent)]';
-  const strong = isDark ? 'text-[rgba(249,249,247,0.85)]' : 'text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_85%,transparent)]';
+  const muted = 'text-ink-faint';
+  const strong = 'text-ink-strong';
   const summary = [
     { label: 'notes', value: stats.totalNotes },
     { label: 'links', value: stats.totalLinks },
@@ -840,8 +825,8 @@ function GraphInfoPanel({
     return (
       <button key={id} onClick={() => onNavigateToNoteById(id)}
         aria-current={current ? 'page' : undefined}
-        className={`flex h-7 w-full items-center gap-2 rounded-md px-1.5 text-left text-body transition-colors hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_5%,transparent)] ${current ? strong : isDark ? 'text-[rgba(249,249,247,0.75)]' : 'text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_75%,transparent)]'}`}>
-        <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${current ? 'bg-[var(--accent-color,#CC7D5E)]' : isDark ? 'bg-[rgba(249,249,247,0.3)]' : 'bg-[#2D2D2B]/25'}`} />
+        className={`flex h-7 w-full items-center gap-item rounded-md px-item text-left text-body transition-colors hover:bg-wash ${current ? strong : 'text-ink-strong'}`}>
+        <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${current ? 'bg-accent' : 'bg-wash-heavy'}`} />
         <span className="truncate">{title}</span>
         <span className={`ml-auto shrink-0 text-caption tabular-nums ${muted}`}>{degree}</span>
       </button>
@@ -857,13 +842,11 @@ function GraphInfoPanel({
       aria-controls="noa-graph-connections"
       aria-label={isOpen ? 'Hide connections' : 'Show connections'}
       title={isOpen ? 'Hide connections' : 'Show connections'}
-      className={`ml-auto flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors ${
-        isDark
-          ? 'hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_5%,transparent)] hover:text-[var(--ink-on-dark,#F9F9F7)]'
-          : 'hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_5%,transparent)] hover:text-[var(--text-primary,#2D2D2B)]'
+      className={`ml-auto noa-icon-button-sm cursor-pointer transition-colors ${
+        'hover:bg-wash hover:text-ink'
       }`}
     >
-      {isOpen ? <ChevronDown size={12} /> : <ChevronUp size={12} />}
+      {isOpen ? <ChevronDown size={ICON_SIZE.glyph} /> : <ChevronUp size={ICON_SIZE.glyph} />}
     </button>
   );
   return (
@@ -875,22 +858,22 @@ function GraphInfoPanel({
       {isOpen && (
         <div
           id="noa-graph-connections"
-          className={`noa-row-in absolute inset-x-0 bottom-full max-h-56 overflow-y-auto border-t-[0.5px] border-[var(--divider-subtle)] bg-[var(--bg-card,#FFFFFF)]`}
+          className="noa-row-in absolute inset-x-0 bottom-full max-h-56 overflow-y-auto border-t-[0.5px] border-divider bg-card"
         >
           {/* Open, the toggle rides the drawer's top edge — where the thing
               it closes begins — and stays there while the lists scroll. The
               first heading is kept clear of it. */}
-          <div className={`sticky top-0 z-10 flex h-0 justify-end pr-1.5 ${muted}`}>
-            <span className="mt-[9px]">{toggle}</span>
+          <div className={`sticky top-0 z-sticky flex h-0 justify-end pr-item ${muted}`}>
+            <span className="mt-item">{toggle}</span>
           </div>
-          <div className="px-1.5 pt-2.5 pb-1.5 space-y-2.5 [&>div:first-child>div:first-child]:pr-7">
+          <div className="px-bond pt-item pb-bond space-y-group [&>div:first-child>div:first-child]:pr-region">
         {activeNoteId && (
               <div>
-                <div className={`truncate px-1.5 mb-0.5 text-caption ${muted}`}>
+                <div className={`truncate px-item text-caption ${muted}`}>
                   Linked with <span className={strong}>{notesById.get(activeNoteId)?.title ?? 'Unknown'}</span>
                 </div>
                 {activeConnections.length === 0 ? (
-                  <div className={`px-1.5 text-caption ${muted}`}>No connections yet</div>
+                  <div className={`px-item text-caption ${muted}`}>No connections yet</div>
                 ) : (
                   <div>
                     {activeConnections.slice(0, 6).map(id => {
@@ -899,7 +882,7 @@ function GraphInfoPanel({
                       return connectionRow(id, target.title, stats.degreeMap.get(id) ?? 0);
                     })}
                     {activeConnections.length > 6 && (
-                      <div className={`px-1.5 pt-0.5 text-caption ${muted}`}>{activeConnections.length - 6} more</div>
+                      <div className={`px-item pt-bond text-caption ${muted}`}>{activeConnections.length - 6} more</div>
                     )}
                   </div>
                 )}
@@ -907,7 +890,7 @@ function GraphInfoPanel({
             )}
             {stats.ranked.length > 0 && (
               <div>
-                <div className={`px-1.5 mb-0.5 text-caption ${muted}`}>Most connected</div>
+                <div className={`px-item text-caption ${muted}`}>Most connected</div>
                 <div>
                   {stats.ranked.map(([id, degree]) => {
                     const target = notesById.get(id);
@@ -920,7 +903,7 @@ function GraphInfoPanel({
           </div>
         </div>
       )}
-      <div className={`flex h-8 w-full items-center gap-1.5 pl-3 pr-1.5 text-caption ${muted}`}>
+      <div className={`flex h-8 w-full items-center gap-bond pl-group pr-item text-caption ${muted}`}>
         {summary.map(({ label, value }, index) => (
           <React.Fragment key={label}>
             {index > 0 && <span aria-hidden="true">·</span>}
@@ -936,7 +919,6 @@ function GraphInfoPanel({
 // ── Graph Filter Panel ────────────────────────────────────────────────────────
 
 interface GraphFilterPanelProps {
-  isDark: boolean;
   localDepth: number;
   onLocalDepthChange: (v: number) => void;
   hasActiveNote: boolean;
@@ -965,42 +947,40 @@ interface GraphFilterPanelProps {
 }
 
 // Collapsible block in the filter drawer. Local state: the drawer remounts on close, so sections re-open by default.
-function GraphDrawerSection({ title, meta, isDark, defaultOpen = true, children }: {
+function GraphDrawerSection({ title, meta, defaultOpen = true, children }: {
   title: string;
   meta?: string;
-  isDark: boolean;
   defaultOpen?: boolean;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(defaultOpen);
-  const muted = isDark ? 'text-[rgba(249,249,247,0.5)]' : 'text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_50%,transparent)]';
+  const muted = 'text-ink-faint';
   return (
     <section>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className={`flex w-full items-center justify-between text-caption font-medium transition-colors cursor-pointer ${muted} ${isDark ? 'hover:text-[rgba(249,249,247,0.8)]' : 'hover:text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_75%,transparent)]'}`}
+        className={`flex w-full items-center justify-between text-caption font-medium transition-colors cursor-pointer ${muted} hover:text-ink-strong`}
       >
         <span>{title}</span>
-        <span className="flex items-center gap-1.5 font-normal">
+        <span className="flex items-center gap-bond font-normal">
           {meta && <span className="tabular-nums">{meta}</span>}
-          <ChevronDown size={11} className={`transition-transform duration-200 ease-(--ease-snap) ${open ? '' : '-rotate-90'}`} />
+          <ChevronDown size={ICON_SIZE.glyph} className={`transition-transform duration-(--dur-base) ease-(--ease-snap) ${open ? '' : '-rotate-90'}`} />
         </span>
       </button>
       {/* Height eases via grid rows; inert while folded so hidden controls leave the tab order. */}
       <div
         inert={!open || undefined}
-        className={`grid transition-[grid-template-rows] duration-200 ease-(--ease-out) motion-reduce:transition-none ${open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
+        className={`grid transition-[grid-template-rows] duration-(--dur-base) ease-(--ease-out) motion-reduce:transition-none ${open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
       >
-        <div className="min-h-0 overflow-hidden"><div className="space-y-3 px-px pb-px pt-3">{children}</div></div>
+        <div className="min-h-0 overflow-hidden"><div className="space-y-group px-px pb-px pt-group">{children}</div></div>
       </div>
     </section>
   );
 }
 
 function GraphFilterPanel({
-  isDark,
   localDepth,
   onLocalDepthChange,
   hasActiveNote,
@@ -1028,9 +1008,9 @@ function GraphFilterPanel({
   onRestoreDefaults,
 }: GraphFilterPanelProps) {
   const [groupDraft, setGroupDraft] = useState('');
-  const muted = isDark ? 'text-[rgba(249,249,247,0.5)]' : 'text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_50%,transparent)]';
+  const muted = 'text-ink-faint';
   const labelCls = `text-caption w-16 shrink-0 whitespace-nowrap ${muted}`;
-  const resetCls = `text-caption cursor-pointer ${isDark ? 'text-[rgba(249,249,247,0.5)] hover:text-[var(--accent-color,#CC7D5E)]' : 'text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_55%,transparent)] hover:text-[var(--accent-color,#CC7D5E)]'}`;
+  const resetCls = `text-caption cursor-pointer text-ink-muted hover:text-accent`;
   const toggleTag = (t: string) => {
     onTagFilterChange(tagFilter.includes(t) ? tagFilter.filter((x) => x !== t) : [...tagFilter, t]);
   };
@@ -1053,24 +1033,20 @@ function GraphFilterPanel({
     onChange: (v: T) => void,
     title?: string,
   ) => (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-item">
       <span className={labelCls}>{name}</span>
       <div
         role="group"
         aria-label={name}
         title={title}
-        className={`relative flex flex-1 gap-0.5 rounded-md p-0.5 ${isDark ? 'bg-[rgba(249,249,247,0.06)]' : 'bg-[rgba(45,45,43,0.05)]'}`}
+        className="relative flex flex-1 gap-bond rounded-md p-bond bg-wash"
       >
         {/* One raised thumb slides between halves so the choice visibly moves; far position = thumb width + gap. */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc(50%-3px)] rounded transition-transform duration-200 ease-(--ease-snap) motion-reduce:transition-none"
+          className="noa-raised-thumb pointer-events-none absolute inset-y-bond left-bond w-[calc(50%-1.5*var(--spacing-bond))] rounded-chip transition-transform duration-(--dur-base) ease-(--ease-snap) motion-reduce:transition-none"
           style={{
-            transform: options.findIndex(([option]) => option === value) === 1 ? 'translateX(calc(100% + 2px))' : 'none',
-            background: isDark ? '#41413F' : '#FFFFFF',
-            boxShadow: isDark
-              ? '0 1px 2px rgba(0,0,0,0.28), 0 0 0 1px rgba(249,249,247,0.06)'
-              : '0 1px 2px rgba(45,45,43,0.08), 0 0 0 1px rgba(45,45,43,0.04)',
+            transform: options.findIndex(([option]) => option === value) === 1 ? 'translateX(calc(100% + var(--spacing-bond)))' : 'none',
           }}
         />
         {options.map(([option, label]) => {
@@ -1080,10 +1056,10 @@ function GraphFilterPanel({
               key={String(option)}
               onClick={() => onChange(option)}
               aria-pressed={active}
-              className={`relative flex-1 h-5 rounded text-caption transition-colors duration-200 cursor-pointer ${
+              className={`relative flex-1 h-5 rounded-chip text-caption transition-colors duration-(--dur-base) cursor-pointer ${
                 active
-                  ? (isDark ? 'text-[var(--ink-on-dark,#F9F9F7)]' : 'text-[var(--text-primary,#2D2D2B)]')
-                  : isDark ? 'text-[rgba(249,249,247,0.5)] hover:text-[var(--ink-on-dark,#F9F9F7)]' : 'text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_50%,transparent)] hover:text-[var(--text-primary,#2D2D2B)]'
+                  ? 'text-ink'
+                  : 'text-ink-faint hover:text-ink'
               }`}
             >
               {label}
@@ -1094,7 +1070,7 @@ function GraphFilterPanel({
     </div>
   );
   const sliderRow = (name: string, value: number, min: number, max: number, step: number, format: (v: number) => string, onChange: (v: number) => void, title?: string) => (
-    <div className="flex items-center gap-2" title={title}>
+    <div className="flex items-center gap-item" title={title}>
       <span className={labelCls}>{name}</span>
       <input
         type="range"
@@ -1112,9 +1088,9 @@ function GraphFilterPanel({
   );
   const formatMultiplier = (v: number) => `${v.toFixed(1)}×`;
   return (
-    <div className="space-y-4">
-      <GraphDrawerSection title="Filters" isDark={isDark}>
-        <div className="flex items-center gap-2">
+    <div className="space-y-surface">
+      <GraphDrawerSection title="Filters">
+        <div className="flex items-center gap-item">
           <span className={labelCls}>Depth</span>
           <input
             type="range"
@@ -1132,15 +1108,15 @@ function GraphFilterPanel({
         </div>
         {segment('Ghosts', showUnresolved, [[true, 'Shown'], [false, 'Hidden']], onShowUnresolvedChange, "Show links to notes that don't exist yet")}
         {allTags.length > 0 && (
-          <GraphDrawerSection title="Tags" meta={tagFilter.length > 0 ? `${tagFilter.length} selected` : `${allTags.length}`} isDark={isDark} defaultOpen={false}>
+          <GraphDrawerSection title="Tags" meta={tagFilter.length > 0 ? `${tagFilter.length} selected` : `${allTags.length}`} defaultOpen={false}>
             {tagFilter.length > 0 && (
-              <div className="flex justify-end -mt-1">
+              <div className="flex justify-end -mt-bond">
                 <button onClick={() => onTagFilterChange([])} className={resetCls}>
                   Clear
                 </button>
               </div>
             )}
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-item">
               {allTags.map((t) => {
                 const active = tagFilter.includes(t);
                 return (
@@ -1148,16 +1124,14 @@ function GraphFilterPanel({
                     key={t}
                     onClick={() => toggleTag(t)}
                     aria-pressed={active}
-                    className={`flex items-center gap-1.5 text-caption px-2 h-5 rounded-full transition-colors cursor-pointer ${
+                    className={`flex items-center gap-bond text-caption px-item h-5 rounded-full transition-colors cursor-pointer ${
                       active
                         ? ''
-                        : isDark
-                          ? 'bg-[rgba(249,249,247,0.06)] text-[rgba(249,249,247,0.65)] hover:bg-[rgba(249,249,247,0.1)]'
-                          : 'bg-[rgba(45,45,43,0.05)] text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_70%,transparent)] hover:bg-[rgba(45,45,43,0.09)]'
+                        : 'bg-wash text-ink-muted hover:bg-wash-strong'
                     }`}
                     // An ink wash, not a solid fill, so the colour-legend dot stays readable.
                     style={active
-                      ? { background: 'color-mix(in srgb, var(--text-primary, #2D2D2B) 10%, transparent)', color: isDark ? '#F9F9F7' : '#2D2D2B', boxShadow: 'inset 0 0 0 1px color-mix(in srgb, var(--text-primary, #2D2D2B) 20%, transparent)' }
+                      ? { background: 'var(--color-wash-strong)', color: 'var(--text-primary)', boxShadow: 'inset 0 0 0 1px var(--color-wash-heavy)' }
                       : undefined}
                   >
                     {/* Same palette and order as GraphView's node fill. */}
@@ -1171,17 +1145,17 @@ function GraphFilterPanel({
         )}
       </GraphDrawerSection>
 
-      <GraphDrawerSection title="Groups" meta={groups.length > 0 ? `${groups.length}` : undefined} isDark={isDark}>
+      <GraphDrawerSection title="Groups" meta={groups.length > 0 ? `${groups.length}` : undefined}>
         {groups.map((group, index) => (
-          <div key={`${index}-${group.query}`} className="flex items-center gap-2">
+          <div key={`${index}-${group.query}`} className="flex items-center gap-item">
             <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: group.color }} />
-            <span className={`min-w-0 flex-1 truncate text-caption ${isDark ? 'text-[rgba(249,249,247,0.8)]' : 'text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_80%,transparent)]'}`}>{group.query}</span>
+            <span className="min-w-0 flex-1 truncate text-caption text-ink-strong">{group.query}</span>
             <button
               type="button"
               onClick={() => onGroupsChange(groups.filter((_, i) => i !== index))}
               aria-label={`Remove group ${group.query}`}
               title="Remove group"
-              className={`text-body leading-none cursor-pointer ${isDark ? 'text-[rgba(249,249,247,0.5)] hover:text-[var(--accent-color,#CC7D5E)]' : 'text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_50%,transparent)] hover:text-[var(--accent-color,#CC7D5E)]'}`}
+              className="text-body leading-none cursor-pointer text-ink-faint hover:text-accent"
             >
               ×
             </button>
@@ -1194,30 +1168,30 @@ function GraphFilterPanel({
           onKeyDown={(e) => { if (e.key === 'Enter') addGroup(); }}
           aria-label="New group search"
           placeholder="Add group by title or tag…"
-          className={`h-7 w-full rounded-md border border-[var(--divider-subtle)] bg-transparent px-2 text-caption outline-none ${isDark ? 'placeholder:text-[rgba(249,249,247,0.35)]' : 'placeholder:text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_35%,transparent)]'}`}
-          style={{ color: isDark ? '#F9F9F7' : '#2D2D2B' }}
+          className="h-7 w-full rounded-md border border-divider bg-transparent px-item text-caption outline-none placeholder:text-ink-ghost"
+          style={{ color: 'var(--text-primary)' }}
         />
       </GraphDrawerSection>
 
-      <GraphDrawerSection title="Display" isDark={isDark}>
+      <GraphDrawerSection title="Display">
         {segment('Color', colorMode, [['tag', 'By tag'], ['none', 'Off']], onColorModeChange)}
         {segment('Arrows', arrows, [[true, 'Shown'], [false, 'Hidden']], onArrowsChange, 'Show direction on one-way links')}
         {sliderRow('Labels', labelFadeThreshold, 0.3, 1.5, 0.05, formatMultiplier, onLabelFadeThresholdChange, 'Zoom at which labels fully appear')}
         {sliderRow('Node size', nodeSize, 0.5, 2, 0.1, formatMultiplier, onNodeSizeChange)}
         {sliderRow('Link width', linkThickness, 0.5, 3, 0.1, formatMultiplier, onLinkThicknessChange)}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-item">
           <span className={labelCls}>Animate</span>
           <button
             type="button"
             onClick={onAnimate}
-            className={`h-5 rounded-md px-2 text-caption cursor-pointer transition-colors ${isDark ? 'bg-[rgba(249,249,247,0.06)] text-[rgba(249,249,247,0.7)] hover:text-[var(--accent-color,#CC7D5E)]' : 'bg-[rgba(45,45,43,0.05)] text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_70%,transparent)] hover:text-[var(--accent-color,#CC7D5E)]'}`}
+            className="h-5 rounded-md px-item text-caption cursor-pointer transition-colors bg-wash text-ink-muted hover:text-accent"
           >
             Play time-lapse
           </button>
         </div>
       </GraphDrawerSection>
 
-      <GraphDrawerSection title="Forces" isDark={isDark} defaultOpen={false}>
+      <GraphDrawerSection title="Forces" defaultOpen={false}>
         {sliderRow('Center', forces.center, 0, 3, 0.1, formatMultiplier, (v) => onForcesChange({ ...forces, center: v }), 'Pull toward the middle')}
         {sliderRow('Repel', forces.repel, 0, 3, 0.1, formatMultiplier, (v) => onForcesChange({ ...forces, repel: v }), 'Push nodes apart')}
         {sliderRow('Link', forces.link, 0, 3, 0.1, formatMultiplier, (v) => onForcesChange({ ...forces, link: v }), 'Pull linked nodes together')}

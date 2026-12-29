@@ -19,7 +19,7 @@ describe('tasks panel information hierarchy', () => {
 
     expect(source).toContain('aria-label={`Open source note: ${task.noteTitle}`}');
     expect(source).toContain('opacity-0 group-hover:opacity-100 focus-visible:opacity-100');
-    expect(source).toContain('<ExternalLink size={11} />');
+    expect(source).toContain('<ExternalLink size={ICON_SIZE.glyph} />');
     expect(source).not.toContain('<span className="max-w-[12ch] truncate">{task.noteTitle}</span>');
     expect(source).not.toContain('const chipBg');
   });
@@ -27,9 +27,9 @@ describe('tasks panel information hierarchy', () => {
   it('uses compact rows with a clearly visible checkbox and focus ring', async () => {
     const source = await readFile(tasksPanelPath, 'utf8');
 
-    expect(source).toContain('py-1.5');
+    expect(source).toContain('gap-item py-bond');
     expect(source).toContain('focus-visible:outline-none');
-    expect(source).toContain("const checkboxBorder = isDark ? 'border-[rgba(249,249,247,0.48)]' : 'border-[#2D2D2B]/50';");
+    expect(source).toContain("const checkboxBorder = 'border-ink-faint';");
     expect(source).toContain("const rowHover = 'hover:bg-transparent';");
   });
 

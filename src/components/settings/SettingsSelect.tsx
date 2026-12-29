@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { useOutsidePointerDown } from '../../hooks/useOutsidePointerDown';
 import { SettingsCheck as Check, SettingsChevronDown as ChevronDown } from '@/src/lib/icons';
+import { ICON_SIZE } from '@/src/lib/iconSize';
 
 interface SettingsSelectOption<T extends string> {
   value: T;
@@ -103,10 +104,10 @@ export default function SettingsSelect<T extends string>({ value, options, onCha
         aria-controls={open ? `${baseId}-listbox` : undefined}
         onClick={() => (open ? closeList(false) : openList())}
         onKeyDown={onTriggerKeyDown}
-        className={`flex h-8 min-w-[10rem] items-center max-w-full rounded-lg pl-3 pr-9 text-sm text-left outline-none relative hover:bg-[var(--settings-fill-active)] ${open ? 'bg-[var(--settings-fill-active)]' : 'bg-[var(--settings-field-bg)]'}`}
+        className={`flex h-8 min-w-[10rem] items-center max-w-full rounded-lg pl-group pr-section text-sm text-left outline-none relative hover:bg-wash-strong ${open ? 'bg-wash-strong' : 'bg-wash'}`}
       >
         <span className="min-w-0 truncate">{current?.label ?? value}</span>
-        <ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--settings-text-secondary)]" />
+        <ChevronDown size={ICON_SIZE.glyph} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-solid" />
       </button>
 
       {open && (
@@ -114,7 +115,7 @@ export default function SettingsSelect<T extends string>({ value, options, onCha
           id={`${baseId}-listbox`}
           role="listbox"
           aria-label={ariaLabel}
-          className="absolute left-0 top-full z-50 mt-1 min-w-full w-max bg-[var(--surface-page,#F9F9F7)] rounded-panel noa-floating-panel overflow-hidden py-1"
+          className="absolute left-0 top-full z-menu mt-bond min-w-full w-max bg-sheet rounded-panel shadow-floating overflow-hidden py-bond"
         >
           {options.map((option, index) => {
             const isSelected = option.value === value;
@@ -127,10 +128,10 @@ export default function SettingsSelect<T extends string>({ value, options, onCha
                   aria-selected={isSelected}
                   onClick={() => select(option.value)}
                   onFocus={() => setActiveIndex(index)}
-                  className="w-full flex items-center justify-between gap-6 px-3 py-1.5 text-left text-sm text-[var(--text-primary,#2D2D2B)] transition-colors hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_5%,transparent)] focus:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_5%,transparent)] outline-none"
+                  className="w-full flex items-center justify-between gap-region px-group py-bond text-left text-sm text-ink transition-colors hover:bg-wash focus:bg-wash outline-none"
                 >
                   <span className="whitespace-nowrap">{option.label}</span>
-                  {isSelected && <Check size={13} className="shrink-0 text-[var(--text-primary,#2D2D2B)]" />}
+                  {isSelected && <Check className="shrink-0 text-ink" />}
                 </button>
               </li>
             );

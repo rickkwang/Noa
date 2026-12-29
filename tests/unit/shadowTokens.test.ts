@@ -7,14 +7,16 @@ const stylesPath = fileURLToPath(new URL('../../src/index.css', import.meta.url)
 describe('shadow tokens', () => {
   it('defines the floating token in light mode and redefines it in dark mode', async () => {
     const styles = await readFile(stylesPath, 'utf8');
-    expect(styles).toContain('--shadow-floating: 0 0 0 1px rgba(11,11,11,0.10), 0 8px 24px 0 rgba(0,0,0,0.12), 0 2px 6px 0 rgba(0,0,0,0.08)');
-    expect(styles).toContain('--shadow-floating: 0 0 0 1px rgba(249,249,247,0.08), 0 8px 24px 0 rgba(0,0,0,0.45), 0 2px 6px 0 rgba(0,0,0,0.30)');
+    expect(styles).toContain('--elevation-floating: 0 0 0 1px rgba(11,11,11,0.10), 0 8px 24px 0 rgba(0,0,0,0.12), 0 2px 6px 0 rgba(0,0,0,0.08)');
+    expect(styles).toContain('--elevation-floating: 0 0 0 1px rgba(249,249,247,0.08), 0 8px 24px 0 rgba(0,0,0,0.45), 0 2px 6px 0 rgba(0,0,0,0.30)');
   });
 
   it('utility classes consume the tokens rather than raw shadow values', async () => {
     const styles = await readFile(stylesPath, 'utf8');
-    expect(styles).toContain('box-shadow: var(--shadow-floating);');
-    expect(styles).toContain('.noa-floating-panel.rounded-dialog {\n  box-shadow: var(--shadow-dialog);');
+    for (const level of ['raised', 'card', 'floating', 'dialog']) {
+      expect(styles).toContain(`--shadow-${level}: var(--elevation-${level});`);
+      expect(styles.split(`\n  --elevation-${level}: `)).toHaveLength(3);
+    }
   });
 
   it('has no dangling dark-mode override for the removed hard-offset dropdown shadow', async () => {

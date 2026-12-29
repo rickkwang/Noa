@@ -3,6 +3,7 @@ import { Range } from '@codemirror/state';
 import { Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate, WidgetType } from '@codemirror/view';
 import hljs from 'highlight.js/lib/common';
 import { parsedFurther } from './livePreview';
+import { ICON_SIZE } from '@/src/lib/iconSize';
 
 // Full-width background + left rule on each line of a code block; first/last lines add padding so fences aren't glued to the edge.
 const codeLineDeco = Decoration.line({ class: 'cm-code-line' });
@@ -30,7 +31,7 @@ class CodeCopyWidget extends WidgetType {
     button.className = 'cm-code-copy';
     button.title = 'Copy';
     button.setAttribute('aria-label', 'Copy code');
-    button.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+    button.innerHTML = `<svg width="${ICON_SIZE.icon}" height="${ICON_SIZE.icon}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
     // mousedown, not click: a click would first move the caret into the fence and reveal it.
     button.addEventListener('mousedown', (event) => {
       event.preventDefault();

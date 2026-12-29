@@ -1,4 +1,5 @@
 import { EditorView, WidgetType } from '@codemirror/view';
+import 'katex/dist/katex.min.css';
 import katex from 'katex';
 
 // Inline widgets for Live Preview. Each one replaces source text while the cursor is outside it.
@@ -114,7 +115,7 @@ export class InlineMathWidget extends WidgetType {
     const el = document.createElement('span');
     el.className = 'cm-lp-math';
     // KaTeX escapes its input and marks bad TeX inline instead of throwing.
-    el.innerHTML = katex.renderToString(this.tex, { throwOnError: false, errorColor: '#CC7D5E' });
+    el.innerHTML = katex.renderToString(this.tex, { throwOnError: false, errorColor: 'var(--accent-color)' });
     if (view) editWidgetOnMouseDown(el, view, () => 1);
     return el;
   }

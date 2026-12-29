@@ -91,21 +91,21 @@ export function MermaidBlock({ code, isDark }: MermaidBlockProps) {
   if (error) {
     return (
       <div style={{
-        border: `1px solid ${isDark ? 'rgba(217,87,87,0.4)' : 'rgba(200,50,50,0.3)'}`,
-        borderRadius: '4px',
-        padding: '0.75rem',
-        margin: '0.5rem 0',
-        background: isDark ? 'rgba(217,87,87,0.08)' : 'rgba(200,50,50,0.05)',
+        border: '1px solid var(--color-danger-line)',
+        borderRadius: 'var(--radius-chip)',
+        padding: 'var(--spacing-group)',
+        margin: 'var(--spacing-group) 0',
+        background: 'var(--color-danger-wash)',
       }}>
         <div style={{
-          color: isDark ? '#CC7D5E' : '#c83232',
-          fontSize: '0.78em',
+          color: 'var(--color-danger)',
+          fontSize: '0.8em',
           fontWeight: 600,
-          marginBottom: '0.4rem',
+          marginBottom: 'var(--spacing-bond)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: '0.5rem',
+          gap: 'var(--spacing-item)',
         }}>
           <span>⚠ Mermaid syntax error</span>
           <button
@@ -118,10 +118,10 @@ export function MermaidBlock({ code, isDark }: MermaidBlockProps) {
         <div style={{ fontSize: '0.75em', opacity: 0.7, wordBreak: 'break-word' }}>{error}</div>
         {showRaw && (
           <pre style={{
-            marginTop: '0.5rem',
-            padding: '0.5rem',
-            background: isDark ? 'rgba(0,0,0,0.2)' : 'rgba(0,0,0,0.05)',
-            borderRadius: '3px',
+            marginTop: 'var(--spacing-item)',
+            padding: 'var(--spacing-item)',
+            background: 'var(--color-wash)',
+            borderRadius: 'var(--radius-chip)',
             fontSize: '0.75em',
             whiteSpace: 'pre-wrap',
             wordBreak: 'break-word',
@@ -136,7 +136,7 @@ export function MermaidBlock({ code, isDark }: MermaidBlockProps) {
   if (!svg) {
     return (
       <div style={{
-        padding: '1rem',
+        padding: 'var(--spacing-surface)',
         textAlign: 'center',
         fontSize: '0.8em',
         opacity: 0.4,
@@ -148,7 +148,7 @@ export function MermaidBlock({ code, isDark }: MermaidBlockProps) {
 
   return (
     <div
-      style={{ margin: '0.75rem 0', textAlign: 'center', overflowX: 'auto' }}
+      style={{ margin: 'var(--spacing-group) 0', textAlign: 'center', overflowX: 'auto' }}
       dangerouslySetInnerHTML={{ __html: svg }}
     />
   );

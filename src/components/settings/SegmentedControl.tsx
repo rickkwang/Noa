@@ -80,13 +80,13 @@ export default function SegmentedControl<T extends string>({
       role="radiogroup"
       aria-label={ariaLabel}
       // Equal auto columns so the pill is the same size wherever it lands (a flex row made it resize as it slid).
-      className="noa-segmented-track relative inline-grid grid-flow-col [grid-auto-columns:1fr] items-center rounded-lg p-px"
+      className="noa-segmented-track relative inline-grid grid-flow-col [grid-auto-columns:1fr] h-8 rounded-lg p-px"
     >
       {/* Mounted only once a position is known, so it doesn't slide in from the left edge. */}
       {pill && (
         <span
           aria-hidden="true"
-          className="noa-segmented-pill absolute top-px bottom-px left-0 rounded-[7px] bg-[var(--bg-primary,#FCFCFB)]"
+          className="noa-raised-thumb noa-segmented-pill absolute top-px bottom-px left-0 rounded-md"
           style={{ transform: `translateX(${pill.left}px)`, width: pill.width }}
         />
       )}
@@ -108,15 +108,15 @@ export default function SegmentedControl<T extends string>({
             aria-label={option.icon ? option.label : undefined}
             title={option.icon ? option.label : undefined}
             // z-index:auto so labels paint above the pill by DOM order; a positive z-index would escape the scroll pane's top fade (SettingsModal).
-            className={`relative flex h-[30px] items-center justify-center rounded-[7px] text-sm transition-colors ${
-              option.icon ? 'px-2.5' : 'px-3'
+            className={`relative flex items-center justify-center rounded-md text-sm transition-colors ${
+              option.icon ? 'px-item' : 'px-group'
             } ${
               selected
-                ? 'text-[var(--text-primary)]'
-                : 'text-[var(--settings-text-secondary,var(--text-secondary))] hover:text-[var(--text-primary)]'
+                ? 'text-ink'
+                : 'text-ink-solid hover:text-ink'
             }`}
           >
-            {option.icon ? <option.icon size={16} aria-hidden="true" /> : option.label}
+            {option.icon ? <option.icon aria-hidden="true" /> : option.label}
           </button>
         );
       })}

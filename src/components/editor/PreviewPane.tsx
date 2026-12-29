@@ -22,12 +22,13 @@ import { buildLinkIndex, getBacklinks, headingSlug, isImageSize, parseMarkdownLi
 import { stripTaskMarkers } from '../../lib/taskParser';
 import { themeSurfaces } from '../../lib/themePalette';
 import { Note, Folder, AppSettings } from '../../types';
-import { CALLOUT_TONES, CALLOUT_TYPES } from './callouts';
+import { CALLOUT_TONES, CALLOUT_TYPES, calloutTint } from './callouts';
 import { ImageViewer } from './ImageViewer';
 import { MermaidBlock } from './MermaidBlock';
 import { canReusePreviewContextNotes } from './previewMemo';
 import { scrollPreviewToLine } from './scrollAnchor';
 import { Copy, Check, FileText } from '@/src/lib/icons';
+import { ICON_SIZE } from '@/src/lib/iconSize';
 
 interface SourceLineProps {
   'data-source-line'?: number;
@@ -42,7 +43,7 @@ function sourceLineProps(props: object): SourceLineProps {
   };
 }
 
-function CodeBlock({ children, isDark, ...sourceProps }: { children: React.ReactNode; isDark: boolean } & SourceLineProps) {
+function CodeBlock({ children, ...sourceProps }: { children: React.ReactNode } & SourceLineProps) {
   const [copied, setCopied] = useState(false);
   const preRef = useRef<HTMLPreElement>(null);
   const handleCopy = useCallback(() => {
@@ -59,8 +60,8 @@ function CodeBlock({ children, isDark, ...sourceProps }: { children: React.React
       <pre
         ref={preRef}
         style={{
-          background: isDark ? 'rgba(204,125,94,0.06)' : 'rgba(204,125,94,0.09)',
-          borderLeft: `2px solid ${isDark ? 'rgba(204,125,94,0.45)' : 'rgba(204,125,94,0.6)'}`,
+          background: 'var(--color-accent-wash)',
+          borderLeft: `2px solid var(--color-accent-line)`,
         }}
       >{children}</pre>
       <button
@@ -68,23 +69,23 @@ function CodeBlock({ children, isDark, ...sourceProps }: { children: React.React
         title={copied ? 'Copied' : 'Copy'}
         style={{
           position: 'absolute',
-          top: '6px',
-          right: '6px',
-          padding: '4px',
+          top: 'var(--spacing-bond)',
+          right: 'var(--spacing-bond)',
+          padding: 'var(--spacing-bond)',
           display: 'inline-flex',
           alignItems: 'center',
           justifyContent: 'center',
           background: 'transparent',
-          color: isDark ? 'rgba(249,249,247,0.55)' : 'rgba(45,45,43,0.55)',
+          color: 'var(--color-ink-muted)',
           cursor: 'pointer',
           opacity: 0.6,
-          transition: 'opacity 120ms, color 120ms',
+          transition: 'opacity var(--dur-snap), color var(--dur-snap)',
           border: 'none',
         }}
         onMouseEnter={(e) => (e.currentTarget.style.opacity = '1')}
         onMouseLeave={(e) => (e.currentTarget.style.opacity = '0.6')}
       >
-        {copied ? <Check size={14} /> : <Copy size={14} />}
+        {copied ? <Check /> : <Copy />}
       </button>
     </div>
   );
@@ -271,7 +272,7 @@ function decodeAnchor(raw: string): string {
 const REMARK_PLUGINS: MarkdownOptions['remarkPlugins'] = [remarkGfm, remarkBr, remarkEmptyTask, remarkBreaks, remarkMath, remarkEmoji, remarkMark, remarkTag];
 // Created once: each call registers every language again, and a long note renders in many chunks.
 const highlightCode = rehypeHighlight();
-const REHYPE_PLUGINS: MarkdownOptions['rehypePlugins'] = [() => highlightCode, [rehypeKatex, { throwOnError: false, errorColor: '#CC7D5E' }]];
+const REHYPE_PLUGINS: MarkdownOptions['rehypePlugins'] = [() => highlightCode, [rehypeKatex, { throwOnError: false, errorColor: 'var(--accent-color)' }]];
 
 // Only top-level blocks map to source lines; embedded notes have their own source.
 type SourceLines = { start: number; end: number }[];
@@ -463,9 +464,9 @@ function CalloutBlockquote({ children, isDark, ...sourceProps }: { children: Rea
   return (
     <div {...sourceProps} style={{
       borderLeft: `3px solid ${toneColor}`,
-      background: isDark ? tone.darkBg : tone.lightBg,
-      borderRadius: '0 4px 4px 0',
-      margin: '0.75rem 0',
+      background: calloutTint(toneColor),
+      borderRadius: '0 var(--radius-chip) var(--radius-chip) 0',
+      margin: 'var(--spacing-group) 0',
       overflow: 'hidden',
     }}>
       {/* Header */}
@@ -474,8 +475,8 @@ function CalloutBlockquote({ children, isDark, ...sourceProps }: { children: Rea
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: '0.4rem',
-          padding: '0.55rem 1rem',
+          gap: 'var(--spacing-item)',
+          padding: 'var(--spacing-item) var(--spacing-surface)',
           fontWeight: 'var(--font-weight-content-bold)',
           color: toneColor,
           fontSize: '0.85em',
@@ -495,7 +496,7 @@ function CalloutBlockquote({ children, isDark, ...sourceProps }: { children: Rea
       {/* Body — hidden when collapsed */}
       {!isCollapsed && hasBody && (
         // The header already spaces the body from the title; prose's paragraph margin would double it.
-        <div data-callout-body="" className="[&>:first-child]:mt-0 [&>:last-child]:mb-0 [&>:first-child>pre]:mt-0 [&>:last-child>pre]:mb-0" style={{ padding: '0 1rem 0.75rem' }}>
+        <div data-callout-body="" className="[&>:first-child]:mt-0 [&>:last-child]:mb-0 [&>:first-child>pre]:mt-0 [&>:last-child>pre]:mb-0" style={{ padding: '0 var(--spacing-surface) var(--spacing-group)' }}>
           {restOfFirst}
           {restChildren}
         </div>
@@ -513,7 +514,7 @@ function getSnippet(content: string, title: string) {
     return (
       <span>
         ...{match[1]}
-        <span className="text-[var(--text-primary,#2D2D2B)]">{match[2].slice(2, -2)}</span>
+        <span className="text-ink">{match[2].slice(2, -2)}</span>
         {match[3]}...
       </span>
     );
@@ -675,7 +676,7 @@ const NoteMarkdownBody = React.memo(function NoteMarkdownBody({
           const anchor = decodeAnchor(rawAnchor);
           return (
             <span
-              className="text-[var(--accent-color,#CC7D5E)] cursor-pointer underline underline-offset-2 font-bold"
+              className="text-accent cursor-pointer underline underline-offset-2 font-bold"
               onClick={() => {
                 // A heading in this note scrolls the reading view; the editor is not switched to.
                 if (noteId === note.id && anchor) {
@@ -696,7 +697,7 @@ const NoteMarkdownBody = React.memo(function NoteMarkdownBody({
           const noteTitle = decodeURIComponent(encoded);
           return (
             <span
-              className="text-[var(--accent-color,#CC7D5E)] cursor-pointer underline underline-offset-2 font-bold"
+              className="text-accent cursor-pointer underline underline-offset-2 font-bold"
               onClick={() => onNavigateToNoteLegacy(noteTitle)}
             >
               {children}
@@ -712,7 +713,7 @@ const NoteMarkdownBody = React.memo(function NoteMarkdownBody({
           if (mdTargetId) {
             return (
               <span
-                className="text-[var(--accent-color,#CC7D5E)] cursor-pointer underline underline-offset-2 font-bold"
+                className="text-accent cursor-pointer underline underline-offset-2 font-bold"
                 onClick={() => onNavigateToNoteById(mdTargetId, parseMarkdownLinkAnchor(href ?? '') ?? undefined)}
               >
                 {children}
@@ -721,7 +722,7 @@ const NoteMarkdownBody = React.memo(function NoteMarkdownBody({
           }
           // Unresolved note link: render inert instead of a dead browser nav.
           return (
-            <span style={{ color: isDark ? 'rgba(249,249,247,0.45)' : 'rgba(45,45,43,0.5)' }} title={`Unresolved link: ${mdTarget}`}>
+            <span style={{ color: 'var(--color-ink-faint)' }} title={`Unresolved link: ${mdTarget}`}>
               {children}
             </span>
           );
@@ -792,7 +793,7 @@ const NoteMarkdownBody = React.memo(function NoteMarkdownBody({
           const attachmentId = decodeURIComponent(src.replace('note-attachment://id/', ''));
           const url = objectUrls?.get(attachmentId) ?? '';
           if (!url) {
-            return <span className="text-xs italic" style={{ color: isDark ? 'rgba(249,249,247,0.35)' : 'rgba(45,45,43,0.4)' }}>[Loading attachment...]</span>;
+            return <span className="text-xs italic" style={{ color: 'var(--color-ink-faint)' }}>[Loading attachment...]</span>;
           }
           const size = splitImageSize(alt ?? '');
           return <ZoomableImage src={url} alt={size.alt} width={size.width} height={size.height} />;
@@ -807,14 +808,14 @@ const NoteMarkdownBody = React.memo(function NoteMarkdownBody({
 
       mark: ({ children }: { children?: React.ReactNode }) => (
         <mark style={{
-          backgroundColor: 'rgba(204,125,94,0.25)',
+          backgroundColor: 'var(--color-accent-mark)',
           color: 'inherit',
-          borderRadius: '2px',
-          padding: '0 2px',
+          borderRadius: 'var(--radius-mark)',
+          padding: '0 0.15em',
         }}>{children}</mark>
       ),
       hr: (props) => (
-        <hr {...sourceLineProps(props)} style={{ border: 'none', borderTop: '1px solid var(--divider-subtle, #E6E2DA)', margin: '1.5rem 0' }} />
+        <hr {...sourceLineProps(props)} style={{ border: 'none', borderTop: '1px solid var(--divider-subtle)', margin: 'var(--spacing-region) 0' }} />
       ),
       code: ({ className, children }) => {
         const language = /language-(\w+)/.exec(className ?? '')?.[1] ?? '';
@@ -834,14 +835,14 @@ const NoteMarkdownBody = React.memo(function NoteMarkdownBody({
             React.isValidElement(c) && (c as React.ReactElement<{ className?: string }>).props?.className?.includes('language-mermaid') === true
         );
         if (codeChild) return <div {...sourceLineProps(props)}>{children}</div>;
-        return <CodeBlock isDark={isDark} {...sourceLineProps(props)}>{children}</CodeBlock>;
+        return <CodeBlock {...sourceLineProps(props)}>{children}</CodeBlock>;
       },
       del: ({ children }) => (
         <del style={{ textDecoration: 'line-through', opacity: 0.55 }}>{children}</del>
       ),
       // Footnote reference: [^1] inline superscript
       sup: ({ children, ...props }) => (
-        <sup style={{ color: '#CC7D5E', fontSize: '0.75em', fontWeight: 'var(--font-weight-bold)', verticalAlign: 'super' }} {...props}>
+        <sup style={{ color: 'var(--accent-color)', fontSize: '0.75em', fontWeight: 'var(--font-weight-bold)', verticalAlign: 'super' }} {...props}>
           {children}
         </sup>
       ),
@@ -852,9 +853,9 @@ const NoteMarkdownBody = React.memo(function NoteMarkdownBody({
           return (
             <section
               style={{
-                borderTop: '1px dashed var(--divider-subtle, #E6E2DA)',
-                marginTop: '2rem',
-                paddingTop: '0.75rem',
+                borderTop: '1px dashed var(--divider-subtle)',
+                marginTop: 'var(--spacing-page)',
+                paddingTop: 'var(--spacing-group)',
                 fontSize: '0.8em',
                 opacity: 0.7,
               }}
@@ -867,7 +868,7 @@ const NoteMarkdownBody = React.memo(function NoteMarkdownBody({
         return <section {...props}>{children}</section>;
       },
       table: ({ children, ...props }) => (
-        <div {...sourceLineProps(props)} style={{ overflowX: 'auto', margin: '1rem 0' }}>
+        <div {...sourceLineProps(props)} style={{ overflowX: 'auto', margin: 'var(--spacing-surface) 0' }}>
           <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: '0.9em' }}>{children}</table>
         </div>
       ),
@@ -876,13 +877,13 @@ const NoteMarkdownBody = React.memo(function NoteMarkdownBody({
       ),
       tbody: ({ children }) => <tbody>{children}</tbody>,
       tr: ({ children }) => (
-        <tr style={{ borderBottom: '1px solid var(--divider-subtle, #E6E2DA)' }}>{children}</tr>
+        <tr style={{ borderBottom: '1px solid var(--divider-subtle)' }}>{children}</tr>
       ),
       th: ({ children, style }) => (
-        <th style={{ ...style, padding: '0.5rem 0.75rem', textAlign: style?.textAlign ?? 'left', fontWeight: 'var(--font-weight-content-bold)', borderTop: '1px solid var(--divider-subtle, #E6E2DA)', borderBottom: '1px solid var(--divider-subtle, #E6E2DA)', borderLeft: '1px solid var(--divider-subtle, #E6E2DA)', borderRight: '1px solid var(--divider-subtle, #E6E2DA)', color: isDark ? '#F9F9F7' : '#2D2D2B', whiteSpace: 'nowrap' }}>{children}</th>
+        <th style={{ ...style, padding: 'var(--spacing-item) var(--spacing-group)', textAlign: style?.textAlign ?? 'left', fontWeight: 'var(--font-weight-content-bold)', borderTop: '1px solid var(--divider-subtle)', borderBottom: '1px solid var(--divider-subtle)', borderLeft: '1px solid var(--divider-subtle)', borderRight: '1px solid var(--divider-subtle)', color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>{children}</th>
       ),
       td: ({ children, style }) => (
-        <td style={{ ...style, padding: '0.45rem 0.75rem', verticalAlign: 'top', borderTop: '1px solid var(--divider-subtle, #E6E2DA)', borderLeft: '1px solid var(--divider-subtle, #E6E2DA)', borderRight: '1px solid var(--divider-subtle, #E6E2DA)', color: isDark ? '#F9F9F7' : '#2D2D2B' }}>{children}</td>
+        <td style={{ ...style, padding: 'var(--spacing-item) var(--spacing-group)', verticalAlign: 'top', borderTop: '1px solid var(--divider-subtle)', borderLeft: '1px solid var(--divider-subtle)', borderRight: '1px solid var(--divider-subtle)', color: 'var(--text-primary)' }}>{children}</td>
       ),
       li: ({ children, className, ...props }) => {
         const isTask = className?.includes('task-list-item');
@@ -934,10 +935,10 @@ const NoteMarkdownBody = React.memo(function NoteMarkdownBody({
                 width: '0.95em',
                 height: '0.95em',
                 minWidth: '0.95em',
-                border: `1.5px solid ${isChecked ? '#CC7D5E' : isDark ? 'rgba(249,249,247,0.45)' : 'rgba(45,45,43,0.45)'}`,
-                borderRadius: '3px',
+                border: `1.5px solid ${isChecked ? 'var(--accent-color)' : 'var(--color-ink-faint)'}`,
+                borderRadius: 'var(--radius-chip)',
                 marginTop: 'calc((1lh - 0.95em) / 2)',
-                backgroundColor: isChecked ? '#CC7D5E' : 'transparent',
+                backgroundColor: isChecked ? 'var(--accent-color)' : 'transparent',
               }}
             >
               {isChecked && (
@@ -1031,12 +1032,12 @@ function NoteEmbed({
     return next;
   }, [visitedIds, noteId]);
 
-  const mutedColor = isDark ? 'rgba(249,249,247,0.4)' : 'rgba(45,45,43,0.45)';
-  const borderColor = 'var(--divider-subtle, #E6E2DA)';
+  const mutedColor = 'var(--color-ink-faint)';
+  const borderColor = 'var(--divider-subtle)';
 
   if (!target || !embeddedNote) {
     return (
-      <span className="text-xs italic px-2 py-1" style={{ color: mutedColor, border: `1px dashed ${borderColor}` }}>
+      <span className="text-xs italic px-item py-bond" style={{ color: mutedColor, border: `1px dashed ${borderColor}` }}>
         [Note not found{anchor ? `: #${anchor}` : ''}]
       </span>
     );
@@ -1053,10 +1054,10 @@ function NoteEmbed({
       className="noa-note-embed"
       style={{
         display: 'block',
-        borderLeft: '2px solid rgba(204,125,94,0.55)',
-        background: isDark ? 'rgba(204,125,94,0.05)' : 'rgba(204,125,94,0.07)',
-        margin: '0.75rem 0',
-        padding: '0.4rem 0.9rem 0.5rem',
+        borderLeft: '2px solid var(--color-accent-line)',
+        background: 'var(--color-accent-wash)',
+        margin: 'var(--spacing-group) 0',
+        padding: 'var(--spacing-item) var(--spacing-surface)',
       }}
     >
       <span
@@ -1065,19 +1066,19 @@ function NoteEmbed({
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: '0.35rem',
+          gap: 'var(--spacing-bond)',
           fontSize: '0.75em',
           fontWeight: 'var(--font-weight-bold)',
-          color: '#CC7D5E',
+          color: 'var(--accent-color)',
           userSelect: 'none',
         }}
         title="Open note"
       >
-        <FileText size={12} />
+        <FileText size={ICON_SIZE.glyph} />
         <span>{target.title || 'Untitled'}{anchor && !anchor.startsWith('^') ? ` › ${anchor}` : ''}</span>
       </span>
       {blocked ? (
-        <span className="text-xs italic" style={{ color: mutedColor, display: 'block', marginTop: '0.25rem' }}>
+        <span className="text-xs italic" style={{ color: mutedColor, display: 'block', marginTop: 'var(--spacing-bond)' }}>
           [{blocked}]
         </span>
       ) : (
@@ -1136,17 +1137,13 @@ export const PreviewPane = React.memo(function PreviewPane({
   return (
     <div
       ref={scrollRef}
-      className={printMode ? 'noa-selectable block' : 'noa-selectable noa-top-scroll-fade flex-1 min-h-0 pt-8 pb-8 pl-8 overflow-y-auto [scrollbar-gutter:stable] flex flex-col bg-[var(--surface-page,#F9F9F7)]'}
+      className={printMode ? 'noa-selectable block' : 'noa-selectable noa-top-scroll-fade flex-1 min-h-0 pt-page pb-page pl-page overflow-y-auto [scrollbar-gutter:stable] flex flex-col bg-page'}
       // Reserve room for the note rail while keeping the scrollbar at the container edge.
-      style={printMode ? undefined : { paddingRight: 'calc(2rem + var(--noa-rail-reserve, 0px))' }}
+      style={printMode ? undefined : { paddingRight: 'calc(var(--spacing-page) + var(--noa-rail-reserve, 0px))' }}
     >
       <div className="flex-1">
         <div
-          className={`w-full h-full prose prose-sm max-w-none prose-headings:font-bold prose-a:underline prose-a:underline-offset-2 prose-code:px-1 prose-code:rounded-sm prose-pre:rounded-[4px] prose-code:before:content-none prose-code:after:content-none ${
-            isDark
-              ? 'text-[var(--ink-on-dark,#F9F9F7)] prose-headings:text-[var(--ink-on-dark,#F9F9F7)] prose-p:text-[var(--ink-on-dark,#F9F9F7)] prose-li:text-[var(--ink-on-dark,#F9F9F7)] prose-em:text-[var(--ink-on-dark,#F9F9F7)] prose-blockquote:text-[var(--ink-on-dark,#F9F9F7)] prose-ol:text-[var(--ink-on-dark,#F9F9F7)] prose-ul:text-[var(--ink-on-dark,#F9F9F7)] prose-a:text-[var(--accent-color,#CC7D5E)] prose-pre:text-[var(--ink-on-dark,#F9F9F7)] prose-code:text-[var(--accent-color,#CC7D5E)] prose-code:bg-[color-mix(in_srgb,var(--accent-color,#CC7D5E)_10%,transparent)] prose-pre:[&_code]:bg-transparent prose-pre:[&_code]:text-[var(--ink-on-dark,#F9F9F7)] prose-hr:border-[var(--divider-subtle)] prose-th:text-[var(--ink-on-dark,#F9F9F7)] prose-td:text-[var(--ink-on-dark,#F9F9F7)]'
-              : 'text-[var(--text-primary,#2D2D2B)] prose-headings:text-[var(--text-primary,#2D2D2B)] prose-a:text-[var(--accent-color,#CC7D5E)] prose-pre:text-[var(--text-primary,#2D2D2B)] prose-code:text-[var(--accent-color,#CC7D5E)] prose-code:bg-[color-mix(in_srgb,var(--accent-color,#CC7D5E)_15%,transparent)] prose-pre:[&_code]:bg-transparent prose-pre:[&_code]:text-[var(--text-primary,#2D2D2B)]'
-          }`}
+          className="w-full h-full prose prose-sm max-w-none prose-headings:font-bold prose-a:underline prose-a:underline-offset-2 prose-code:px-bond prose-code:rounded-chip prose-pre:rounded-chip prose-code:before:content-none prose-code:after:content-none text-ink prose-headings:text-ink prose-pre:text-ink prose-th:text-ink prose-a:text-accent prose-code:text-accent prose-code:bg-accent-wash prose-pre:[&_code]:bg-transparent prose-pre:[&_code]:text-ink prose-hr:border-divider"
           style={{ ...editorStyle, ...contentMaxWidthStyle }}
         >
           {/* Inline title mirrors the editor's title widget; omitted in print output. */}
@@ -1173,23 +1170,23 @@ export const PreviewPane = React.memo(function PreviewPane({
         // The max-width/centering lives on a plain block child, not on the flex
         // item itself: auto cross-axis margins cancel `align-self: stretch`,
         // which would collapse the item to fit-content.
-        <div className="mt-24 w-full shrink-0">
+        <div className="mt-clear w-full shrink-0">
           {/* A rail-style card: hairline ring, a 26px header, and rows that take an ink wash on hover. */}
-          <section className="noa-rail-card rounded-[10px] py-2 font-ui" style={contentMaxWidthStyle}>
-            <h3 className="flex h-[26px] items-center gap-1.5 px-3 text-xs leading-[15px] font-[500] text-[var(--text-primary,#2D2D2B)]">
+          <section className="noa-rail-card rounded-panel py-item font-ui" style={contentMaxWidthStyle}>
+            <h3 className="flex h-7 items-center gap-bond px-group text-xs font-strong text-ink">
               Linked mentions
               <span className="noa-rail-muted font-normal tabular-nums">{backlinks.length}</span>
             </h3>
-            <ul className="flex flex-col px-1">
+            <ul className="flex flex-col px-bond">
               {backlinks.map((backlink) => (
                 <li key={backlink.id}>
                   <button
                     type="button"
-                    className="noa-backlink-row flex w-full flex-col rounded-md px-2 py-1.5 text-left"
+                    className="noa-backlink-row flex w-full flex-col rounded-md px-item py-bond text-left"
                     onClick={() => onNavigateToNoteById(backlink.id)}
                   >
-                    <span className="truncate text-body leading-[19px] text-[var(--text-primary,#2D2D2B)]" data-capture-redact>{backlink.title}</span>
-                    <span className="noa-rail-muted break-words text-xs leading-[15px]" data-capture-redact>{getSnippet(backlink.content, note.title)}</span>
+                    <span className="truncate text-body text-ink" data-capture-redact>{backlink.title}</span>
+                    <span className="noa-rail-muted break-words text-xs" data-capture-redact>{getSnippet(backlink.content, note.title)}</span>
                   </button>
                 </li>
               ))}

@@ -1083,7 +1083,7 @@ export default function App() {
     return (
       <>
       <ThemeInjector settings={settings} />
-      <div className="h-screen w-screen" style={{ backgroundColor: 'var(--bg-primary, #FCFCFB)' }} />
+      <div className="h-screen w-screen" style={{ backgroundColor: 'var(--bg-primary)' }} />
       </>
     );
   }
@@ -1112,7 +1112,7 @@ export default function App() {
     <div
       inert={loadError ? true : undefined}
       aria-hidden={loadError ? true : undefined}
-      className="noa-app-shell h-screen w-screen flex flex-col bg-[var(--surface-page,#F9F9F7)] text-[var(--text-primary,#2D2D2B)] font-ui overflow-hidden relative selection:bg-[var(--accent-color,#CC7D5E)] selection:text-white"
+      className="noa-app-shell h-screen w-screen flex flex-col bg-page text-ink font-ui overflow-hidden relative selection:bg-accent selection:text-white"
       data-sidebar-dock-motion={isSidebarDockMotionLive ? 'true' : undefined}
       data-layout-motion={!isMobile && isSidebarMoving ? 'true' : undefined}
       data-sidebar-moving={!isMobile && isSidebarMoving ? 'true' : undefined}
@@ -1131,7 +1131,7 @@ export default function App() {
         <div
           aria-hidden="true"
           data-sidebar-separator="true"
-          className={`pointer-events-none absolute top-0 bottom-0 z-30 ${isPromotingSidebarPreview ? 'noa-sidebar-promotion-divider' : ''}`}
+          className={`pointer-events-none absolute top-0 bottom-0 z-overlay ${isPromotingSidebarPreview ? 'noa-sidebar-promotion-divider' : ''}`}
           style={{
             // Keep the separator in the same animated track as the sidebar,
             // so both edges travel the same distance on the same curve.
@@ -1140,7 +1140,7 @@ export default function App() {
               : isSidebarOpen ? 'var(--noa-sidebar-width, 325px)' : '0px',
             // The sidebar edge is a half-pixel hairline.
             width: '0.5px',
-            backgroundColor: 'var(--divider-subtle, #E6E2DA)',
+            backgroundColor: 'var(--divider-subtle)',
             opacity: isSidebarOpen ? 1 : 0,
             // Direct toggle follows the sidebar edge; during preview promotion it stays fixed and fades in with the shadow.
             transition: isPromotingSidebarPreview
@@ -1161,12 +1161,12 @@ export default function App() {
           onMouseEnter={isSidebarPreviewOpen ? cancelSidebarPreviewClose : undefined}
           onMouseLeave={isSidebarPreviewOpen ? scheduleSidebarPreviewClose : undefined}
           onTransitionEnd={finishSidebarPreviewExit}
-          className={`absolute inset-y-0 left-0 overflow-hidden ${isSidebarPreviewOpen ? 'noa-sidebar-preview-shell noa-sidebar-preview-motion z-40 rounded-r-dialog' : isPromotingSidebarPreview ? 'pointer-events-none z-40' : 'pointer-events-none z-10'}`}
+          className={`absolute inset-y-0 left-0 overflow-hidden ${isSidebarPreviewOpen ? 'noa-sidebar-preview-shell noa-sidebar-preview-motion z-drawer rounded-r-dialog' : isPromotingSidebarPreview ? 'pointer-events-none z-drawer' : 'pointer-events-none z-sticky'}`}
           style={{
             width: isSidebarOpen || isSidebarPreviewOpen || isPromotingSidebarPreview
               ? 'var(--noa-sidebar-width, 325px)'
               : '0px',
-            backgroundColor: 'var(--bg-sidebar, #F4F4F2)',
+            backgroundColor: 'var(--bg-sidebar)',
             opacity: isSidebarPreviewOpen ? undefined : isSidebarOpen || isPromotingSidebarPreview ? 1 : 0,
             // Promotion eases the preview's elevation on the spacer's clock so it settles into the dock.
             // isSidebarPreviewSettling suppresses the 500ms collapse this surface would otherwise play on dismiss.
@@ -1214,7 +1214,7 @@ export default function App() {
       <div className="flex-1 flex min-h-0 overflow-visible relative">
         {isMobile && isSidebarOpen && (
           <div
-            className="absolute inset-0 bg-black/20 z-30"
+            className="absolute inset-0 bg-scrim z-overlay"
             onClick={() => setIsSidebarOpen(false)}
           />
         )}
@@ -1244,7 +1244,7 @@ export default function App() {
           onMouseLeave={isSidebarPreviewOpen ? scheduleSidebarPreviewClose : undefined}
           onTransitionEnd={finishSidebarDockMotion}
           onTransitionCancel={finishSidebarDockMotion}
-          className={`flex shrink-0 overflow-hidden ${isMobile ? 'noa-sidebar-surface absolute inset-y-0 left-0 z-40 shadow-xl' : isSidebarPreviewOpen ? 'noa-sidebar-preview-motion absolute inset-y-0 z-50 rounded-br-dialog' : isPromotingSidebarPreview ? 'absolute inset-y-0 left-0 z-50' : 'relative z-20'}`}
+          className={`flex shrink-0 overflow-hidden ${isMobile ? `noa-sidebar-surface absolute inset-y-0 left-0 z-drawer ${isSidebarOpen ? 'shadow-dialog' : ''}` : isSidebarPreviewOpen ? 'noa-sidebar-preview-motion absolute inset-y-0 z-menu rounded-br-dialog' : isPromotingSidebarPreview ? 'absolute inset-y-0 left-0 z-menu' : 'relative z-chrome'}`}
           style={{
             // Docked sidebar never moves: its width is the mask, clipping a fixed-width child at the left edge.
             width: isMobile
@@ -1265,7 +1265,7 @@ export default function App() {
                 ? `border-radius ${SIDEBAR_PROMOTION_EDGE_CLOCK}`
               : isDraggingSidebar || isPromotingSidebarPreview || isSettlingSidebarPromotionClose || isSidebarPreviewSettling
                 ? 'none'
-                : (isMobile ? 'transform 220ms cubic-bezier(0.4, 0, 0.2, 1)' : 'width 500ms ease-in-out'),
+                : (isMobile ? 'transform var(--dur-base) var(--ease-snap)' : 'width 500ms ease-in-out'),
             minWidth: 0,
           }}
         >
@@ -1316,7 +1316,7 @@ export default function App() {
             </div>
             {!isMobile && (
               <div
-                className="noa-resize-handle w-1.5 bg-transparent cursor-col-resize absolute right-0 top-0 bottom-0 z-20"
+                className="noa-resize-handle w-1.5 bg-transparent cursor-col-resize absolute right-0 top-0 bottom-0 z-chrome"
                 data-edge="right"
                 data-dragging={isDraggingSidebar ? 'true' : undefined}
                 onMouseDown={handleSidebarResizeStart}
@@ -1419,7 +1419,7 @@ export default function App() {
 
         {isMobile && isRightPanelOpen && (
           <div
-            className="absolute inset-0 bg-black/20 z-30"
+            className="absolute inset-0 bg-scrim z-overlay"
             onClick={() => setIsRightPanelOpen(false)}
           />
         )}
@@ -1431,10 +1431,10 @@ export default function App() {
           // Desktop lifts over the 44px titlebar; expanded goes out of flow over the editor (stays below the titlebar when the sidebar is closed).
           className={`flex justify-end shrink-0 min-h-0 overflow-hidden ${
             isMobile
-              ? 'absolute inset-y-0 right-0 z-40 shadow-xl'
+              ? `absolute inset-y-0 right-0 z-drawer ${isRightPanelOpen ? 'shadow-dialog' : ''}`
               : isRightPanelFloating
-                ? `absolute bottom-0 right-0 z-[35] ${isFocusMode ? 'top-0' : isPaneExpanded && !isSidebarOpen ? '-top-2' : '-top-11'}`
-                : `relative z-[35] ${isFocusMode ? '' : '-mt-11'}`
+                ? `absolute bottom-0 right-0 z-overlay ${isFocusMode ? 'top-0' : isPaneExpanded && !isSidebarOpen ? '-top-2' : '-top-11'}`
+                : `relative z-overlay ${isFocusMode ? '' : '-mt-11'}`
           }`}
           data-right-panel-column="true"
           style={{
@@ -1453,7 +1453,7 @@ export default function App() {
             // Only the phone drawer slides; on desktop the column snaps except
             // while it follows a sidebar toggle.
             transition: isMobile && !isDraggingRightPanel
-              ? 'transform 220ms cubic-bezier(0.4, 0, 0.2, 1)'
+              ? 'transform var(--dur-base) var(--ease-snap)'
               : rightPanelFollowsSidebar
                 ? `width ${RIGHT_PANEL_TOGGLE_CLOCK}, top ${RIGHT_PANEL_TOGGLE_CLOCK}`
                 : 'none',
@@ -1476,7 +1476,7 @@ export default function App() {
                 user's to set there. */}
             {!isMobile && !isRightPanelFloating && (
               <div
-                className="noa-resize-handle group w-2 bg-transparent cursor-col-resize absolute left-0 top-0 bottom-0 z-20 flex items-center"
+                className="noa-resize-handle group w-2 bg-transparent cursor-col-resize absolute left-0 top-0 bottom-0 z-chrome flex items-center"
                 title="Resize"
                 data-edge="left"
                 data-dragging={isDraggingRightPanel ? 'true' : undefined}
@@ -1500,13 +1500,13 @@ export default function App() {
                     was 2px off the card and read as stuck to it. */}
                 <span
                   aria-hidden="true"
-                  className={`ml-px h-9 w-[3px] rounded-full bg-[var(--text-primary,#2D2D2B)] transition-opacity duration-150 ${isDraggingRightPanel ? 'opacity-70' : 'opacity-0 group-hover:opacity-50 group-focus-visible:opacity-50'}`}
+                  className={`ml-px h-9 w-[3px] rounded-full bg-ink transition-opacity ${isDraggingRightPanel ? 'opacity-70' : 'opacity-0 group-hover:opacity-50 group-focus-visible:opacity-50'}`}
                 />
               </div>
             )}
             {hasMountedRightPanel && <div className="flex-1 min-h-0 overflow-hidden" data-noa-right-panel-content>
               <ErrorBoundary>
-              <Suspense fallback={<div className="h-full flex items-center justify-center text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_60%,transparent)] text-sm">Loading panel…</div>}>
+              <Suspense fallback={<div className="h-full flex items-center justify-center text-ink-muted text-sm">Loading panel…</div>}>
                 <RightPanel
                   tasks={globalTasks}
                   onToggleTask={handleToggleTaskGuarded}
@@ -1533,58 +1533,58 @@ export default function App() {
           </div>
         </div>
       </div>
-      <div aria-label="Notifications" role="region" className="fixed bottom-[-8px] right-[-8px] z-50 flex flex-col gap-2 w-[calc(100%+1rem)] max-w-[calc(24rem+3rem)] max-h-[calc(100vh-2rem)] overflow-y-auto p-6 pointer-events-none font-ui">
+      <div aria-label="Notifications" role="region" className="fixed bottom-[-8px] right-[-8px] z-menu flex flex-col gap-item w-[calc(100%+1rem)] max-w-[calc(24rem+3rem)] max-h-[calc(100vh-2rem)] overflow-y-auto p-region pointer-events-none font-ui">
         {undoableDelete && (
-          <div role="status" className="pointer-events-auto bg-[var(--surface-page,#F9F9F7)] px-4 py-3 rounded-md noa-floating-panel">
-            <div className="text-sm font-bold text-[var(--text-primary,#2D2D2B)] mb-1">
+          <div role="status" className="pointer-events-auto bg-page px-surface py-group rounded-md shadow-floating">
+            <div className="text-sm font-bold text-ink mb-bond">
               {undoableDelete.length === 1 ? 'Note deleted' : 'Notes deleted'}
             </div>
-            <div className="text-xs text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_70%,transparent)] leading-relaxed mb-3">
+            <div className="text-xs text-ink-muted leading-5 mb-group">
               {undoableDelete.length === 1
                 ? `"${undoableDelete[0].title}" was deleted from Noa.`
                 : `${undoableDelete.length} notes were deleted from Noa.`}
             </div>
             <button
               onClick={handleUndoDelete}
-              className="text-xs font-bold bg-[var(--accent-color,#CC7D5E)] text-white border border-[#2D2D2B] px-3 py-1.5 rounded-chip hover:opacity-90 noa-press"
+              className="text-xs font-bold bg-accent text-white border border-divider px-group h-7 rounded-chip hover:opacity-90 noa-press"
             >
               Undo
             </button>
           </div>
         )}
         {saveError && (
-          <div role="alert" className="pointer-events-auto bg-[var(--surface-page,#F9F9F7)] px-4 py-3 rounded-md noa-floating-panel">
-            <div className="text-sm font-bold text-[var(--text-primary,#2D2D2B)] mb-1">Action failed</div>
-            <div className="text-xs text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_70%,transparent)] leading-relaxed mb-3">{saveError}</div>
+          <div role="alert" className="pointer-events-auto bg-page px-surface py-group rounded-md shadow-floating">
+            <div className="text-sm font-bold text-ink mb-bond">Action failed</div>
+            <div className="text-xs text-ink-muted leading-5 mb-group">{saveError}</div>
             <button
               onClick={clearSaveError}
-              className="text-xs font-bold border border-[var(--divider-subtle)] px-3 py-1.5 text-[var(--text-primary,#2D2D2B)] hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_5%,transparent)] transition-colors noa-press rounded"
+              className="text-xs font-bold border border-divider px-group h-7 text-ink hover:bg-wash transition-colors noa-press rounded-chip"
             >
               Dismiss
             </button>
           </div>
         )}
         {externalUpdateNotice && (
-          <div role="status" className="pointer-events-auto bg-[var(--surface-page,#F9F9F7)] px-4 py-3 rounded-md noa-floating-panel">
-            <div className="text-sm font-bold text-[var(--text-primary,#2D2D2B)] mb-1">Folder updated</div>
-            <div className="text-xs text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_70%,transparent)] leading-relaxed">{externalUpdateNotice}</div>
+          <div role="status" className="pointer-events-auto bg-page px-surface py-group rounded-md shadow-floating">
+            <div className="text-sm font-bold text-ink mb-bond">Folder updated</div>
+            <div className="text-xs text-ink-muted leading-5">{externalUpdateNotice}</div>
           </div>
         )}
         {fsSyncError && fsHandle && (
-          <div role="alert" className="pointer-events-auto bg-[var(--surface-page,#F9F9F7)] px-4 py-3 rounded-md noa-floating-panel">
-            <div className="text-sm font-bold text-[var(--text-primary,#2D2D2B)] mb-1">Folder sync failed</div>
-            <div className="text-xs text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_70%,transparent)] leading-relaxed mb-3">
+          <div role="alert" className="pointer-events-auto bg-page px-surface py-group rounded-md shadow-floating">
+            <div className="text-sm font-bold text-ink mb-bond">Folder sync failed</div>
+            <div className="text-xs text-ink-muted leading-5 mb-group">
               {needsReauth
                 ? 'Vault access is paused. Reconnect the folder before editing; cached notes are read-only.'
                 : autoRetryExhausted
                   ? 'Vault sync failed after several attempts. Retry or disconnect before editing; cached notes are read-only.'
                   : fsSyncError}
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-item">
               <button
                 disabled={syncStatus === 'syncing'}
                 onClick={needsReauth ? reconnect : retry}
-                className="text-xs font-bold border border-[var(--divider-subtle)] px-3 py-1.5 text-[var(--text-primary,#2D2D2B)] hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_5%,transparent)] transition-colors noa-press disabled:opacity-50 disabled:cursor-not-allowed rounded"
+                className="text-xs font-bold border border-divider px-group h-7 text-ink hover:bg-wash transition-colors noa-press disabled:opacity-40 disabled:cursor-not-allowed rounded-chip"
               >
                 {needsReauth ? 'Reconnect Folder' : 'Retry Sync'}
               </button>
@@ -1592,7 +1592,7 @@ export default function App() {
                 <button
                   disabled={syncStatus === 'syncing'}
                   onClick={() => { void handleDisconnectFolderAndDismissOnboarding().catch(() => {}); }}
-                  className="text-xs font-bold border border-[var(--divider-subtle)] px-3 py-1.5 text-[var(--text-primary,#2D2D2B)] hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_5%,transparent)] transition-colors noa-press disabled:opacity-50 disabled:cursor-not-allowed rounded"
+                  className="text-xs font-bold border border-divider px-group h-7 text-ink hover:bg-wash transition-colors noa-press disabled:opacity-40 disabled:cursor-not-allowed rounded-chip"
                 >
                   Disconnect
                 </button>
@@ -1601,9 +1601,9 @@ export default function App() {
           </div>
         )}
         {showStorageNotice && !showVaultOnboarding && (
-          <div className="pointer-events-auto bg-[var(--bg-card,#FFFFFF)] p-5 rounded-[10px] border border-[var(--divider-subtle)] shadow-[0_8px_24px_#0000001f,0_2px_6px_#00000014]">
-            <div className="text-sm font-bold leading-[18px] text-[var(--text-primary,#2D2D2B)] mb-1">Local storage only</div>
-            <div className="text-body text-[var(--text-secondary,#7B7974)] mb-3">
+          <div className="pointer-events-auto bg-card p-surface rounded-panel shadow-floating">
+            <div className="text-sm font-bold text-ink mb-bond">Local storage only</div>
+            <div className="text-body text-ink-muted mb-group">
               {LOCAL_DATA_BOUNDARY_COPY}
             </div>
             <button
@@ -1611,7 +1611,7 @@ export default function App() {
                 setShowStorageNotice(false);
                 try { localStorage.setItem(STORAGE_KEYS.STORAGE_NOTICE_SEEN, '1'); } catch { /* quota exceeded */ }
               }}
-              className="text-body font-normal border border-[var(--divider-subtle)] px-3 py-1.5 rounded text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_60%,transparent)] hover:text-[var(--text-primary,#2D2D2B)] hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_5%,transparent)] transition-colors"
+              className="text-body font-normal border border-divider px-group h-8 rounded-chip text-ink-muted hover:text-ink hover:bg-wash transition-colors"
             >
               Got it
             </button>
@@ -1700,17 +1700,14 @@ export default function App() {
       {isFocusMode && (
         <button
           onClick={exitFocusMode}
-          className="fixed top-3 right-4 z-50 text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_40%,transparent)] hover:text-[var(--text-primary,#2D2D2B)] text-xs font-ui px-2 py-1 border border-[#2D2D2B]/20 hover:border-[#2D2D2B]/50 bg-[color-mix(in_srgb,var(--surface-page,#F9F9F7)_80%,transparent)] backdrop-blur-sm noa-press transition-opacity"
+          className="fixed top-3 right-4 z-menu rounded-md text-ink-faint hover:text-ink text-xs font-ui px-item py-bond border border-wash-heavy hover:border-ink-faint bg-page/80 backdrop-blur-sm noa-press transition-opacity"
           title="Exit focus mode (Esc)"
         >
           Esc
         </button>
       )}
       {tabLimitWarning && (
-        // Token pair, not the literal one: `bg-[#2D2D2B]` is not remapped, so
-        // in dark mode it lands on the identically-coloured app background and
-        // the toast disappears.
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-[var(--text-primary,#2D2D2B)] text-[var(--bg-primary,#FCFCFB)] text-xs px-3 py-1.5 font-ui pointer-events-none">
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-menu bg-ink text-page text-xs px-group py-item font-ui pointer-events-none">
           A tab was closed to make room (max {MAX_OPEN_TABS} tabs)
         </div>
       )}
@@ -1727,8 +1724,8 @@ export default function App() {
         </Suspense>
       )}
       {windowCapture.notice && (
-        // Above the capture dialog (z-80), which stays open when a copy or save fails.
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[90] bg-[var(--text-primary,#2D2D2B)] text-[var(--bg-primary,#FCFCFB)] text-xs px-3 py-1.5 font-ui pointer-events-none">
+        // Above the capture dialog (z-dialog), which stays open when a copy or save fails.
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-popup bg-ink text-page text-xs px-group py-item font-ui pointer-events-none">
           {CAPTURE_NOTICE_TEXT[windowCapture.notice]}
         </div>
       )}

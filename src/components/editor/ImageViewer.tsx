@@ -136,7 +136,7 @@ export function ImageViewer({ src, alt, onClose }: { src: string; alt?: string; 
       aria-label={alt || 'Image'}
       onPointerDown={handlePointerDown}
       onDoubleClick={handleDoubleClick}
-      className="fixed inset-0 z-[1000] flex items-center justify-center overflow-hidden p-8 select-none pointer-fine:touch-none"
+      className="fixed inset-0 z-alert flex items-center justify-center overflow-hidden p-page select-none pointer-fine:touch-none"
       style={{ background: 'rgba(0,0,0,0.85)', cursor: dragging && zoomed ? 'grabbing' : zoomed ? 'grab' : 'zoom-out' }}
     >
       <img

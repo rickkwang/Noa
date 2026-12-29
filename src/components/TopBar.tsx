@@ -6,6 +6,7 @@ import { themeSurfaces } from '../lib/themePalette';
 import { AppSettings } from '../types';
 import { PaneMenu } from './rightPanel/PaneMenu';
 import { Search, PanelLeft, PanelRight, X, Grid2x2, ArrowLeft, ArrowRight } from '@/src/lib/icons';
+import { ICON_SIZE } from '@/src/lib/iconSize';
 
 const dragRegion: CSSProperties & { WebkitAppRegion: string } = { WebkitAppRegion: 'drag' };
 const noDragRegion: CSSProperties & { WebkitAppRegion: string } = { WebkitAppRegion: 'no-drag' };
@@ -64,7 +65,7 @@ function HistoryButtons({ history, liveIds, navigate, buttonClass }: NonNullable
             aria-label={label}
             aria-disabled={!enabled || undefined}
           >
-            <Icon size={16} />
+            <Icon />
           </button>
         );
       })}
@@ -76,7 +77,7 @@ export default memo(function TopBar({ settings, onToggleSidebar, sidebarToggleRe
   const isDark = useIsDark(settings.appearance.theme);
   const titlebarBaseColor = themeSurfaces(isDark).primary;
   // Titlebar buttons only answer the pointer: a 7.5% ink block on hover, never a lasting "open" fill or colour.
-  const buttonClass = `flex h-6 w-6 cursor-pointer items-center justify-center rounded-md transition-colors text-[var(--icon-ink,#52514E)] hover:text-[var(--text-primary,#2D2D2B)] hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_7.5%,transparent)]`;
+  const buttonClass = `noa-icon-button cursor-pointer transition-colors text-ink-solid hover:text-ink hover:bg-wash`;
   return (
     <div
       data-titlebar="true"
@@ -88,8 +89,8 @@ export default memo(function TopBar({ settings, onToggleSidebar, sidebarToggleRe
       }}
     >
       {/* Left Section: Traffic lights space + icon + title */}
-      <div className={`flex min-w-0 items-center justify-start ${isMobile ? 'pl-2 pr-1' : 'pl-[var(--noa-titlebar-inset)] pr-4'}`}>
-        <div className={`relative z-50 flex min-w-0 items-center gap-0.5 ${isMobile ? 'w-full' : ''}`} style={noDragRegion}>
+      <div className={`flex min-w-0 items-center justify-start ${isMobile ? 'pl-item pr-bond' : 'pl-[var(--noa-titlebar-inset)] pr-surface'}`}>
+        <div className={`relative z-menu flex min-w-0 items-center gap-bond ${isMobile ? 'w-full' : ''}`} style={noDragRegion}>
           <button
             ref={sidebarToggleRef}
             onClick={onToggleSidebar}
@@ -100,29 +101,29 @@ export default memo(function TopBar({ settings, onToggleSidebar, sidebarToggleRe
             aria-label="Toggle sidebar"
             aria-pressed={isSidebarOpen}
           >
-            <PanelLeft size={16} />
+            <PanelLeft />
           </button>
           {noteHistory && <HistoryButtons {...noteHistory} buttonClass={buttonClass} />}
           {!hideSearch && <div
-            className={`flex h-[26px] min-w-7 items-center overflow-hidden rounded-md border-[0.5px] transition-[width,background-color,border-color] duration-200 ease-out ${isMobile && isSearchOpen ? 'flex-1' : ''}`}
+            className={`flex h-7 min-w-7 items-center overflow-hidden rounded-md border-[0.5px] transition-[width,background-color,border-color] duration-(--dur-base) ${isMobile && isSearchOpen ? 'flex-1' : ''}`}
             style={{
               width: isSearchOpen
                 ? (isMobile ? 'auto' : 'max(1.75rem, min(11rem, calc(100vw - 12rem)))')
                 : '1.75rem',
-              backgroundColor: isSearchOpen ? 'var(--bg-primary, #FCFCFB)' : 'transparent',
-              borderColor: isSearchOpen ? 'var(--divider-subtle, #E6E2DA)' : 'transparent',
+              backgroundColor: isSearchOpen ? 'var(--bg-primary)' : 'transparent',
+              borderColor: isSearchOpen ? 'var(--divider-subtle)' : 'transparent',
             }}
           >
             <button
               // Prevent focus: the 28px icon overflows the 26px shell by 2px, and focusing it would scroll the shell and jerk the icon mid-expand.
               onMouseDown={(event) => event.preventDefault()}
               onClick={onToggleSearch}
-              className="flex h-7 w-7 shrink-0 items-center justify-center text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_70%,transparent)] hover:text-[var(--accent-color,#CC7D5E)] noa-press transition-colors cursor-pointer"
+              className="flex h-7 w-7 shrink-0 items-center justify-center text-ink-muted hover:text-accent noa-press transition-colors cursor-pointer"
               title="Search notes"
               aria-label="Search notes"
               aria-pressed={isSearchOpen}
             >
-              <Search size={16} />
+              <Search />
             </button>
             {/* Kept mounted so open and close are the same animation reversed; unmounting made the text vanish early. */}
             <input
@@ -134,7 +135,7 @@ export default memo(function TopBar({ settings, onToggleSidebar, sidebarToggleRe
               aria-hidden={!isSearchOpen}
               // Only while collapsed, and never tabIndex={0}: a literal tabindex matches the global focus-visible ring and paints an outline inside the shell.
               tabIndex={isSearchOpen ? undefined : -1}
-              className="noa-titlebar-search-input h-5 min-w-0 flex-1 bg-transparent pr-1.5 text-xs font-ui"
+              className="noa-titlebar-search-input h-5 min-w-0 flex-1 bg-transparent pr-item text-xs font-ui"
               onChange={(event) => onSearchChange(event.target.value)}
               onBlur={onSearchBlur}
               onKeyDown={(event) => {
@@ -150,10 +151,10 @@ export default memo(function TopBar({ settings, onToggleSidebar, sidebarToggleRe
               <button
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => onSearchChange('')}
-                className="ml-1 shrink-0 rounded p-0.5 text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_40%,transparent)] hover:text-[var(--accent-color,#CC7D5E)] noa-press"
+                className="ml-bond noa-icon-button-sm text-ink-faint hover:text-accent noa-press"
                 aria-label="Clear search"
               >
-                <X size={12} />
+                <X size={ICON_SIZE.glyph} />
               </button>
             )}
           </div>}
@@ -167,16 +168,16 @@ export default memo(function TopBar({ settings, onToggleSidebar, sidebarToggleRe
           titlebar (App.tsx), and while the sidebar toggles its top slides between the two, either of which would leave
           them stranded mid-bar. */}
       <div
-        className={isMobile ? 'flex items-center justify-end pr-4' : `absolute inset-y-0 flex items-center ${isRightPanelCovering ? 'z-30 invisible' : 'z-40'}`}
+        className={isMobile ? 'flex items-center justify-end pr-surface' : `absolute inset-y-0 flex items-center ${isRightPanelCovering ? 'z-overlay invisible' : 'z-drawer'}`}
         data-right-panel-anchor={isMobile ? undefined : 'true'}
         style={isMobile ? undefined : {
           // Keep a fixed inset at the trailing edge of the actions.
-          right: isRightPanelOpen ? 'calc(var(--noa-right-panel-width, 360px) + 15px)' : '15px',
+          right: isRightPanelOpen ? 'calc(var(--noa-right-panel-width, 360px) + var(--spacing-surface))' : 'var(--spacing-surface)',
           transition: rightPanelEdgeTransition,
         }}
       >
         {/* Note actions, rail toggle and panel menu share one row. */}
-        <div className="relative flex items-center gap-0.5" style={noDragRegion}>
+        <div className="relative flex items-center gap-bond" style={noDragRegion}>
           {isMobile ? (
             // The phone drawer picks its card from a strip inside the panel,
             // so here the button only has the drawer to open.
@@ -187,7 +188,7 @@ export default memo(function TopBar({ settings, onToggleSidebar, sidebarToggleRe
               aria-label="Toggle right panel"
               aria-pressed={isRightPanelOpen}
             >
-              <PanelRight size={16} />
+              <PanelRight />
             </button>
           ) : (
             <>
@@ -202,13 +203,13 @@ export default memo(function TopBar({ settings, onToggleSidebar, sidebarToggleRe
                 aria-label={isNoteRailOpen ? 'Hide calendar and tags' : 'Show calendar and tags'}
                 aria-pressed={isNoteRailOpen}
                 // Pressed is an ink wash under the glyph rather than a colour change, so it reads as a held toggle.
-                className={`noa-press flex h-6 w-6 cursor-pointer items-center justify-center rounded-md transition-colors ${
+                className={`noa-press noa-icon-button cursor-pointer transition-colors ${
                   isNoteRailOpen
-                    ? 'bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_15%,transparent)] text-[var(--text-primary,#2D2D2B)]'
-                    : 'text-[var(--icon-ink,#52514E)] hover:text-[var(--text-primary,#2D2D2B)] hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_7.5%,transparent)]'
+                    ? 'bg-wash-strong text-ink'
+                    : 'text-ink-solid hover:text-ink hover:bg-wash'
                 }`}
               >
-                <Grid2x2 size={16} />
+                <Grid2x2 />
               </button>
             )}
             <div id={TITLEBAR_PANEL_TABS_SLOT_ID} className="flex items-center">
@@ -216,9 +217,8 @@ export default memo(function TopBar({ settings, onToggleSidebar, sidebarToggleRe
                 activePanes={activePanes}
                 onSelect={onTogglePane}
                 badges={paneBadges}
-                isDark={isDark}
                 // Colour only, no background wash: the button jumps to the column's new edge in the same frame, and a fading wash would linger as a ghost.
-                triggerClassName={`transition-[color] cursor-pointer ${isDark ? 'text-[rgba(249,249,247,0.7)] hover:text-[var(--ink-on-dark,#F9F9F7)]' : 'text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_70%,transparent)] hover:text-[var(--text-primary,#2D2D2B)]'}`}
+                triggerClassName={`transition-[color] cursor-pointer text-ink-muted hover:text-ink`}
                 isPanelOpen={isRightPanelOpen}
                 onTogglePanel={onToggleRightPanel}
               />

@@ -56,7 +56,7 @@ describe('architecture invariants', () => {
     expect(violations).toEqual([]);
   });
 
-  it('keeps :root and :root[data-theme="dark"] baseline CSS tokens in sync with THEME_SURFACES and ThemeInjector', async () => {
+  it('keeps :root and :root[data-theme="dark"] CSS tokens in sync with THEME_SURFACES, and sets them nowhere else', async () => {
     const [css, injector] = await Promise.all([
       readFile(indexCssPath, 'utf8'),
       readFile(themeInjectorPath, 'utf8'),
@@ -70,14 +70,13 @@ describe('architecture invariants', () => {
     const lightBlock = rootMatch![1];
     const darkBlock = darkMatch![1];
 
+    expect(injector).not.toContain('style.setProperty');
+
     const sharedTokens: Array<[string, string]> = [
-      ['--surface-page', 'var(--bg-primary)'],
-      ['--ink-on-dark', '#F9F9F7'],
       ['--accent-color', '#CC7D5E'],
     ];
     for (const [token, value] of sharedTokens) {
       expect(lightBlock).toContain(`${token}: ${value};`);
-      expect(injector).toContain(`root.style.setProperty('${token}', '${value}');`);
     }
 
     const lightTokens: Array<[string, string]> = [
@@ -88,22 +87,13 @@ describe('architecture invariants', () => {
       ['--bg-sidebar-raised', THEME_SURFACES.light.sidebarRaised],
       ['--bg-card', THEME_SURFACES.light.card],
       ['--text-primary', '#2D2D2B'],
-      ['--text-secondary', '#7B7974'],
-      ['--sidebar-text', '#52514E'],
-      ['--sidebar-text-muted', '#898781'],
-      ['--icon-ink', '#52514E'],
+      ['--ink-solid', '#52514E'],
+      ['--ink-solid-muted', '#898781'],
       ['--divider-subtle', 'rgba(11,11,11,0.10)'],
-      ['--border-default', 'var(--divider-subtle)'],
       ['--border-strong', 'rgba(11,11,11,0.20)'],
-      ['--border-primary', 'var(--border-default)'],
-      ['--panel-divider', 'var(--divider-subtle)'],
-      ['--control-shadow-ink', '#E6E2DA'],
     ];
     for (const [token, value] of lightTokens) {
       expect(lightBlock).toContain(`${token}: ${value};`);
-      if (!token.startsWith('--bg-') && token !== '--sidebar-material-color') {
-        expect(injector).toContain(`root.style.setProperty('${token}', '${value}');`);
-      }
     }
 
     const darkTokens: Array<[string, string]> = [
@@ -113,23 +103,13 @@ describe('architecture invariants', () => {
       ['--sidebar-material-color', THEME_SURFACES.dark.sidebarMaterial],
       ['--bg-sidebar-raised', THEME_SURFACES.dark.sidebarRaised],
       ['--bg-card', THEME_SURFACES.dark.card],
-      ['--text-primary', 'var(--ink-on-dark)'],
-      ['--text-secondary', '#9C9B96'],
-      ['--sidebar-text', '#C3C2B7'],
-      ['--sidebar-text-muted', '#898781'],
-      ['--icon-ink', '#C3C2B7'],
+      ['--text-primary', '#F9F9F7'],
+      ['--ink-solid', '#C3C2B7'],
       ['--divider-subtle', 'color-mix(in srgb, var(--text-primary) 8%, transparent)'],
-      ['--border-default', 'var(--divider-subtle)'],
       ['--border-strong', 'color-mix(in srgb, var(--text-primary) 16%, transparent)'],
-      ['--border-primary', 'var(--divider-subtle)'],
-      ['--panel-divider', 'var(--divider-subtle)'],
-      ['--control-shadow-ink', '#000000'],
     ];
     for (const [token, value] of darkTokens) {
       expect(darkBlock).toContain(`${token}: ${value};`);
-      if (!token.startsWith('--bg-') && token !== '--sidebar-material-color') {
-        expect(injector).toContain(`root.style.setProperty('${token}', '${value}');`);
-      }
     }
   });
 });

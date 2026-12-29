@@ -43,30 +43,30 @@ export default function RecoveryDialog({ message, onRetry, onImportBackup, onRes
       aria-labelledby="recovery-dialog-title"
       aria-describedby="recovery-dialog-message recovery-dialog-actions"
       onKeyDown={handleKeyDown}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/30 p-4"
+      className="fixed inset-0 z-alert flex items-center justify-center bg-scrim p-surface"
     >
-      <div className="w-full max-w-xl bg-[var(--surface-page,#F9F9F7)] noa-floating-panel p-4 font-ui space-y-3 slide-down rounded-dialog">
+      <div className="w-full max-w-xl bg-page shadow-dialog p-surface font-ui space-y-group slide-down rounded-dialog">
         <h3 id="recovery-dialog-title" className="text-sm font-bold tracking-wider uppercase">Recovery Needed</h3>
-        <p id="recovery-dialog-message" className="text-sm text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_80%,transparent)]">{message}</p>
-        <p className="text-xs text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_60%,transparent)]">{LOCAL_DATA_BOUNDARY_COPY}</p>
-        <p id="recovery-dialog-actions" className="text-xs text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_60%,transparent)]">Choose an action: retry loading, import a JSON backup, or reset to a new workspace.</p>
-        <div className="flex flex-wrap gap-2">
+        <p id="recovery-dialog-message" className="text-sm text-ink-strong">{message}</p>
+        <p className="text-xs text-ink-muted">{LOCAL_DATA_BOUNDARY_COPY}</p>
+        <p id="recovery-dialog-actions" className="text-xs text-ink-muted">Choose an action: retry loading, import a JSON backup, or reset to a new workspace.</p>
+        <div className="flex flex-wrap gap-item">
           <button
             ref={retryButtonRef}
             onClick={onRetry}
-            className="px-3 py-1 text-xs font-bold bg-[var(--surface-page,#F9F9F7)] border border-[var(--divider-subtle)] rounded-chip hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_5%,transparent)]"
+            className="px-group py-bond text-xs font-bold bg-page border border-divider rounded-chip hover:bg-wash"
           >
             Retry Read
           </button>
           <button
             onClick={() => importInputRef.current?.click()}
-            className="px-3 py-1 text-xs font-bold bg-[var(--accent-color,#CC7D5E)] text-white border border-[var(--divider-subtle)] rounded-chip hover:opacity-90"
+            className="px-group py-bond text-xs font-bold bg-accent text-white border border-divider rounded-chip hover:opacity-90"
           >
             Import Backup
           </button>
           <button
             onClick={onReset}
-            className="px-3 py-1 text-xs font-bold bg-[#D45555]/15 text-[#953333] border border-[#D45555]/60 hover:bg-[#D45555]/30"
+            className="px-group py-bond text-xs font-bold bg-danger-wash text-danger border border-danger-line hover:bg-danger-line"
           >
             New Empty Workspace
           </button>

@@ -24,19 +24,19 @@ const graphViewPath = fileURLToPath(new URL('../../src/components/GraphView.tsx'
 
 describe('light theme border tokens', () => {
   it('uses a translucent divider in both themes: near-black at 10% in light, 8% of the text colour in dark', async () => {
-    const [themeInjector, editorHeader, previewPane] = await Promise.all([
-      readFile(themeInjectorPath, 'utf8'),
+    const [indexCss, editorHeader, previewPane] = await Promise.all([
+      readFile(indexCssPath, 'utf8'),
       readFile(editorHeaderPath, 'utf8'),
       readFile(previewPanePath, 'utf8'),
     ]);
 
-    expect(themeInjector).toContain("root.style.setProperty('--divider-subtle', 'color-mix(in srgb, var(--text-primary) 8%, transparent)');");
-    expect(themeInjector).toContain("root.style.setProperty('--divider-subtle', 'rgba(11,11,11,0.10)');");
-    expect(themeInjector).not.toContain("root.style.setProperty('--divider-subtle', '#E6E2DA');");
-    expect(themeInjector).not.toContain("root.style.setProperty('--divider-subtle', 'rgba(249,249,247,0.15)');");
+    expect(indexCss).toContain('--divider-subtle: color-mix(in srgb, var(--text-primary) 8%, transparent);');
+    expect(indexCss).toContain('--divider-subtle: rgba(11,11,11,0.10);');
+    expect(indexCss).not.toContain('--divider-subtle: #E6E2DA;');
+    expect(indexCss).not.toContain('--divider-subtle: rgba(249,249,247,0.15);');
     // Tabs sit apart on a plain gap; the active tab's wash separates them, not a rule.
     expect(editorHeader).not.toContain('editor-tab-divider self-center h-3.5 w-[0.5px] shrink-0 bg-');
-    expect(previewPane).toContain("const borderColor = 'var(--divider-subtle, #E6E2DA)';");
+    expect(previewPane).toContain("const borderColor = 'var(--divider-subtle)';");
   });
 
   it('routes structural lines through the shared divider without flattening interactive utilities', async () => {
@@ -50,9 +50,10 @@ describe('light theme border tokens', () => {
     expect(themeInjector).not.toContain('.border-\\[\\#2D2D2B\\]\\/20 { border-color: var(--divider-subtle) !important; }');
     expect(themeInjector).not.toContain('.border-\\[\\#2D2D2B\\]\\/40 { border-color: var(--border-strong) !important; }');
     expect(themeInjector).not.toContain('.hover\\:border-\\[\\#2D2D2B\\]:hover { border-color: var(--border-strong) !important; }');
-    expect(indexCss).toContain('[data-theme="dark"] .border-\\[\\#2D2D2B\\]\\/40  { border-color: rgba(249,249,247,0.30) !important; }');
-    expect(indexCss).toContain('[data-theme="dark"] .hover\\:border-\\[\\#2D2D2B\\]\\/50:hover { border-color: rgba(249,249,247,0.38) !important; }');
-    expect(editorActions).toContain('h-[0.5px] bg-[var(--divider-subtle)]');
+    // Borders name a token; no stylesheet rule rewrites literal colour classes.
+    expect(indexCss).not.toMatch(/\.(hover\\:)?(bg|text|border)-\\\[\\#/);
+    expect(themeInjector).not.toMatch(/\.(hover\\{1,2}:)?(bg|text|border)-\\{1,2}\[/);
+    expect(editorActions).toContain('h-[0.5px] bg-divider');
   });
 
   it('scopes all ordinary settings-panel borders to the divider token', async () => {
@@ -65,46 +66,23 @@ describe('light theme border tokens', () => {
       readFile(indexCssPath, 'utf8'),
     ]);
 
-    // The dialog edge is a ring (noa-settings-dialog), rows sit on the page with a 5% rule, no section card.
-    expect(settingsModal).toContain('noa-settings-dialog');
+    // The dialog edge is a ring (shadow-dialog), rows sit on the page with a 5% rule, no section card.
+    expect(settingsModal).toContain('shadow-dialog');
     expect(settingsModal).not.toContain('rounded overflow-hidden');
-    expect(settingsSidebar).toContain('border-b border-[var(--divider-subtle)]');
-    expect(settingSection).not.toContain('bg-[var(--bg-sidebar-raised,#ECEBE8)]');
-    expect(settingItem.split('border-t border-[var(--settings-row-rule)]')).toHaveLength(3);
+    expect(settingsSidebar).toContain('border-b border-divider');
+    expect(settingSection).not.toContain('bg-raised');
+    expect(settingItem.split('border-t border-wash')).toHaveLength(3);
 
     expect(settingsModal).toContain('data-settings-surface="true"');
-    expect(indexCss).toContain('[data-settings-surface="true"] .border-\\[\\#2D2D2B\\]');
-    expect(indexCss).toContain('[data-settings-surface="true"] .border-\\[\\#2D2D2B\\]\\/20');
-    expect(indexCss).toContain('border-color: var(--divider-subtle) !important;');
-    expect(dataSettings).toContain('border border-[#2D2D2B] border-t-transparent animate-spin');
-    expect(indexCss).toContain('[data-settings-surface="true"] .border-t-transparent');
-    expect(indexCss).toContain('border-top-color: transparent !important;');
-  });
-
-  it('does not let body-level panel fallbacks shadow the hydrated divider token', async () => {
-    const indexCss = await readFile(indexCssPath, 'utf8');
-
-    expect(indexCss).toContain('--panel-divider: var(--divider-subtle, #E6E2DA);');
-    expect(indexCss).toContain('--panel-divider: var(--divider-subtle, rgba(249,249,247,0.15));');
-    expect(indexCss).not.toContain('--panel-divider: #E6E2DA;');
-    expect(indexCss).not.toContain('--panel-divider: rgba(249,249,247,0.15);');
+    expect(dataSettings).toContain('border border-divider border-t-transparent animate-spin');
   });
 
   it('keeps strong borders independent from the shared translucent divider', async () => {
-    const [source, indexCss] = await Promise.all([
-      readFile(themeInjectorPath, 'utf8'),
-      readFile(indexCssPath, 'utf8'),
-    ]);
+    const indexCss = await readFile(indexCssPath, 'utf8');
 
-    expect(source).toContain("root.style.setProperty('--border-default', 'var(--divider-subtle)');");
-    expect(source).toContain("root.style.setProperty('--border-strong', 'color-mix(in srgb, var(--text-primary) 16%, transparent)');");
-    expect(source).toContain("root.style.setProperty('--border-strong', 'rgba(11,11,11,0.20)');");
-    expect(source).not.toContain("root.style.setProperty('--border-strong', 'var(--divider-subtle)');");
-    expect(source).not.toContain("root.style.setProperty('--border-primary', '#2D2D2B');");
-    expect(source).toContain("root.style.setProperty('--control-shadow-ink', '#000000');");
-    expect(source).toContain("root.style.setProperty('--control-shadow-ink', '#E6E2DA');");
-    expect(source).toContain('color-mix(in srgb, var(--control-shadow-ink) 24%, transparent)');
-    expect(source).not.toContain('color-mix(in srgb, var(--border-strong) 24%, transparent)');
+    expect(indexCss).toContain('--border-strong: color-mix(in srgb, var(--text-primary) 16%, transparent);');
+    expect(indexCss).toContain('--border-strong: rgba(11,11,11,0.20);');
+    expect(indexCss).not.toContain('--border-strong: var(--divider-subtle);');
     expect(indexCss).not.toContain('[data-theme="dark"] .shadow-\\[2px_2px_0_0_rgba\\(45\\,45\\,43\\,1\\)\\]');
   });
 
@@ -116,9 +94,9 @@ describe('light theme border tokens', () => {
       readFile(indexCssPath, 'utf8'),
     ]);
 
-    expect(previewPane).toContain("var(--divider-subtle, #E6E2DA)");
+    expect(previewPane).toContain("var(--divider-subtle)");
     expect(previewPane).not.toContain("rgba(45,45,43,0.2)");
-    expect(previewPane).not.toContain("var(--border-strong, #AAA397)");
+    expect(previewPane).not.toContain("var(--border-strong)");
     // The fade ramp scales off --noa-fade-top, which a scroll-driven animation writes, so it has no height until the note scrolls.
     expect(previewPane).toContain('noa-top-scroll-fade');
     expect(indexCss).toContain('.noa-top-scroll-fade {');
@@ -126,18 +104,19 @@ describe('light theme border tokens', () => {
     expect(rightPanel).not.toContain("border-[#2D2D2B]/90 bg-[#F9F9F7]");
     expect(rightPanel).not.toContain("border-[#2D2D2B]}`");
     expect(rightPanel).not.toContain("'rgba(45,45,43,0.1)'");
-    expect(rightPanel).toContain('h-10 shrink-0 flex items-center px-2');
-    expect(rightPanel).toContain('flex-1 min-h-0 flex flex-col px-2 pb-2');
+    expect(rightPanel).toContain('h-10 shrink-0 flex items-center px-item');
+    expect(rightPanel).toContain('flex-1 min-h-0 flex flex-col px-item pb-item');
     expect(rightPanel).not.toContain('noa-elevated-panel');
     // Card shadow must fit the 8px gutter, so it is not the 10px-blur ambient one.
-    expect(indexCss).toMatch(/\.noa-pane-card \{[^}]*0 0 0 1px rgba\(11, 11, 11, 0\.10\),[^}]*0 2px 8px 0 rgba\(11, 11, 11, 0\.08\);/);
+    expect(rightPanel).toContain('noa-pane-card relative flex flex-col overflow-hidden rounded-panel bg-card shadow-card');
+    expect(indexCss).toContain('--elevation-card: 0 0 0 1px rgba(11,11,11,0.10), 0 1px 2px 0 rgba(11,11,11,0.06), 0 2px 8px 0 rgba(11,11,11,0.08);');
     expect(indexCss).not.toMatch(/\.noa-pane-card \{[^}]*var\(--shadow-ambient\)/);
-    expect(rightPanel).toContain('w-full flex items-stretch gap-0.5 rounded-md p-0.5');
-    expect(rightPanel).toContain("background: isDark ? THEME_SURFACES.dark.secondary : '#ECEAE6'");
-    expect(rightPanel).toContain(": 'inset 0 0 0 1px var(--divider-subtle, #E6E2DA)'");
+    expect(rightPanel).toContain('w-full flex items-stretch gap-bond rounded-md p-bond');
+    expect(rightPanel).toContain("background: 'var(--color-wash)'");
+    expect(rightPanel).toContain("boxShadow: 'inset 0 0 0 1px var(--divider-subtle)'");
     expect(paneTabs).toContain('relative flex items-center justify-center transition-colors');
     expect(paneTabs).toContain('transition-colors flex-1 h-6 rounded-md');
-    expect(paneTabs).toContain(": '0 1px 2px rgba(45,45,43,0.1), 0 0 0 1px rgba(45,45,43,0.04)'");
+    expect(paneTabs).toContain('noa-raised-thumb');
   });
 
   it('draws the linked-mentions card with the shared divider ring', async () => {
@@ -164,7 +143,7 @@ describe('light theme border tokens', () => {
   it('keeps the tab strip on the editor canvas instead of a separate tinted surface', async () => {
     const editorHeader = await readFile(editorHeaderPath, 'utf8');
 
-    expect(editorHeader).toContain("isDark ? 'bg-[var(--bg-primary)]' : 'bg-[var(--surface-page,#F9F9F7)]'");
+    expect(editorHeader).toContain('bg-page');
   });
 
   it('collapses export and version history into one overflow menu', async () => {
@@ -177,7 +156,7 @@ describe('light theme border tokens', () => {
     expect(editorHeader).not.toContain('onToggleHistory');
     expect(editorHeader).not.toContain('setViewMode');
 
-    expect(editorActions).toContain('<MoreHorizontal size={16} />');
+    expect(editorActions).toContain('<MoreHorizontal />');
     expect(editorActions).toContain('aria-haspopup="menu"');
     expect(editorActions).toContain('Version History');
     expect(editorActions).toContain('Export as Markdown');
@@ -201,8 +180,7 @@ describe('light theme border tokens', () => {
     expect(editorActions).toContain('onClick={() => setViewMode(nextViewMode)}');
     expect(editorActions).toContain('aria-label={`Switch to ${nextViewLabel}`}');
     expect(editorActions).toContain("const NextViewModeIcon = nextViewMode === 'edit' ? Edit2 : Eye;");
-    expect(editorActions).toContain('<NextViewModeIcon size={16} />');
-    expect(editorActions).not.toContain('<ViewModeIcon size={14} />');
+    expect(editorActions).toContain('<NextViewModeIcon />');
     expect(editorActions).not.toContain('aria-label="Edit only"');
     expect(editorActions).not.toContain('aria-label="Preview only"');
   });
@@ -213,7 +191,7 @@ describe('light theme border tokens', () => {
       readFile(indexCssPath, 'utf8'),
     ]);
 
-    expect(topBar).toContain("'var(--divider-subtle, #E6E2DA)'");
+    expect(topBar).toContain("'var(--divider-subtle)'");
     expect(topBar).toContain('noa-titlebar-search-input');
     expect(indexCss).not.toContain('input:focus-visible');
     expect(indexCss).not.toContain('textarea:focus-visible');
@@ -228,24 +206,23 @@ describe('light theme border tokens', () => {
     expect(topBar).toContain('<div aria-hidden="true" className="min-w-0" />');
     expect(topBar).toContain('aria-pressed={isSearchOpen}');
     expect(topBar).toContain('placeholder="Search notes, tags..."');
-    expect(topBar).toContain('h-[26px] min-w-7');
+    expect(topBar).toContain('h-7 min-w-7');
     expect(topBar).toContain('h-7 w-7 shrink-0');
-    expect(topBar).toContain('<Search size={16}');
-    expect(topBar).not.toContain('<Search size={14}');
+    expect(topBar).toContain('<Search />');
     expect(topBar).not.toContain('fixed inset-0 z-[75]');
   });
 
   it('balances the desktop title-bar icon group against the native traffic lights', async () => {
     const topBar = await readFile(topBarPath, 'utf8');
 
-    expect(topBar).toContain("isMobile ? 'pl-2 pr-1' : 'pl-[var(--noa-titlebar-inset)] pr-4'");
+    expect(topBar).toContain("isMobile ? 'pl-item pr-bond' : 'pl-[var(--noa-titlebar-inset)] pr-surface'");
     // Web build gets a plain gutter; the reserve must still resolve to 9rem there.
     const [indexCss, main] = await Promise.all([
       readFile(indexCssPath, 'utf8'),
       readFile(fileURLToPath(new URL('../../src/main.tsx', import.meta.url)), 'utf8'),
     ]);
     expect(indexCss).toContain(':root[data-desktop="true"] { --noa-titlebar-inset: calc(85.5px / min(var(--noa-zoom-factor, 1), 1)); }');
-    expect(indexCss).toContain(':root { --noa-titlebar-reserve: calc(var(--noa-titlebar-inset) + 3 * 24px + 2px + 10px); }');
+    expect(indexCss).toContain(':root { --noa-titlebar-reserve: calc(var(--noa-titlebar-inset) + 3 * 24px + var(--spacing-bond) + var(--spacing-item)); }');
     expect(main).toContain("if (window.noaDesktop) document.documentElement.dataset.desktop = 'true';");
   });
 
@@ -296,10 +273,10 @@ describe('light theme border tokens', () => {
       readFile(indexCssPath, 'utf8'),
     ]);
 
-    expect(topBar).toContain('relative z-50 flex min-w-0 items-center gap-0.5');
+    expect(topBar).toContain('relative z-menu flex min-w-0 items-center gap-bond');
     expect(editorHeader).toContain('reserveTitlebarTraffic?: boolean;');
     expect(editorHeader).toContain('reserveTitlebarTraffic = false,');
-    expect(editorHeader).toContain("marginRight: reserveTitlebarActions ? '7.25rem' : undefined");
+    expect(editorHeader).toContain("marginRight: reserveTitlebarActions ? 'var(--noa-titlebar-actions-reserve)' : undefined");
     // Separate longhands: a `margin` shorthand merges both edges onto one clock.
     expect(editorHeader).toContain("marginLeft: liftTabStrip && reserveTitlebarTraffic ? 'var(--noa-titlebar-reserve)' : undefined");
     expect(editorHeader).toContain("? 'margin-left 500ms ease-in-out'\n");
@@ -339,13 +316,13 @@ describe('light theme border tokens', () => {
     expect(indexCss).toContain('transition: transform 500ms ease-in-out;');
     // Only !important outranks an inline transition; all five must drop together.
     expect(indexCss).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*?\[data-sidebar-container\],\s*\[data-sidebar-content-layer="true"\],\s*\[data-sidebar-separator="true"\],\s*\[data-sidebar-column-surface="true"\],\s*\[data-titlebar="true"\]::after \{\s*transition: none !important;/);
-    expect(app).toMatch(/transition: isSidebarPreviewOpen[\s\S]*?isDraggingSidebar \|\| isPromotingSidebarPreview[\s\S]*?\? 'none'[\s\S]*?: \(isMobile \? 'transform 220ms cubic-bezier\(0\.4, 0, 0\.2, 1\)' : 'width 500ms ease-in-out'\)/);
+    expect(app).toMatch(/transition: isSidebarPreviewOpen[\s\S]*?isDraggingSidebar \|\| isPromotingSidebarPreview[\s\S]*?\? 'none'[\s\S]*?: \(isMobile \? 'transform var\(--dur-base\) var\(--ease-snap\)' : 'width 500ms ease-in-out'\)/);
     // Desktop right column opens/closes at once: zero width when closed, no transition outside a sidebar toggle.
     expect(app).toContain(": !isRightPanelFloating && (isFocusMode || !isRightPanelOpen) ? '0px' : rightPanelColumnWidth");
     expect(app).not.toContain('RIGHT_PANEL_OPEN_TRANSITION');
     expect(app).not.toContain('isRightPanelMasking');
     expect(app).toMatch(/rightPanelFollowsSidebar\s*\? `width \$\{RIGHT_PANEL_TOGGLE_CLOCK\}, top \$\{RIGHT_PANEL_TOGGLE_CLOCK\}`\s*: 'none',/);
-    expect(app).toContain("transition: isMobile && !isDraggingRightPanel\n              ? 'transform 220ms cubic-bezier(0.4, 0, 0.2, 1)'");
+    expect(app).toContain("transition: isMobile && !isDraggingRightPanel\n              ? 'transform var(--dur-base) var(--ease-snap)'");
     expect(app).not.toContain("transition: isDraggingRightPanel ? 'none' : 'width 220ms");
   });
 
@@ -375,10 +352,9 @@ describe('light theme border tokens', () => {
       readFile(graphViewPath, 'utf8'),
     ]);
 
-    expect(findReplace).toContain("const border = 'var(--divider-subtle, #E6E2DA)'");
-    expect(historyPanel).toContain("const border = 'var(--divider-subtle, #E6E2DA)'");
-    // Guards inline-style border hex. Tailwind border-[#…] classes are intentionally not caught:
-    // ThemeInjector remaps those, so they are the sanctioned form. var() fallbacks may carry a hex.
+    expect(findReplace).toContain("const border = 'var(--divider-subtle)'");
+    expect(historyPanel).toContain("const border = 'var(--divider-subtle)'");
+    // Guards inline-style border hex; lint covers class names. var() fallbacks may carry a hex.
     // The value side is unanchored from the quote so `isDark ? '#A' : '#B'` is caught;
     // a hex reached via an intermediate const needs data flow, not a regex.
     const HEX_BORDER = /border(?:[A-Z]\w+|-\w+)*\s*[:=][^\n;},]*#[0-9a-fA-F]{3,8}/;
@@ -413,7 +389,6 @@ describe('light theme border tokens', () => {
       readFile(tocPanelPath, 'utf8'),
     ]);
 
-    expect(themeInjector).toContain('box-shadow: 0 4px 12px 0 color-mix(in srgb, var(--control-shadow-ink) 28%, transparent)');
     expect(themeInjector).not.toContain('box-shadow: 4px 4px 0 0 var(--border-strong)');
     for (const source of [app, sidebar, tocPanel]) {
       expect(source).not.toContain('shadow-[4px_4px_0px_0px');

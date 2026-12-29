@@ -14,7 +14,7 @@ export default function ImportSection({ jsonInputRef, onImportJsonInput }: Impor
     <SettingSection title="Import" description="Restore data from backups or other apps.">
       <SettingItem label="Import JSON" description="Restore a complete Noa backup.">
         <SettingsButton onClick={() => jsonInputRef.current?.click()}>
-          <Upload size={14} />
+          <Upload />
           <span>Import JSON</span>
         </SettingsButton>
         <input
@@ -25,7 +25,7 @@ export default function ImportSection({ jsonInputRef, onImportJsonInput }: Impor
           onChange={onImportJsonInput}
         />
       </SettingItem>
-      <p className="text-xs text-[var(--settings-text-muted)]">
+      <p className="text-xs text-ink-solid-muted">
         To migrate an Obsidian vault or restore a Vault ZIP, use Import Vault Folder in the Workspace tab.
       </p>
     </SettingSection>

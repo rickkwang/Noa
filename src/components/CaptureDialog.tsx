@@ -29,13 +29,13 @@ interface CaptureDialogProps {
 const BLUR_CELL_PX = 16;
 // Drags smaller than this (as a fraction of the image) are treated as stray clicks.
 const MIN_RECT = 0.006;
-const MUTED = 'text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_55%,transparent)]';
-const SECTION_LABEL = `mb-2 px-1 text-xs font-medium ${MUTED}`;
-const CARD = 'rounded-xl bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_4%,transparent)] py-1';
-const ROW_LABEL = 'text-[13px] leading-5 text-[var(--text-primary,#2D2D2B)]';
-const ICON_BUTTON = 'flex size-7 shrink-0 items-center justify-center rounded-md text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_60%,transparent)] hover:text-[var(--text-primary,#2D2D2B)] hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_6%,transparent)] transition-colors disabled:opacity-35 disabled:hover:bg-transparent';
-const GHOST_BUTTON = 'flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_70%,transparent)] hover:text-[var(--text-primary,#2D2D2B)] hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_6%,transparent)] transition-colors disabled:opacity-50';
-const OUTLINE_BUTTON = 'flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-strong,rgba(11,11,11,0.20))] bg-[var(--bg-primary,#FCFCFB)] px-3 text-[13px] text-[var(--text-primary,#2D2D2B)] hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_5%,var(--bg-primary,#FCFCFB))] transition-colors disabled:opacity-50';
+const MUTED = 'text-ink-muted';
+const SECTION_LABEL = `mb-item px-bond text-xs font-medium ${MUTED}`;
+const CARD = 'rounded-panel bg-wash py-bond';
+const ROW_LABEL = 'text-body text-ink';
+const ICON_BUTTON = 'noa-icon-button text-ink-muted hover:text-ink hover:bg-wash transition-colors disabled:opacity-40 disabled:hover:bg-transparent';
+const GHOST_BUTTON = 'flex h-8 items-center gap-bond rounded-lg px-group text-body text-ink-muted hover:text-ink hover:bg-wash transition-colors disabled:opacity-40';
+const OUTLINE_BUTTON = 'flex h-8 items-center gap-bond rounded-lg border border-divider-strong bg-page px-group text-body text-ink hover:bg-wash transition-colors disabled:opacity-40';
 
 // Preview zoom, relative to fitting the whole screenshot in the preview (1 = fit). Export is unaffected.
 const ZOOM_LEVELS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
@@ -338,7 +338,7 @@ export default function CaptureDialog({ shot, onRetake, onCopy, onSave, onRender
   return (
     // Same scrim as SettingsModal. A drag released over the scrim clicks it, so the press must start there too.
     <div
-      className="fixed inset-0 z-[80] flex items-center justify-center backdrop-blur-[4px] bg-[rgba(0,0,0,0.4)] px-4"
+      className="fixed inset-0 z-dialog flex items-center justify-center backdrop-blur-[4px] bg-scrim px-surface"
       onMouseDown={(e) => { pressStartedOnBackdropRef.current = e.target === e.currentTarget; }}
       onClick={(e) => {
         if (pressStartedOnBackdropRef.current && e.target === e.currentTarget) onClose();
@@ -351,22 +351,22 @@ export default function CaptureDialog({ shot, onRetake, onCopy, onSave, onRender
         aria-label="Capture window"
         tabIndex={-1}
         onKeyDown={handleKeyDown}
-        className="outline-none flex w-full max-w-[1120px] flex-col bg-[var(--surface-page,#F9F9F7)] noa-floating-panel slide-down rounded-dialog overflow-hidden font-ui"
+        className="outline-none flex w-full max-w-[1120px] flex-col bg-page shadow-dialog slide-down rounded-dialog overflow-hidden font-ui"
       >
-        <header className="flex h-12 shrink-0 items-center gap-2 pl-5 pr-3">
-          <h2 className="text-[14px] font-medium text-[var(--text-primary,#2D2D2B)]">Capture window</h2>
+        <header className="flex h-12 shrink-0 items-center gap-item pl-surface pr-group">
+          <h2 className="text-sm font-medium text-ink">Capture window</h2>
           {exportWidth > 0 && (
             <span className={`text-xs tabular-nums ${MUTED}`}>{exportWidth} × {exportHeight}</span>
           )}
           <div className="flex-1" />
           <button aria-label="Close" title="Close" onClick={onClose} className={ICON_BUTTON}>
-            <X size={15} />
+            <X />
           </button>
         </header>
 
         <div className="flex min-h-0">
-          <div className="relative min-w-0 flex-1 pb-3 pl-3">
-            <div ref={viewportRef} className="h-[64vh] overflow-auto rounded-xl bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_4%,transparent)]">
+          <div className="relative min-w-0 flex-1 pb-group pl-group">
+            <div ref={viewportRef} className="h-[64vh] overflow-auto rounded-panel bg-wash">
               <div className="flex h-max min-h-full w-max min-w-full items-center justify-center" style={{ padding: FIT_PADDING_PX }}>
                 <div className="shrink-0" style={{
                   padding: displayMargin,
@@ -395,7 +395,7 @@ export default function CaptureDialog({ shot, onRetake, onCopy, onSave, onRender
                       {[...rects, ...(draft ? [draft] : [])].map((rect, index) => (
                         <div
                           key={index}
-                          className={`absolute ${rect === draft ? 'border border-dashed border-[var(--accent-color,#CC7D5E)]' : ''}`}
+                          className={`absolute ${rect === draft ? 'border border-dashed border-accent' : ''}`}
                           style={{
                             left: `${rect.x * 100}%`,
                             top: `${rect.y * 100}%`,
@@ -412,44 +412,44 @@ export default function CaptureDialog({ shot, onRetake, onCopy, onSave, onRender
             </div>
 
             {/* Floats over the preview so the image keeps the full height. */}
-            <div className="absolute bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-[var(--divider-subtle)] bg-[color-mix(in_srgb,var(--surface-page,#F9F9F7)_88%,transparent)] p-1 shadow-[0_4px_16px_rgba(11,11,11,0.10)] backdrop-blur-md">
+            <div className="absolute bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-bond rounded-full bg-page/90 p-bond shadow-floating backdrop-blur-md">
               <button aria-label="Zoom out" title="Zoom out" onClick={() => zoomTo(stepZoom(zoom, -1))} disabled={zoom <= MIN_ZOOM} className={`${ICON_BUTTON} rounded-full`}>
-                <ZoomOut size={15} />
+                <ZoomOut />
               </button>
               <button
                 onClick={() => setZoom(1)}
                 disabled={zoom === 1}
                 title="Fit to view"
-                className="h-7 min-w-[52px] rounded-full px-2 text-xs tabular-nums text-[var(--text-primary,#2D2D2B)] transition-colors hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_6%,transparent)] disabled:hover:bg-transparent"
+                className="h-6 min-w-[52px] rounded-full px-item text-xs tabular-nums text-ink transition-colors hover:bg-wash disabled:hover:bg-transparent"
               >
                 {Math.round(zoom * 100)}%
               </button>
               <button aria-label="Zoom in" title="Zoom in" onClick={() => zoomTo(stepZoom(zoom, 1))} disabled={zoom >= MAX_ZOOM} className={`${ICON_BUTTON} rounded-full`}>
-                <ZoomIn size={15} />
+                <ZoomIn />
               </button>
             </div>
           </div>
 
-          <aside className="w-[272px] shrink-0 space-y-5 overflow-y-auto px-4 pb-3">
+          <aside className="w-[272px] shrink-0 space-y-region overflow-y-auto px-surface pb-group">
             <section>
               <h3 className={SECTION_LABEL}>Privacy</h3>
               <div className={CARD}>
-                <div className="flex items-start gap-3 px-3 py-2.5">
+                <div className="flex items-start gap-group px-group py-item">
                   <div className="min-w-0 flex-1">
                     <div className={ROW_LABEL}>Hide names</div>
-                    <div className={`mt-0.5 text-xs leading-[17px] ${MUTED}`}>Every note, folder and tag name except the open note's.</div>
+                    <div className={`mt-bond text-xs leading-5 ${MUTED}`}>Every note, folder and tag name except the open note's.</div>
                   </div>
                   <SettingsToggle checked={hideNames} onChange={setHideNames} label="Hide names" />
                 </div>
-                <div className="flex items-start gap-3 px-3 py-2.5">
+                <div className="flex items-start gap-group px-group py-item">
                   <div className="min-w-0 flex-1">
                     <div className={ROW_LABEL}>Blur an area</div>
-                    <div className={`mt-0.5 text-xs leading-[17px] ${MUTED}`}>
+                    <div className={`mt-bond text-xs leading-5 ${MUTED}`}>
                       {rects.length > 0 ? `${rects.length} area${rects.length === 1 ? '' : 's'} blurred.` : 'Drag on the screenshot.'}
                     </div>
                   </div>
                   <button aria-label="Undo last blur" title="Undo (⌘Z)" onClick={undo} disabled={rects.length === 0} className={ICON_BUTTON}>
-                    <RotateCcw size={15} />
+                    <RotateCcw />
                   </button>
                 </div>
               </div>
@@ -458,7 +458,7 @@ export default function CaptureDialog({ shot, onRetake, onCopy, onSave, onRender
             <section>
               <h3 className={SECTION_LABEL}>Frame</h3>
               <div className={CARD}>
-                <div className="px-3 py-2.5">
+                <div className="px-group py-item">
                   <div className="flex items-baseline justify-between">
                     <label htmlFor="capture-margin" className={ROW_LABEL}>Margin</label>
                     <span className={`text-xs tabular-nums ${MUTED}`}>{margin}px</span>
@@ -471,13 +471,13 @@ export default function CaptureDialog({ shot, onRetake, onCopy, onSave, onRender
                     step={MARGIN_STEP}
                     value={margin}
                     onChange={(e) => setMargin(Number(e.target.value))}
-                    className="noa-range mt-3 mb-1 w-full"
+                    className="noa-range mt-group mb-bond w-full"
                     style={{ '--noa-range-fill': `${(margin / MAX_MARGIN) * 100}%` } as CSSProperties}
                   />
                 </div>
-                <div className="px-3 py-2.5">
+                <div className="px-group py-item">
                   <div className={ROW_LABEL}>Background</div>
-                  <div role="radiogroup" aria-label="Background" className="mt-2.5 mb-0.5 flex justify-between">
+                  <div role="radiogroup" aria-label="Background" className="mt-item mb-bond flex justify-between">
                     {choices.map((choice) => {
                       const label = choice === 'plain' ? 'Plain' : CAPTURE_BACKDROPS.find(spec => spec.id === choice)?.label ?? choice;
                       const swatch = choice === 'plain' ? null : getCaptureBackdropUrl(choice, 'swatch');
@@ -490,10 +490,10 @@ export default function CaptureDialog({ shot, onRetake, onCopy, onSave, onRender
                           aria-label={label}
                           title={label}
                           onClick={() => pickBackdrop(choice)}
-                          className="size-6 rounded-full border border-[var(--divider-subtle)] transition-shadow noa-press"
+                          className="size-6 rounded-full border border-divider transition-shadow noa-press"
                           style={{
                             background: swatch ? `center / cover url(${swatch})` : plainColor,
-                            boxShadow: selected ? '0 0 0 2px var(--bg-primary, #FCFCFB), 0 0 0 3.5px var(--accent-color, #CC7D5E)' : undefined,
+                            boxShadow: selected ? '0 0 0 2px var(--bg-primary), 0 0 0 3.5px var(--accent-color)' : undefined,
                           }}
                         />
                       );
@@ -505,24 +505,23 @@ export default function CaptureDialog({ shot, onRetake, onCopy, onSave, onRender
           </aside>
         </div>
 
-        <footer className="flex h-14 shrink-0 items-center gap-2 px-4">
+        <footer className="flex h-14 shrink-0 items-center gap-item px-surface">
           <button onClick={onRetake} disabled={busy} className={GHOST_BUTTON}>
-            <RefreshCcw size={14} />
+            <RefreshCcw />
             Retake
           </button>
           <div className="flex-1" />
           <button onClick={() => { void finish(onSave); }} disabled={busy} title="Save (⌘S)" className={OUTLINE_BUTTON}>
-            <Download size={14} />
+            <Download />
             Save…
           </button>
-          {/* Token pair, not literals: bg-[#2D2D2B] is not remapped in dark mode and would vanish into the dark surface. */}
           <button
             onClick={() => { void finish(onCopy); }}
             disabled={busy}
             title="Copy (⌘C)"
-            className="flex h-8 items-center gap-1.5 rounded-lg px-3.5 text-[13px] font-medium bg-[var(--text-primary,#2D2D2B)] text-[var(--bg-primary,#FCFCFB)] hover:opacity-90 transition-opacity disabled:opacity-50"
+            className="flex h-8 items-center gap-bond rounded-lg px-group text-body font-medium bg-ink text-page hover:opacity-90 transition-opacity disabled:opacity-40"
           >
-            <Copy size={14} />
+            <Copy />
             Copy
           </button>
         </footer>

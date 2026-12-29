@@ -1,6 +1,7 @@
 import React, { memo, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { STORAGE_KEYS } from '../constants/storageKeys';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 import { useOutsidePointerDown } from '../hooks/useOutsidePointerDown';
 import { useSidebarDrag } from '../hooks/useSidebarDrag';
 import { useSidebarSearch } from '../hooks/useSidebarSearch';
@@ -201,6 +202,7 @@ export default memo(function Sidebar({
   const [isActionsMenuOpen, setIsActionsMenuOpen] = useState(false);
   const actionsMenuRef = useRef<HTMLDivElement>(null);
   useOutsidePointerDown(isActionsMenuOpen, (target) => actionsMenuRef.current?.parentElement?.contains(target), () => setIsActionsMenuOpen(false));
+  useEscapeKey(isActionsMenuOpen, () => setIsActionsMenuOpen(false));
 
 
   // Sorted once per notes/sort-order change, not per render.
@@ -348,20 +350,20 @@ export default memo(function Sidebar({
         {templateMenuFolderId === node.folder.id && (
           <div
             data-template-menu
-            className="absolute right-0 top-7 z-50 min-w-[168px] rounded-panel bg-[var(--surface-page,#F9F9F7)] noa-floating-panel p-1 flex flex-col"
+            className="absolute right-0 top-7 z-menu min-w-[168px] rounded-panel bg-sheet shadow-floating p-bond flex flex-col"
           >
             {builtinTemplates.map(t => {
               const TemplateIcon = templateMenuIcons[t.id] ?? FileText;
               return (
                 <button
                   key={t.id}
-                  className="noa-sidebar-hover-surface flex h-7 shrink-0 items-center gap-2.5 w-full rounded-md px-2 text-left text-body font-ui text-[var(--text-primary,#2D2D2B)] transition-colors"
+                  className="noa-menu-row noa-sidebar-hover-surface font-ui text-ink transition-colors"
                   onClick={() => {
                     onCreateNote(node.folder.id, applyTemplate(t, 'New Note'));
                     setTemplateMenuFolderId(null);
                   }}
                 >
-                  <TemplateIcon size={16} className="shrink-0 text-[var(--sidebar-text-muted,#898781)]" />
+                  <TemplateIcon className="shrink-0 text-ink-solid-muted" />
                   <span className="truncate">{t.name}</span>
                 </button>
               );
@@ -398,7 +400,7 @@ export default memo(function Sidebar({
               {node.children.map((child) => renderFolderNode(child, depth + 1, activeId, nextPath))}
               {renderNoteRows(childNotes, depth + 1)}
               {/* 22px aligns with FileNode's icon column: 2 (child padding) + 16 (chevron) + 4 (gap). */}
-              {!hasChildren && <div className="text-[var(--sidebar-text-muted,#898781)] py-1 font-ui" style={{ paddingLeft: '22px' }}>Empty</div>}
+              {!hasChildren && <div className="text-ink-solid-muted py-bond font-ui" style={{ paddingLeft: 'var(--spacing-hang)' }}>Empty</div>}
             </>
           )}
         </FileNode>
@@ -419,8 +421,10 @@ export default memo(function Sidebar({
       document.removeEventListener('scroll', close, true);
     };
   }, [blankMenu]);
+  useEscapeKey(!!blankMenu, () => setBlankMenu(null));
 
   useOutsidePointerDown(!!templateMenuFolderId, (target) => target.closest('[data-template-menu], [data-template-btn]'), () => setTemplateMenuFolderId(null));
+  useEscapeKey(!!templateMenuFolderId, () => setTemplateMenuFolderId(null));
 
   const [isDragOver, setIsDragOver] = useState(false);
 
@@ -493,20 +497,20 @@ export default memo(function Sidebar({
       onDrop={handleDrop}
     >
       {isDragOver && (
-        <div className="absolute inset-0 bg-[color-mix(in_srgb,var(--accent-color,#CC7D5E)_10%,transparent)] border-2 border-dashed border-[var(--accent-color,#CC7D5E)] z-50 flex items-center justify-center pointer-events-none">
-          <div className="noa-floating-panel bg-[var(--surface-page,#F9F9F7)] px-4 py-2 border border-[var(--accent-color,#CC7D5E)] font-ui text-[var(--accent-color,#CC7D5E)] flex items-center">
-            <Plus size={16} className="mr-2" />
+        <div className="absolute inset-0 bg-accent-wash border-2 border-dashed border-accent z-menu flex items-center justify-center pointer-events-none">
+          <div className="shadow-floating bg-page px-surface py-item border border-accent font-ui text-accent flex items-center">
+            <Plus className="mr-item" />
             Drop files to import
           </div>
         </div>
       )}
       {search && (
-        // 26px tall, 6px corners, 10px side margins, the icon centred in a 28px slot and 13px text starting 32px in; a
+        // 26px tall, 6px corners, 8px side margins, the icon centred in a 28px slot; a
         // hairline ring plus a 1px drop, hover deepens the well. Results filter the tree below as you type. No clear
         // button: Escape clears, and so does the results header's ×.
-        <div className="noa-sidebar-search mx-2 mb-[9px] mt-[3px] flex h-[26px] shrink-0 cursor-text items-center gap-0.5 rounded-[6px]" onClick={() => search.inputRef.current?.focus()}>
-          <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center text-[var(--sidebar-text-muted,#898781)]">
-            <Search size={16} />
+        <div className="noa-sidebar-search mx-item mb-item mt-bond flex h-7 shrink-0 cursor-text items-center gap-bond rounded-md" onClick={() => search.inputRef.current?.focus()}>
+          <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center text-ink-solid-muted">
+            <Search />
           </span>
           <input
             ref={search.inputRef}
@@ -530,61 +534,60 @@ export default memo(function Sidebar({
         </div>
       )}
       {/* Vertical rhythm by centre line: titlebar 22px, this row 60px, first tree row ~98px — two equal 38px steps. */}
-      <div className="noa-sidebar-toolbar-mask h-8 flex items-center pl-[10px] pr-2 gap-0.5 shrink-0 z-10 overflow-visible">
+      <div className="noa-sidebar-toolbar-mask h-8 flex items-center px-item gap-bond shrink-0 z-sticky overflow-visible">
         {/* The toolbar doubles as the workspace heading; low-frequency view actions live behind ⋯. */}
-        <span className="min-w-0 flex-1 truncate pl-[5px] text-micro uppercase tracking-widest text-[var(--sidebar-text-muted,#898781)] font-ui">
+        <span className="min-w-0 flex-1 truncate pl-item text-micro uppercase tracking-widest text-ink-solid-muted font-ui">
           {blankCreateTarget === VAULT_ROOT_FOLDER_ID ? 'Markdown folder' : 'Notes'}
         </span>
         <button
           onClick={() => onCreateNote(blankCreateTarget)}
-          className="flex size-6 items-center justify-center rounded-md noa-sidebar-hover-surface text-[var(--sidebar-text-muted,#898781)] hover:text-[var(--text-primary,#2D2D2B)] transition-colors noa-press"
+          className="noa-icon-button noa-sidebar-hover-surface text-ink-solid-muted hover:text-ink transition-colors noa-press"
           title="New note  ⌘N"
           aria-label="New note"
         >
-          <SquarePen size={16} />
+          <SquarePen />
         </button>
         <button
           onClick={() => createFolder(blankCreateTarget === VAULT_ROOT_FOLDER_ID ? VAULT_ROOT_FOLDER_ID : undefined)}
-          className="flex size-6 items-center justify-center rounded-md noa-sidebar-hover-surface text-[var(--sidebar-text-muted,#898781)] hover:text-[var(--text-primary,#2D2D2B)] transition-colors noa-press"
+          className="noa-icon-button noa-sidebar-hover-surface text-ink-solid-muted hover:text-ink transition-colors noa-press"
           title="New folder"
           aria-label="New folder"
         >
-          <FolderPlus size={16} />
+          <FolderPlus />
         </button>
         <div className="relative">
           <button
             onClick={() => setIsActionsMenuOpen((open) => !open)}
-            className={`flex size-6 items-center justify-center rounded-md noa-sidebar-hover-surface text-[var(--sidebar-text-muted,#898781)] hover:text-[var(--text-primary,#2D2D2B)] transition-colors noa-press ${isActionsMenuOpen ? 'noa-sidebar-active-surface' : ''}`}
+            className={`noa-icon-button noa-sidebar-hover-surface text-ink-solid-muted hover:text-ink transition-colors noa-press ${isActionsMenuOpen ? 'noa-sidebar-active-surface' : ''}`}
             title="More"
             aria-label="More sidebar actions"
             aria-haspopup="menu"
             aria-expanded={isActionsMenuOpen}
           >
-            <MoreHorizontal size={16} />
+            <MoreHorizontal />
           </button>
           {isActionsMenuOpen && (
             <div
               ref={actionsMenuRef}
               role="menu"
               aria-label="Sidebar actions"
-              className="absolute right-0 top-full z-50 mt-1 w-52 !rounded-[10px] bg-[var(--surface-page,#F9F9F7)] p-1 font-ui noa-floating-panel rounded-panel"
-              onKeyDown={(e) => { if (e.key === 'Escape') setIsActionsMenuOpen(false); }}
+              className="absolute right-0 top-full z-menu mt-bond w-52 rounded-panel bg-sheet p-bond font-ui shadow-floating"
             >
               {dailyNotesEnabled && (
                 <button
                   role="menuitem"
-                  className="noa-sidebar-hover-surface flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-body text-[var(--text-primary,#2D2D2B)]"
+                  className="noa-menu-row noa-sidebar-hover-surface text-ink"
                   onClick={() => { setIsActionsMenuOpen(false); onOpenDailyNote?.(); }}
                   aria-label="Open today's daily note"
                 >
-                  <Calendar size={16} className="shrink-0 text-[var(--sidebar-text-muted,#898781)]" />
+                  <Calendar className="shrink-0 text-ink-solid-muted" />
                   <span className="flex-1">Today's note</span>
-                  <span className="text-xs text-[var(--sidebar-text-muted,#898781)]">⌘⇧K</span>
+                  <span className="text-xs text-ink-solid-muted">⌘⇧K</span>
                 </button>
               )}
               <button
                 role="menuitem"
-                className="noa-sidebar-hover-surface flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-body text-[var(--text-primary,#2D2D2B)] disabled:pointer-events-none disabled:opacity-40"
+                className="noa-menu-row noa-sidebar-hover-surface text-ink disabled:pointer-events-none disabled:opacity-40"
                 disabled={notes.length === 0}
                 onClick={() => {
                   setIsActionsMenuOpen(false);
@@ -592,12 +595,12 @@ export default memo(function Sidebar({
                   onSelectNote(notes[Math.floor(Math.random() * notes.length)].id);
                 }}
               >
-                <Dices size={16} className="shrink-0 text-[var(--sidebar-text-muted,#898781)]" />
+                <Dices className="shrink-0 text-ink-solid-muted" />
                 Random note
               </button>
               <button
                 role="menuitem"
-                className="noa-sidebar-hover-surface flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-body text-[var(--text-primary,#2D2D2B)]"
+                className="noa-menu-row noa-sidebar-hover-surface text-ink"
                 onClick={() => {
                   setIsActionsMenuOpen(false);
                   if (foldersExpandedByDefault) setRevealActiveBranch(false);
@@ -606,22 +609,22 @@ export default memo(function Sidebar({
                 }}
               >
                 {foldersExpandedByDefault
-                  ? <ChevronsDownUp size={16} className="shrink-0 text-[var(--sidebar-text-muted,#898781)]" />
-                  : <ChevronsUpDown size={16} className="shrink-0 text-[var(--sidebar-text-muted,#898781)]" />}
+                  ? <ChevronsDownUp className="shrink-0 text-ink-solid-muted" />
+                  : <ChevronsUpDown className="shrink-0 text-ink-solid-muted" />}
                 {foldersExpandedByDefault ? 'Collapse all folders' : 'Expand all folders'}
               </button>
-              <div className="mx-2.5 my-1 h-px bg-[var(--divider-subtle)]" />
-              <div className="px-2.5 pb-1 pt-1 text-xs text-[var(--sidebar-text-muted,#898781)]">Sort by</div>
+              <div className="mx-item my-bond h-px bg-divider" />
+              <div className="px-item pb-bond pt-bond text-xs text-ink-solid-muted">Sort by</div>
               {NOTE_SORT_OPTIONS.map((option) => (
                 <button
                   key={option.value}
                   role="menuitemradio"
                   aria-checked={option.value === noteSortOrder}
-                  className="noa-sidebar-hover-surface flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-body text-[var(--text-primary,#2D2D2B)]"
+                  className="noa-menu-row noa-sidebar-hover-surface text-ink"
                   onClick={() => { setNoteSortOrder(option.value); setIsActionsMenuOpen(false); }}
                 >
-                  <span className="flex w-3.5 shrink-0 justify-center">
-                    {option.value === noteSortOrder && <Check size={16} />}
+                  <span className="flex w-4 shrink-0 justify-center">
+                    {option.value === noteSortOrder && <Check />}
                   </span>
                   {option.label}
                 </button>
@@ -632,8 +635,8 @@ export default memo(function Sidebar({
       </div>
 
       {pendingDelete && (
-        <div className="noa-confirm-reveal bg-[color-mix(in_srgb,var(--accent-color,#CC7D5E)_10%,transparent)] px-3 py-2.5 flex flex-col gap-2 font-ui shrink-0 z-10">
-          <p className="text-xs leading-relaxed text-[var(--text-primary,#2D2D2B)]">
+        <div className="noa-confirm-reveal bg-accent-wash p-group flex flex-col gap-item font-ui shrink-0 z-sticky">
+          <p className="text-xs leading-5 text-ink">
             Delete "<span data-capture-redact>{pendingDelete.name}</span>"?{' '}
             {pendingDelete.type === 'folder'
               ? (() => {
@@ -655,7 +658,7 @@ export default memo(function Sidebar({
                         <span>{targetIsVault
                           ? `This folder and its subfolders contain ${count} note${count !== 1 ? 's' : ''}. Those notes will be moved to .trash in the connected folder; attachments and other files are kept.`
                           : `This folder and its subfolders contain ${count} note${count !== 1 ? 's' : ''}. All notes will be permanently deleted.`}</span>
-                        <ul className="mt-1 list-disc list-inside">
+                        <ul className="mt-bond list-disc list-inside">
                           {preview.map((n) => (
                             <li key={n.id} className="truncate" data-capture-redact>{n.title}</li>
                           ))}
@@ -676,20 +679,20 @@ export default memo(function Sidebar({
                   return 'You can undo this right after deleting.';
                 })()}
           </p>
-          <div className="flex gap-2">
+          <div className="flex gap-item">
             <button
               onClick={() => {
                 if (pendingDelete.type === 'note') onDeleteNote(pendingDelete.id);
                 else onDeleteFolder(pendingDelete.id);
                 setPendingDelete(null);
               }}
-              className="h-6 rounded-md px-3 text-xs min-w-16 text-center bg-[#D45555] text-white border border-transparent shadow-[0_1px_2px_rgba(45,45,43,0.12)] transition-opacity hover:opacity-90 noa-press"
+              className="h-6 rounded-md px-group text-xs min-w-16 text-center bg-danger-fill text-white border border-transparent shadow-raised transition-opacity hover:opacity-90 noa-press"
             >
               Delete
             </button>
             <button
               onClick={() => setPendingDelete(null)}
-              className="noa-confirm-btn noa-sidebar-hover-surface h-6 rounded-md px-3 text-xs min-w-16 text-center bg-[var(--surface-page,#F9F9F7)] border border-[var(--divider-subtle)] transition-colors noa-press"
+              className="noa-confirm-btn noa-sidebar-hover-surface h-6 rounded-md px-group text-xs min-w-16 text-center bg-page border border-divider transition-colors noa-press"
             >
               Cancel
             </button>
@@ -699,29 +702,29 @@ export default memo(function Sidebar({
 
       {/* Bulk selection action bar */}
       {selectedNoteIds.size > 0 && (
-        <div className="bg-[color-mix(in_srgb,var(--accent-color,#CC7D5E)_10%,transparent)] px-3 py-1.5 flex items-center justify-between shrink-0 font-ui">
-          <span className="text-xs text-[var(--sidebar-text,#52514E)]">{selectedNoteIds.size} selected</span>
-          <div className="flex items-center gap-1.5">
+        <div className="bg-accent-wash px-group py-item flex items-center justify-between shrink-0 font-ui">
+          <span className="text-xs text-ink-solid">{selectedNoteIds.size} selected</span>
+          <div className="flex items-center gap-bond">
             {!pendingBulkDelete ? (
               <>
                 <button
                   onClick={() => setPendingBulkDelete(true)}
-                  className="noa-confirm-btn px-2 py-0.5 text-xs min-w-16 text-center bg-[#D45555] text-white border border-[var(--divider-subtle)] hover:opacity-90 noa-press"
+                  className="noa-confirm-btn h-6 px-item text-xs min-w-16 text-center bg-danger-fill text-white border border-divider hover:opacity-90 noa-press"
                 >
                   Delete
                 </button>
                 <button
                   onClick={() => setSelectedNoteIds(new Set())}
-                  className="noa-confirm-btn noa-sidebar-hover-surface px-2 py-0.5 text-xs min-w-16 text-center bg-[var(--surface-page,#F9F9F7)] border border-[var(--divider-subtle)] noa-press"
+                  className="noa-confirm-btn noa-sidebar-hover-surface h-6 px-item text-xs min-w-16 text-center bg-page border border-divider noa-press"
                 >
                   Cancel
                 </button>
               </>
             ) : (
               <>
-                <span className="text-xs text-[#C24444]">Delete {selectedNoteIds.size} note{selectedNoteIds.size !== 1 ? 's' : ''}?</span>
+                <span className="text-xs text-danger">Delete {selectedNoteIds.size} note{selectedNoteIds.size !== 1 ? 's' : ''}?</span>
                 {notes.some((n) => selectedNoteIds.has(n.id) && n.origin === 'vault') && (
-                  <span className="text-xs text-[#C24444]">Connected-folder notes will be moved to .trash on disk. Restore them using your file manager.</span>
+                  <span className="text-xs text-danger">Connected-folder notes will be moved to .trash on disk. Restore them using your file manager.</span>
                 )}
                 <button
                   onClick={() => {
@@ -730,13 +733,13 @@ export default memo(function Sidebar({
                     setSelectedNoteIds(new Set());
                     setPendingBulkDelete(false);
                   }}
-                  className="noa-confirm-btn px-2 py-0.5 text-xs min-w-16 text-center bg-[#D45555] text-white border border-[var(--divider-subtle)] hover:opacity-90 noa-press"
+                  className="noa-confirm-btn h-6 px-item text-xs min-w-16 text-center bg-danger-fill text-white border border-divider hover:opacity-90 noa-press"
                 >
                   Confirm
                 </button>
                 <button
                   onClick={() => setPendingBulkDelete(false)}
-                  className="noa-confirm-btn noa-sidebar-hover-surface px-2 py-0.5 text-xs min-w-16 text-center bg-[var(--surface-page,#F9F9F7)] border border-[var(--divider-subtle)] noa-press"
+                  className="noa-confirm-btn noa-sidebar-hover-surface h-6 px-item text-xs min-w-16 text-center bg-page border border-divider noa-press"
                 >
                   Cancel
                 </button>
@@ -751,20 +754,19 @@ export default memo(function Sidebar({
           ref={blankMenuRef}
           role="menu"
           aria-label="Sidebar actions"
-          className="fixed z-[90] w-44 !rounded-[10px] bg-[var(--surface-page,#F9F9F7)] p-1 font-ui noa-floating-panel rounded-panel"
+          className="fixed z-popup w-44 rounded-panel bg-sheet p-bond font-ui shadow-floating"
           style={{ left: blankMenu.x, top: blankMenu.y }}
-          onKeyDown={(e) => { if (e.key === 'Escape') setBlankMenu(null); }}
         >
           <button
             role="menuitem"
-            className="noa-sidebar-hover-surface flex h-8 w-full items-center rounded-lg px-2.5 text-left text-body text-[var(--text-primary,#2D2D2B)]"
+            className="noa-menu-row noa-sidebar-hover-surface text-ink"
             onClick={() => { setBlankMenu(null); onCreateNote(blankCreateTarget); }}
           >
             New note
           </button>
           <button
             role="menuitem"
-            className="noa-sidebar-hover-surface flex h-8 w-full items-center rounded-lg px-2.5 text-left text-body text-[var(--text-primary,#2D2D2B)]"
+            className="noa-menu-row noa-sidebar-hover-surface text-ink"
             onClick={() => { setBlankMenu(null); createFolder(blankCreateTarget === VAULT_ROOT_FOLDER_ID ? VAULT_ROOT_FOLDER_ID : undefined); }}
           >
             New folder
@@ -786,14 +788,15 @@ export default memo(function Sidebar({
           });
         }}
       >
-        <div className="pt-1 pb-2">
+        <div className="pt-bond pb-item">
           {searchQuery ? (
               <SearchResults query={searchQuery} results={searchResults} activeNoteId={activeNoteId} onSelect={onSelectNote} onClear={onClearSearch} />
             ) : (
               <>
               <div
                 data-testid="sidebar-file-tree"
-                className="pt-0.5 outline-none"
+                // Keeps the focusable tree from collapsing to nothing when there are no notes.
+                className="min-h-bond outline-none"
                 role="tree"
                 aria-label="Notes"
                 tabIndex={treeHasFocus ? -1 : 0}
@@ -824,8 +827,8 @@ export default memo(function Sidebar({
                   <>
                     {/* Only labelled when Noa rows sit above it; otherwise the toolbar heading already names the vault. */}
                     {(noaFolderTree.length > 0 || rootNoaNotes.length > 0) && (
-                    <div className="mx-2 pl-2 pr-2 pb-3 pt-3">
-                      <span className="text-micro uppercase tracking-widest text-[var(--sidebar-text-muted,#898781)] font-ui">Markdown folder</span>
+                    <div className="mx-item px-item py-group">
+                      <span className="text-micro uppercase tracking-widest text-ink-solid-muted font-ui">Markdown folder</span>
                     </div>
                     )}
                     <div

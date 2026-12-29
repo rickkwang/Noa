@@ -8,6 +8,7 @@ import { livePreviewRefresh, mathBlocks, parsedFurther, type LivePreviewContext 
 import { appendInline, editWidgetOnMouseDown, inlineOffsetAtCoords } from './livePreviewWidgets';
 import { MermaidBlock } from './MermaidBlock';
 import { INLINE_MATH, texTokens, type TexTokenType } from './texHighlight';
+import { ICON_SIZE } from '@/src/lib/iconSize';
 
 // Block widgets (tables, `$$` math, Mermaid) replace whole lines, which CodeMirror only accepts from a
 // state field, not a view plugin. They show source again whenever the cursor is inside them.
@@ -322,8 +323,8 @@ function reselect(view: EditorView, tableStart: number, kind: 'row' | 'column', 
 }
 
 // Same look as the sidebar's context menu (FileNode.tsx).
-const MENU_CLASS = 'fixed z-[90] w-56 max-h-[calc(100vh-16px)] overflow-y-auto rounded-panel bg-[var(--surface-page,#F9F9F7)] p-1 font-ui noa-floating-panel';
-const MENU_ITEM_CLASS = 'noa-sidebar-hover-surface flex h-8 w-full items-center rounded-lg px-2.5 text-left text-body text-[var(--text-primary,#2D2D2B)]';
+const MENU_CLASS = 'fixed z-popup w-56 max-h-[calc(100vh-16px)] overflow-y-auto rounded-panel bg-sheet p-bond font-ui shadow-floating';
+const MENU_ITEM_CLASS = 'noa-sidebar-hover-surface noa-menu-row text-ink';
 let tableMenu: HTMLElement | null = null;
 const closeTableMenu = () => {
   tableMenu?.remove();
@@ -396,7 +397,7 @@ function openTableMenu(anchor: HTMLElement, items: TableMenuItem[]) {
   for (const item of items) {
     if (item === false) continue;
     if (item === null) {
-      if (menu.lastElementChild?.tagName === 'BUTTON') menu.insertAdjacentHTML('beforeend', '<div class="mx-1 my-1 h-[0.5px] bg-[var(--divider-subtle)]"></div>');
+      if (menu.lastElementChild?.tagName === 'BUTTON') menu.insertAdjacentHTML('beforeend', '<div class="mx-item my-bond h-[0.5px] bg-divider"></div>');
       continue;
     }
     const [label, run] = item;
@@ -421,7 +422,7 @@ function openTableMenu(anchor: HTMLElement, items: TableMenuItem[]) {
   menu.style.top = `${Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - menu.offsetHeight - 8))}px`;
 }
 
-const svgIcon = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+const svgIcon = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="${ICON_SIZE.glyph}" height="${ICON_SIZE.glyph}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 const dots = (points: [number, number][]) => points.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1"/>`).join('');
 // Lucide plus, grip-vertical and grip-horizontal, as Obsidian uses.
 const PLUS_ICON = svgIcon('<path d="M5 12h14"/><path d="M12 5v14"/>');
@@ -639,7 +640,7 @@ class MathBlockWidget extends WidgetType {
   toDOM(view: EditorView) {
     const el = document.createElement('div');
     el.className = 'cm-lp-block cm-lp-math-block';
-    el.innerHTML = katex.renderToString(this.tex, { displayMode: true, throwOnError: false, errorColor: '#CC7D5E' });
+    el.innerHTML = katex.renderToString(this.tex, { displayMode: true, throwOnError: false, errorColor: 'var(--accent-color)' });
     editWidgetOnMouseDown(el, view, () => this.contentOffset);
     return el;
   }

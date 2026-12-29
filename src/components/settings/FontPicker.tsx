@@ -3,6 +3,7 @@ import { STORAGE_KEYS } from '../../constants/storageKeys';
 import { useOutsidePointerDown } from '../../hooks/useOutsidePointerDown';
 import { SYSTEM_DEFAULT_FONT, isSafeFontFamilyName, resolveFontFamily } from '../../lib/fontFamily';
 import { SettingsCheck as Check, SettingsChevronDown as ChevronDown, SettingsSearch as Search } from '@/src/lib/icons';
+import { ICON_SIZE } from '@/src/lib/iconSize';
 
 const SYSTEM_DEFAULT_LABEL = 'System Default';
 
@@ -207,16 +208,16 @@ export default function FontPicker({ value, onChange }: FontPickerProps) {
         aria-controls={open ? listboxId : undefined}
         onClick={() => (open ? closePicker(false) : openPicker())}
         onKeyDown={onTriggerKeyDown}
-        className={`flex h-8 min-w-[10rem] items-center max-w-full rounded-lg pl-3 pr-9 text-sm text-left outline-none relative hover:bg-[var(--settings-fill-active)] ${open ? 'bg-[var(--settings-fill-active)]' : 'bg-[var(--settings-field-bg)]'}`}
+        className={`flex h-8 min-w-[10rem] items-center max-w-full rounded-lg pl-group pr-section text-sm text-left outline-none relative hover:bg-wash-strong ${open ? 'bg-wash-strong' : 'bg-wash'}`}
       >
         <span className="min-w-0 truncate">{currentLabel}</span>
-        <ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--settings-text-secondary)]" />
+        <ChevronDown size={ICON_SIZE.glyph} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-solid" />
       </button>
 
       {open && (
-        <div className="absolute left-0 top-full mt-1 w-64 z-50 bg-[var(--surface-page,#F9F9F7)] rounded-panel noa-floating-panel overflow-hidden">
-          <div className="flex items-center gap-2 px-3 py-2 border-b border-[var(--divider-subtle)]">
-            <Search size={13} className="shrink-0 text-[var(--text-secondary)]" />
+        <div className="absolute left-0 top-full mt-bond w-64 z-menu bg-sheet rounded-panel shadow-floating overflow-hidden">
+          <div className="flex items-center gap-item px-group py-item border-b border-divider">
+            <Search className="shrink-0 text-ink-muted" />
             <input
               ref={inputRef}
               type="text"
@@ -230,7 +231,7 @@ export default function FontPicker({ value, onChange }: FontPickerProps) {
               aria-expanded
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={onSearchKeyDown}
-              className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[var(--text-secondary)]"
+              className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-ink-muted"
             />
           </div>
 
@@ -240,7 +241,7 @@ export default function FontPicker({ value, onChange }: FontPickerProps) {
             role="listbox"
             aria-label="Fonts"
             // both-edges mirrors the scrollbar gutter so row highlights sit on equal whitespace each side.
-            className="max-h-64 overflow-y-auto [scrollbar-gutter:stable_both-edges] py-1"
+            className="max-h-64 overflow-y-auto [scrollbar-gutter:stable_both-edges] py-bond"
           >
             {filtered.map((option, index) => {
               const isSelected = option.value === value;
@@ -256,18 +257,18 @@ export default function FontPicker({ value, onChange }: FontPickerProps) {
                     // Select on click, not pointerdown, which would race the outside-click listener.
                     onMouseEnter={() => setActiveIndex(index)}
                     onClick={() => select(option.value)}
-                    className={`w-full flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors ${isActive ? 'noa-ink-selected' : ''}`}
+                    className={`w-full flex items-center gap-item rounded-md px-item py-bond text-left text-sm transition-colors ${isActive ? 'noa-ink-selected' : ''}`}
                     style={{ fontFamily: resolveFontFamily(option.value) }}
                   >
                     <span className="min-w-0 flex-1 truncate">{option.label}</span>
-                    {isSelected && <Check size={13} className="shrink-0 text-[var(--accent-color,#CC7D5E)]" />}
+                    {isSelected && <Check className="shrink-0 text-accent" />}
                   </button>
                 </li>
               );
             })}
 
             {filtered.length === 0 && (
-              <li role="presentation" className="px-2 py-2 text-xs text-[var(--settings-text-muted)]">
+              <li role="presentation" className="px-item py-item text-xs text-ink-solid-muted">
                 {loading ? 'Reading installed fonts…' : 'No matching fonts.'}
               </li>
             )}
@@ -275,7 +276,7 @@ export default function FontPicker({ value, onChange }: FontPickerProps) {
 
           {/* A stored list is already usable, so only a first-ever read shows progress. */}
           {(error || (loading && systemFonts.length === 0)) && filtered.length > 0 && (
-            <div className="px-3 py-1.5 border-t border-[var(--divider-subtle)] text-caption text-[var(--settings-text-muted)]">
+            <div className="px-group py-item border-t border-divider text-caption text-ink-solid-muted">
               {error ?? 'Reading installed fonts…'}
             </div>
           )}

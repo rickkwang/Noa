@@ -1,12 +1,11 @@
 import { EditorView } from '@codemirror/view';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { THEME_SURFACES } from '../../lib/themePalette';
 import { ChevronDown, ChevronUp, X } from '@/src/lib/icons';
+import { ICON_SIZE } from '@/src/lib/iconSize';
 
 interface FindReplacePanelProps {
   editorViewRef: React.RefObject<EditorView | null>;
   content: string;
-  isDark: boolean;
   onClose: () => void;
 }
 
@@ -34,7 +33,7 @@ function findAllMatches(doc: string, query: string, caseSensitive: boolean, useR
   }
 }
 
-export function FindReplacePanel({ editorViewRef, content, isDark, onClose }: FindReplacePanelProps) {
+export function FindReplacePanel({ editorViewRef, content, onClose }: FindReplacePanelProps) {
   const [findText, setFindText] = useState('');
   const [replaceText, setReplaceText] = useState('');
   const [caseSensitive, setCaseSensitive] = useState(false);
@@ -160,12 +159,12 @@ export function FindReplacePanel({ editorViewRef, content, isDark, onClose }: Fi
     }
   }, [goNext, goPrev, onClose]);
 
-  const bg = isDark ? THEME_SURFACES.dark.secondary : THEME_SURFACES.light.primary;
-  const border = 'var(--divider-subtle, #E6E2DA)';
-  const text = isDark ? '#F9F9F7' : '#2D2D2B';
-  const inputBg = isDark ? '#302F2C' : '#FBF8F4';
-  const mutedText = isDark ? 'rgba(249,249,247,0.45)' : 'rgba(45,45,43,0.55)';
-  const accent = '#CC7D5E';
+  const bg = 'var(--bg-secondary)';
+  const border = 'var(--divider-subtle)';
+  const text = 'var(--text-primary)';
+  const inputBg = 'var(--color-wash)';
+  const mutedText = 'var(--color-ink-muted)';
+  const accent = 'var(--accent-color)';
 
   return (
     <div
@@ -173,15 +172,15 @@ export function FindReplacePanel({ editorViewRef, content, isDark, onClose }: Fi
       style={{ background: bg, borderColor: border, color: text }}
     >
       {/* Find row */}
-      <div className="flex items-center gap-1 px-3 py-1.5">
+      <div className="flex items-center gap-bond px-group py-item">
         {/* expand/collapse replace */}
         <button
           onClick={() => setShowReplace(v => !v)}
           title={showReplace ? 'Hide replace' : 'Show replace'}
-          className="shrink-0 p-0.5 hover:opacity-70 noa-press"
+          className="noa-icon-button-sm hover:opacity-70 noa-press"
           style={{ color: mutedText }}
         >
-          {showReplace ? <ChevronDown size={12} /> : <ChevronUp size={12} />}
+          {showReplace ? <ChevronDown size={ICON_SIZE.glyph} /> : <ChevronUp size={ICON_SIZE.glyph} />}
         </button>
 
         {/* find input */}
@@ -191,11 +190,11 @@ export function FindReplacePanel({ editorViewRef, content, isDark, onClose }: Fi
           onChange={e => { setFindText(e.target.value); setCurrentIndex(0); }}
           onKeyDown={handleKeyDown}
           placeholder="Find…"
-          className="flex-1 min-w-0 outline-none px-2 py-0.5 text-xs font-ui"
+          className="flex-1 min-w-0 outline-none rounded-md px-item py-bond text-xs font-ui"
           style={{
             background: inputBg,
-            color: regexError ? '#CC7D5E' : text,
-            border: `1px solid ${regexError ? '#CC7D5E' : border}`,
+            color: regexError ? 'var(--accent-color)' : text,
+            border: `1px solid ${regexError ? 'var(--accent-color)' : border}`,
           }}
           spellCheck={false}
         />
@@ -211,7 +210,7 @@ export function FindReplacePanel({ editorViewRef, content, isDark, onClose }: Fi
         <button
           onClick={() => setCaseSensitive(v => !v)}
           title="Case sensitive"
-          className="shrink-0 px-1 py-0.5 border font-bold uppercase tracking-wider"
+          className="shrink-0 rounded-md px-bond py-bond border font-bold uppercase tracking-wider"
           style={{
             borderColor: caseSensitive ? accent : border,
             color: caseSensitive ? accent : mutedText,
@@ -225,7 +224,7 @@ export function FindReplacePanel({ editorViewRef, content, isDark, onClose }: Fi
         <button
           onClick={() => setUseRegex(v => !v)}
           title="Regular expression"
-          className="shrink-0 px-1 py-0.5 border font-bold"
+          className="shrink-0 rounded-md px-bond py-bond border font-bold"
           style={{
             borderColor: useRegex ? accent : border,
             color: useRegex ? accent : mutedText,
@@ -237,31 +236,31 @@ export function FindReplacePanel({ editorViewRef, content, isDark, onClose }: Fi
 
         {/* prev / next */}
         <button onClick={goPrev} disabled={matches.length === 0} title="Previous (Shift+Enter)"
-          className="shrink-0 p-0.5 disabled:opacity-30 hover:opacity-70">
-          <ChevronUp size={13} />
+          className="noa-icon-button-sm disabled:opacity-40 hover:opacity-70">
+          <ChevronUp size={ICON_SIZE.glyph} />
         </button>
         <button onClick={goNext} disabled={matches.length === 0} title="Next (Enter)"
-          className="shrink-0 p-0.5 disabled:opacity-30 hover:opacity-70">
-          <ChevronDown size={13} />
+          className="noa-icon-button-sm disabled:opacity-40 hover:opacity-70">
+          <ChevronDown size={ICON_SIZE.glyph} />
         </button>
 
-        <button onClick={onClose} title="Close (Esc)" className="shrink-0 p-0.5 hover:opacity-70 ml-1">
-          <X size={13} />
+        <button onClick={onClose} title="Close (Esc)" className="noa-icon-button-sm hover:opacity-70 ml-bond">
+          <X size={ICON_SIZE.glyph} />
         </button>
       </div>
 
       {/* Replace row */}
       {showReplace && (
-        <div className="flex items-center gap-1 px-3 pb-1.5">
+        <div className="flex items-center gap-bond px-group pb-item">
           {/* spacer to align with find input */}
-          <div className="w-[18px] shrink-0" />
+          <div className="w-5 shrink-0" />
 
           <input
             value={replaceText}
             onChange={e => setReplaceText(e.target.value)}
             onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } }}
             placeholder="Replace…"
-            className="flex-1 min-w-0 outline-none px-2 py-0.5 text-xs font-ui"
+            className="flex-1 min-w-0 outline-none rounded-md px-item py-bond text-xs font-ui"
             style={{ background: inputBg, color: text, border: `1px solid ${border}` }}
             spellCheck={false}
           />
@@ -269,7 +268,7 @@ export function FindReplacePanel({ editorViewRef, content, isDark, onClose }: Fi
           <button
             onClick={replaceOne}
             disabled={matches.length === 0}
-            className="shrink-0 border px-2 py-0.5 uppercase tracking-wider font-bold text-micro disabled:opacity-30 hover:opacity-80 noa-press"
+            className="shrink-0 rounded-md border px-item py-bond uppercase tracking-wider font-bold text-micro disabled:opacity-40 hover:opacity-80 noa-press"
             style={{ borderColor: border, color: text, background: 'transparent' }}
           >
             Replace
@@ -277,7 +276,7 @@ export function FindReplacePanel({ editorViewRef, content, isDark, onClose }: Fi
           <button
             onClick={replaceAll}
             disabled={matches.length === 0}
-            className="shrink-0 border px-2 py-0.5 uppercase tracking-wider font-bold text-micro disabled:opacity-30 hover:opacity-80 noa-press"
+            className="shrink-0 rounded-md border px-item py-bond uppercase tracking-wider font-bold text-micro disabled:opacity-40 hover:opacity-80 noa-press"
             style={{ borderColor: border, color: text, background: 'transparent' }}
           >
             All

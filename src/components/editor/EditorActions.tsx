@@ -1,11 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { useOutsidePointerDown } from '../../hooks/useOutsidePointerDown';
 import { TocPanel } from './TocPanel';
 import { Eye, Edit2, MoreHorizontal, Outline } from '@/src/lib/icons';
 
 interface EditorActionsProps {
-  isDark: boolean;
   viewMode: 'edit' | 'preview';
   setViewMode: (mode: 'edit' | 'preview') => void;
   onExportMd: () => void;
@@ -22,7 +22,6 @@ interface EditorActionsProps {
 }
 
 export function EditorActions({
-  isDark,
   viewMode,
   setViewMode,
   onExportMd,
@@ -43,24 +42,14 @@ export function EditorActions({
   useOutsidePointerDown(menuOpen, (target) => menuRef.current?.contains(target), () => setMenuOpen(false));
   useOutsidePointerDown(isTocOpen, (target) => outlineRef.current?.contains(target), onCloseToc);
 
-  useEffect(() => {
-    if (!menuOpen && !isTocOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setMenuOpen(false);
-        onCloseToc();
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [menuOpen, isTocOpen, onCloseToc]);
+  useEscapeKey(menuOpen || isTocOpen, () => { setMenuOpen(false); onCloseToc(); });
 
   const nextViewMode = viewMode === 'edit' ? 'preview' : 'edit';
   const nextViewLabel = nextViewMode === 'edit' ? 'Live Preview' : 'Reading view';
   const NextViewModeIcon = nextViewMode === 'edit' ? Edit2 : Eye;
-  const buttonClass = 'flex h-6 w-6 items-center justify-center rounded-md noa-press transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-default text-[var(--icon-ink,#52514E)] hover:text-[var(--text-primary,#2D2D2B)] hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_7.5%,transparent)]';
-  const itemClass = `flex h-7 shrink-0 cursor-pointer items-center rounded-md px-2 text-body text-left transition-colors whitespace-nowrap ${
-    isDark ? 'hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_5%,transparent)] text-[rgba(249,249,247,0.9)]' : 'hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_5%,transparent)] text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_90%,transparent)]'
+  const buttonClass = 'noa-icon-button noa-press transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-default text-ink-solid hover:text-ink hover:bg-wash';
+  const itemClass = `noa-menu-row cursor-pointer transition-colors whitespace-nowrap ${
+    'hover:bg-wash text-ink-strong'
   }`;
 
   const exportMenu = (
@@ -73,19 +62,19 @@ export function EditorActions({
           aria-expanded={menuOpen}
           aria-haspopup="menu"
         >
-          <MoreHorizontal size={16} />
+          <MoreHorizontal />
         </button>
         {menuOpen && (
           <div
             role="menu"
-            className={`absolute right-0 top-full mt-1.5 z-50 flex flex-col p-1 min-w-[168px] rounded-panel font-ui noa-floating-panel ${isDark ? 'bg-[var(--bg-primary)]' : 'bg-[var(--surface-page,#F9F9F7)]'}`}
+            className="absolute right-0 top-full mt-bond z-menu flex flex-col p-bond min-w-[168px] rounded-panel font-ui shadow-floating bg-sheet"
           >
             {onToggleHistory && (
               <>
                 <button role="menuitem" onClick={() => { onToggleHistory(); setMenuOpen(false); }} className={itemClass}>
                   Version History
                 </button>
-                <div className="mx-1 my-1 h-[0.5px] bg-[var(--divider-subtle)]" />
+                <div className="mx-item my-bond h-[0.5px] bg-divider" />
               </>
             )}
             <button role="menuitem" onClick={() => { onExportMd(); setMenuOpen(false); }} className={itemClass}>
@@ -103,7 +92,7 @@ export function EditorActions({
   );
 
   return (
-    <div className="flex items-center gap-0.5 shrink-0" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
+    <div className="flex items-center gap-bond shrink-0" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
       <div ref={outlineRef} className="relative">
         <button
           onClick={onToggleToc}
@@ -113,7 +102,7 @@ export function EditorActions({
           aria-label="Outline"
           aria-expanded={isTocOpen}
         >
-          <Outline size={16} />
+          <Outline />
         </button>
         {isTocOpen && <TocPanel headings={headings} onJumpToLine={onJumpToLine} onClose={onCloseToc} />}
       </div>
@@ -124,7 +113,7 @@ export function EditorActions({
         aria-label={`Switch to ${nextViewLabel}`}
         aria-description={`Current view: ${viewMode === 'edit' ? 'Live Preview' : 'Reading view'}`}
       >
-        <NextViewModeIcon size={16} />
+        <NextViewModeIcon />
       </button>
       {exportSlot ? createPortal(exportMenu, exportSlot) : exportMenu}
     </div>

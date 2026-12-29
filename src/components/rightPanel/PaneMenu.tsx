@@ -1,10 +1,12 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { RIGHT_TAB_LABELS, type PaneBadges, type RightTab } from '../../constants/rightTabs';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { useOutsidePointerDown } from '../../hooks/useOutsidePointerDown';
 import { Check, CheckSquare, PanelRight, SlidersHorizontal } from '@/src/lib/icons';
+import { ICON_SIZE } from '@/src/lib/iconSize';
 
 // Backlinks: arrow coming in from the lower left (incoming links)
-function BacklinksIcon({ size = 14, stroke = 2, className = '' }: { size?: number; stroke?: number; className?: string }) {
+function BacklinksIcon({ size = ICON_SIZE.icon, stroke = 2, className = '' }: { size?: number; stroke?: number; className?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" className={className}>
       <path d="M17 7L7 17" />
@@ -14,7 +16,7 @@ function BacklinksIcon({ size = 14, stroke = 2, className = '' }: { size?: numbe
 }
 
 // Outgoing: arrow leaving toward the upper right (outgoing links)
-function OutgoingIcon({ size = 14, stroke = 2, className = '' }: { size?: number; stroke?: number; className?: string }) {
+function OutgoingIcon({ size = ICON_SIZE.icon, stroke = 2, className = '' }: { size?: number; stroke?: number; className?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" className={className}>
       <path d="M7 17L17 7" />
@@ -24,7 +26,7 @@ function OutgoingIcon({ size = 14, stroke = 2, className = '' }: { size?: number
 }
 
 // Graph: three linked nodes
-function GraphIcon({ size = 14, stroke = 2, className = '' }: { size?: number; stroke?: number; className?: string }) {
+function GraphIcon({ size = ICON_SIZE.icon, stroke = 2, className = '' }: { size?: number; stroke?: number; className?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" className={className}>
       <circle cx="6" cy="6" r="2.5" />
@@ -55,7 +57,6 @@ export interface PaneSwitchProps {
   activePanes: readonly RightTab[];
   onSelect: (id: RightTab) => void;
   badges: PaneBadges;
-  isDark: boolean;
 }
 
 interface PaneMenuProps extends PaneSwitchProps {
@@ -71,32 +72,20 @@ interface PaneMenuProps extends PaneSwitchProps {
  * The titlebar's one control for the right column: a "more" button opening a checklist of its cards,
  * with the whole-column switch as the last row.
  */
-export function PaneMenu({ activePanes, onSelect, badges, isDark, triggerClassName, isPanelOpen, onTogglePanel }: PaneMenuProps) {
+export function PaneMenu({ activePanes, onSelect, badges, triggerClassName, isPanelOpen, onTogglePanel }: PaneMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   useOutsidePointerDown(isOpen, (target) => rootRef.current?.contains(target), () => setIsOpen(false));
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.stopPropagation();
-      setIsOpen(false);
-      triggerRef.current?.focus();
-    };
-    document.addEventListener('keydown', handleKeyDown, true);
-    return () => document.removeEventListener('keydown', handleKeyDown, true);
-  }, [isOpen]);
+  useEscapeKey(isOpen, () => { setIsOpen(false); triggerRef.current?.focus(); });
 
-  const muted = isDark ? 'text-[rgba(249,249,247,0.5)]' : 'text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_50%,transparent)]';
+  const muted = 'text-ink-faint';
   // The check column exists only while some card is checked; with the column hidden nothing is, and an empty
   // column would just indent every row.
   const showChecks = PANE_TABS.some((tab) => activePanes.includes(tab.id));
-  const rowClass = `flex h-7 w-full cursor-pointer items-center gap-2.5 rounded-md px-2 text-left text-body transition-colors ${
-    isDark
-      ? 'text-[rgba(249,249,247,0.9)] hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_5%,transparent)]'
-      : 'text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_90%,transparent)] hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_5%,transparent)]'
+  const rowClass = `noa-menu-row cursor-pointer transition-colors ${
+    'text-ink-strong hover:bg-wash'
   }`;
   return (
     <div ref={rootRef} className="relative flex items-center">
@@ -109,19 +98,19 @@ export function PaneMenu({ activePanes, onSelect, badges, isDark, triggerClassNa
         aria-expanded={isOpen}
         data-panel-open={isPanelOpen}
         // The wash holds while open, so the button reads as the thing the list hangs from.
-        className={`${triggerClassName} flex h-6 w-6 items-center justify-center rounded-md ${
+        className={`${triggerClassName} noa-icon-button ${
           isOpen
-            ? (isDark ? 'bg-[rgba(249,249,247,0.10)]' : 'bg-[#2D2D2B]/[0.07]')
-            : 'hover:bg-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_5%,transparent)]'
+            ? 'bg-wash-strong'
+            : 'hover:bg-wash'
         }`}
       >
-        <PanelRight size={16} />
+        <PanelRight />
       </button>
       {isOpen && (
         <div
           role="menu"
           aria-label="Panels"
-          className={`noa-pane-menu noa-floating-panel absolute right-0 top-full z-50 mt-1.5 w-48 !rounded-[10px] rounded-panel p-1 font-ui ${isDark ? 'bg-[var(--bg-primary)]' : 'bg-[var(--surface-page,#F9F9F7)]'}`}
+          className="noa-pane-menu shadow-floating absolute right-0 top-full z-menu mt-bond w-48 rounded-panel p-bond font-ui bg-sheet"
         >
           {PANE_TABS.map((tab) => {
             const isActive = activePanes.includes(tab.id);
@@ -141,9 +130,9 @@ export function PaneMenu({ activePanes, onSelect, badges, isDark, triggerClassNa
                 {/* Leading, as in a macOS menu, and in every row while shown so the icons line up; the count then
                     sits flush with the right edge instead of floating left of an empty check column. */}
                 {showChecks && (
-                  <Check size={16} className={`-mr-1 shrink-0 text-[var(--accent-color,#CC7D5E)] ${isActive ? '' : 'invisible'}`} />
+                  <Check className={`-mr-bond shrink-0 text-accent ${isActive ? '' : 'invisible'}`} />
                 )}
-                <tab.icon size={16} className={`shrink-0 ${muted}`} stroke={1.75} />
+                <tab.icon className={`shrink-0 ${muted}`} stroke={1.75} />
                 <span className="mr-auto truncate">{RIGHT_TAB_LABELS[tab.id]}</span>
                 {badge > 0 && (
                   <span aria-hidden="true" className={`text-caption tabular-nums ${muted}`}>{badge > 99 ? '99+' : badge}</span>
@@ -151,7 +140,7 @@ export function PaneMenu({ activePanes, onSelect, badges, isDark, triggerClassNa
               </button>
             );
           })}
-          <div aria-hidden="true" className="mx-1 my-1 h-[0.5px] bg-[var(--divider-subtle)]" />
+          <div aria-hidden="true" className="mx-item my-bond h-[0.5px] bg-divider" />
           <button
             role="menuitem"
             aria-label="Toggle right panel"
@@ -161,8 +150,8 @@ export function PaneMenu({ activePanes, onSelect, badges, isDark, triggerClassNa
             }}
             className={rowClass}
           >
-            {showChecks && <span aria-hidden="true" className="-mr-1 w-4 shrink-0" />}
-            <PanelRight size={16} className={`shrink-0 ${muted}`} />
+            {showChecks && <span aria-hidden="true" className="-mr-bond w-4 shrink-0" />}
+            <PanelRight className={`shrink-0 ${muted}`} />
             <span className="mr-auto truncate">{isPanelOpen ? 'Hide panels' : 'Show panels'}</span>
           </button>
         </div>

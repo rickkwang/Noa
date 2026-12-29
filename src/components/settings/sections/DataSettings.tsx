@@ -15,6 +15,7 @@ import ImportSection from './data/ImportSection';
 import { ConfirmState } from './data/types';
 import WorkspaceSection from './data/WorkspaceSection';
 import { SettingsX as X } from '@/src/lib/icons';
+import { ICON_SIZE } from '@/src/lib/iconSize';
 
 interface DataSettingsProps {
   group: 'workspace' | 'backup';
@@ -118,10 +119,10 @@ export default function DataSettings({
   const isWorking = transfer.importingData || transfer.exportingZip || transfer.exportingHtml || transfer.connectingFs;
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-section">
       {isWorking && (
-        <div className="border border-[var(--accent-color,#CC7D5E)] bg-[var(--surface-page,#F9F9F7)] rounded-chip px-3 py-2 font-ui text-sm text-[var(--text-primary,#2D2D2B)] flex items-center gap-2">
-          <span className="inline-block w-3 h-3 rounded-full border border-[#2D2D2B] border-t-transparent animate-spin shrink-0" />
+        <div className="border border-accent bg-page rounded-md px-group py-item font-ui text-sm text-ink flex items-center gap-item">
+          <span className="inline-block w-3 h-3 rounded-full border border-divider border-t-transparent animate-spin shrink-0" />
           <span>
             {transfer.importingData
               ? (transfer.importStatusText ?? 'Importing data...')
@@ -132,19 +133,19 @@ export default function DataSettings({
         </div>
       )}
       {group === 'backup' && (
-        <div className="text-sm leading-5 text-[var(--settings-text-muted)]">
+        <div className="text-sm text-ink-solid-muted">
           {LOCAL_DATA_BOUNDARY_COPY}
-          <div className="mt-1">{LOCAL_DATA_RECOMMENDED_FLOW_COPY}</div>
+          <div className="mt-bond">{LOCAL_DATA_RECOMMENDED_FLOW_COPY}</div>
           {fsHandle && (
-            <div className="mt-1">While a folder is connected, exports and auto-backup cover Noa's local notes only. The connected folder isn't included. Back it up separately.</div>
+            <div className="mt-bond">While a folder is connected, exports and auto-backup cover Noa's local notes only. The connected folder isn't included. Back it up separately.</div>
           )}
         </div>
       )}
       {confirmState && (
-        <div ref={confirmRef} className="border border-[var(--accent-color,#CC7D5E)] bg-[color-mix(in_srgb,var(--accent-color,#CC7D5E)_10%,transparent)] rounded p-3 flex flex-col gap-2 font-ui">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-sm text-[var(--text-primary,#2D2D2B)] flex-1">{confirmState.message}</p>
-            <div className="flex gap-2 shrink-0">
+        <div ref={confirmRef} className="border border-accent bg-accent-wash rounded-lg p-group flex flex-col gap-item font-ui">
+          <div className="flex items-start justify-between gap-group">
+            <p className="text-sm text-ink flex-1">{confirmState.message}</p>
+            <div className="flex gap-item shrink-0">
               <SettingsButton
                 variant="primary"
                 size="compact"
@@ -161,14 +162,14 @@ export default function DataSettings({
             </div>
           </div>
           {confirmState.conflictSummary && (
-            <div className="mt-2 space-y-2">
-              <p className="text-xs text-[var(--settings-text-secondary)]">
+            <div className="mt-item space-y-item">
+              <p className="text-xs text-ink-solid">
                 {confirmState.conflictSummary.sameIdCount + confirmState.conflictSummary.dupeTitleCount} conflict(s) —{' '}
                 {confirmState.conflictSummary.sameIdCount} same ID,{' '}
                 {confirmState.conflictSummary.dupeTitleCount} similar title,{' '}
                 {confirmState.conflictSummary.newCount} new
               </p>
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-bond">
                 {(['overwrite', 'merge', 'skip'] as const).map((s) => {
                   const labels: Record<string, string> = {
                     overwrite: 'Overwrite all',
@@ -181,7 +182,7 @@ export default function DataSettings({
                     skip: 'Only import notes with no ID/title conflict.',
                   };
                   return (
-                    <label key={s} className="flex items-start gap-2 cursor-pointer">
+                    <label key={s} className="flex items-start gap-item cursor-pointer">
                       <input
                         type="radio"
                         name="import-strategy"
@@ -191,11 +192,11 @@ export default function DataSettings({
                           setImportStrategy(s);
                           confirmState.onStrategyChange?.(s);
                         }}
-                        className="mt-0.5 accent-[#CC7D5E]"
+                        className="mt-bond accent-accent"
                       />
-                      <span className="text-xs text-[var(--text-primary,#2D2D2B)]">
+                      <span className="text-xs text-ink">
                         <span className="font-medium">{labels[s]}</span>
-                        <span className="text-[var(--settings-text-muted)] ml-1">— {descriptions[s]}</span>
+                        <span className="text-ink-solid-muted ml-bond">— {descriptions[s]}</span>
                       </span>
                     </label>
                   );
@@ -204,15 +205,15 @@ export default function DataSettings({
             </div>
           )}
           {confirmState.inputLabel && (
-            <div className="flex items-center gap-2 mt-1">
-              <label className="text-xs text-[var(--settings-text-secondary)] shrink-0">{confirmState.inputLabel}</label>
+            <div className="flex items-center gap-item mt-bond">
+              <label className="text-xs text-ink-solid shrink-0">{confirmState.inputLabel}</label>
               <input
                 type="text"
                 value={confirmState.inputValue ?? ''}
                 onChange={(e) =>
                   setConfirmState((prev) => (prev ? { ...prev, inputValue: e.target.value } : null))
                 }
-                className={settingsFieldClass('flex-1 px-2 py-1 font-ui')}
+                className={settingsFieldClass('flex-1 px-item py-bond font-ui')}
                 autoFocus
               />
             </div>
@@ -223,10 +224,10 @@ export default function DataSettings({
       {message && (
         <div
           ref={messageRef}
-          className={`border rounded-chip p-3 flex items-center justify-between font-ui text-sm ${
+          className={`border rounded-md p-group flex items-center justify-between font-ui text-sm ${
             message.type === 'success'
-              ? 'border-[var(--accent-color,#CC7D5E)] bg-[color-mix(in_srgb,var(--accent-color,#CC7D5E)_10%,transparent)] text-[var(--text-primary,#2D2D2B)]'
-              : 'border-[#D45555]/60 bg-[#D45555]/10 text-[#A93B3B]'
+              ? 'border-accent bg-accent-wash text-ink'
+              : 'border-danger-line bg-danger-wash text-danger'
           }`}
         >
           <span>
@@ -237,9 +238,9 @@ export default function DataSettings({
           <button
             onClick={() => setMessage(null)}
             aria-label="Dismiss message"
-            className="ml-2 opacity-60 hover:opacity-100"
+            className="noa-icon-button-sm ml-item opacity-60 hover:opacity-100"
           >
-            <X size={14} aria-hidden="true" />
+            <X size={ICON_SIZE.glyph} aria-hidden="true" />
           </button>
         </div>
       )}

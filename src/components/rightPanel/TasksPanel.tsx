@@ -4,6 +4,7 @@ import { tokenizeInlineRefs } from '../../lib/noteUtils';
 import { lsGetBoolean, lsSetBoolean } from '../../lib/safeLocalStorage';
 import { GlobalTask } from '../../types';
 import { ChevronRight, ExternalLink, SettingsCheck } from '@/src/lib/icons';
+import { ICON_SIZE } from '@/src/lib/iconSize';
 
 // Parse 'YYYY-MM-DD' as LOCAL midnight. `new Date('YYYY-MM-DD')` parses as UTC
 // midnight, which shifts the date a day earlier for users west of UTC.
@@ -27,7 +28,6 @@ interface TasksPanelProps {
   tasks: GlobalTask[];
   onToggleTask: (task: GlobalTask) => void;
   onNavigateToNoteById: (id: string, lineIndex?: number) => void;
-  isDark?: boolean;
 }
 
 const TASKS_PAGE_SIZE = 100;
@@ -40,7 +40,7 @@ const DUE_OPTIONS = ['all', 'today', 'next7', 'overdue'] as const;
 // Memoized: `tasks` keeps identity across keystrokes that don't change a task, so typing elsewhere skips this panel.
 // Task text is raw Markdown: links drop their brackets (soft accent underline) and tags take accent ink.
 // Tokens only style; the row's own open-note button stays the single navigation target. Struck rows drop the underline.
-const LINK_UNDERLINE = 'color-mix(in srgb, var(--accent-color, #CC7D5E) 45%, transparent)';
+const LINK_UNDERLINE = 'var(--color-accent-line)';
 function TaskText({ content, struck = false }: { content: string; struck?: boolean }) {
   return (
     <>
@@ -54,7 +54,7 @@ function TaskText({ content, struck = false }: { content: string; struck?: boole
           );
         }
         if (token.kind === 'tag') {
-          return <span key={i} style={{ color: 'var(--accent-color, #CC7D5E)' }}>{token.text}</span>;
+          return <span key={i} style={{ color: 'var(--accent-color)' }}>{token.text}</span>;
         }
         return <React.Fragment key={i}>{token.text}</React.Fragment>;
       })}
@@ -62,7 +62,7 @@ function TaskText({ content, struck = false }: { content: string; struck?: boole
   );
 }
 
-export const TasksPanel = React.memo(function TasksPanel({ tasks, onToggleTask, onNavigateToNoteById, isDark = false }: TasksPanelProps) {
+export const TasksPanel = React.memo(function TasksPanel({ tasks, onToggleTask, onNavigateToNoteById }: TasksPanelProps) {
   const [priorityFilter, setPriorityFilter] = useState<typeof PRIORITY_OPTIONS[number]>('all');
   const [dueDateFilter, setDueDateFilter] = useState<typeof DUE_OPTIONS[number]>('all');
   const [activePageSize, setActivePageSize] = useState(TASKS_PAGE_SIZE);
@@ -148,34 +148,31 @@ export const TasksPanel = React.memo(function TasksPanel({ tasks, onToggleTask, 
   const doneCount = tasks.reduce((n, t) => n + (t.completed ? 1 : 0), 0);
 
   // ─── Theme tokens ──────────────────────────────────────────────────────
-  const txt = isDark ? 'text-[var(--ink-on-dark,#F9F9F7)]' : 'text-[var(--text-primary,#2D2D2B)]';
-  const dim = isDark ? 'text-[rgba(249,249,247,0.5)]' : 'text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_50%,transparent)]';
-  const dimmer = isDark ? 'text-[rgba(249,249,247,0.3)]' : 'text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_30%,transparent)]';
+  const txt = 'text-ink';
+  const dim = 'text-ink-faint';
+  const dimmer = 'text-ink-ghost';
   const rowHover = 'hover:bg-transparent';
-  const checkboxBorder = isDark ? 'border-[rgba(249,249,247,0.48)]' : 'border-[#2D2D2B]/50';
-  const noteLink = isDark ? 'text-[rgba(249,249,247,0.42)]' : 'text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_40%,transparent)]';
-  const showMoreBtn = isDark
-    ? 'border-[rgba(249,249,247,0.15)] text-[rgba(249,249,247,0.3)] hover:border-[rgba(249,249,247,0.4)] hover:text-[rgba(249,249,247,0.6)]'
-    : 'border-[#2D2D2B]/20 text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_40%,transparent)] hover:border-[#2D2D2B]/40 hover:text-[var(--text-primary,#2D2D2B)]';
-  const lowRail = isDark ? 'bg-[rgba(249,249,247,0.25)]' : 'bg-[#2D2D2B]/25';
-  const filterHoverIdle = isDark ? 'hover:text-[rgba(249,249,247,0.8)]' : 'hover:text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_80%,transparent)]';
+  const checkboxBorder = 'border-ink-faint';
+  const noteLink = 'text-ink-faint';
+  const showMoreBtn = 'border-divider text-ink-faint hover:border-ink-faint hover:text-ink';
+  const lowRail = 'bg-wash-heavy';
+  const filterHoverIdle = 'hover:text-ink-strong';
 
   function priorityRailColor(p: string): string | null {
-    if (p === 'high') return 'bg-[#D45555]/70';
-    if (p === 'medium') return 'bg-[var(--accent-color,#CC7D5E)]';
+    if (p === 'high') return 'bg-danger-fill';
+    if (p === 'medium') return 'bg-accent';
     if (p === 'low') return lowRail;
     return null;
   }
 
   // Round box, as in a step list: open is a hairline ring, done is an accent disc with a knocked-out check.
-  // Theme tokens rather than literal hexes: remapped `bg-[#…]` classes would invert these foreground fills.
   function renderCheckbox(done: boolean, justChecked = false) {
     return done ? (
-      <div className={`w-[15px] h-[15px] rounded-full flex items-center justify-center bg-[var(--accent-color,#CC7D5E)] transition-colors duration-200 ${justChecked ? 'noa-task-check-in' : ''}`}>
-        <SettingsCheck size={9} stroke={1.75} className={`text-[var(--bg-primary,#FCFCFB)] ${justChecked ? 'noa-task-check-glyph' : ''}`} />
+      <div className={`size-4 rounded-full flex items-center justify-center bg-accent transition-colors duration-(--dur-base) ${justChecked ? 'noa-task-check-in' : ''}`}>
+        <SettingsCheck size={ICON_SIZE.glyph} stroke={1.5} className={`text-page ${justChecked ? 'noa-task-check-glyph' : ''}`} />
       </div>
     ) : (
-      <div className={`w-[15px] h-[15px] rounded-full border transition-colors duration-200 hover:border-[var(--accent-color,#CC7D5E)] hover:bg-[color-mix(in_srgb,var(--accent-color,#CC7D5E)_10%,transparent)] ${checkboxBorder}`} />
+      <div className={`size-4 rounded-full border transition-colors duration-(--dur-base) hover:border-accent hover:bg-accent-wash ${checkboxBorder}`} />
     );
   }
 
@@ -184,8 +181,8 @@ export const TasksPanel = React.memo(function TasksPanel({ tasks, onToggleTask, 
       <button onClick={() => onNavigateToNoteById(task.noteId, task.lineIndex)}
         aria-label={`Open source note: ${task.noteTitle}`}
         title={task.noteTitle}
-        className={`absolute right-0.5 top-1/2 -translate-y-1/2 rounded p-1 transition opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none hover:text-[var(--accent-color,#CC7D5E)] noa-press ${noteLink}`}>
-        <ExternalLink size={11} />
+        className={`absolute right-bond top-1/2 -translate-y-1/2 noa-icon-button-sm transition opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none hover:text-accent noa-press ${noteLink}`}>
+        <ExternalLink size={ICON_SIZE.glyph} />
       </button>
     );
   }
@@ -197,16 +194,16 @@ export const TasksPanel = React.memo(function TasksPanel({ tasks, onToggleTask, 
     onChange: (v: T) => void
   ) {
     return (
-      <div className="flex items-center gap-3 text-caption font-ui">
+      <div className="flex items-center gap-group text-caption font-ui">
         <span className={`shrink-0 w-[52px] ${dimmer}`}>{label}</span>
-        <div className="flex items-center gap-1 flex-wrap">
+        <div className="flex items-center gap-bond flex-wrap">
           {options.map((opt) => (
             <button
               key={opt}
               onClick={() => { onChange(opt); setActivePageSize(TASKS_PAGE_SIZE); }}
-              className={`px-1.5 py-0.5 border rounded-chip capitalize transition-colors ${
+              className={`h-5 px-item border rounded-chip capitalize transition-colors ${
                 value === opt
-                  ? 'border-[var(--accent-color,#CC7D5E)] text-[var(--accent-color,#CC7D5E)]'
+                  ? 'border-accent text-accent'
                   : `border-transparent ${dim} ${filterHoverIdle}`
               }`}
             >
@@ -219,9 +216,9 @@ export const TasksPanel = React.memo(function TasksPanel({ tasks, onToggleTask, 
   }
 
   return (
-    <div className={`flex-1 overflow-y-auto noa-panel-scroll noa-edge-fade-y px-3 pb-4 pt-2 font-ui ${txt}`}>
+    <div className={`flex-1 overflow-y-auto noa-panel-scroll noa-edge-fade-y px-group pb-surface pt-item font-ui ${txt}`}>
       {tasks.length === 0 && (
-        <div className={`noa-hint-in text-center mt-10 text-body ${dim}`}>
+        <div className={`noa-hint-in text-center mt-section text-body ${dim}`}>
           No tasks found.<br />Add &quot;- [ ] task&quot; in any note!
         </div>
       )}
@@ -229,23 +226,23 @@ export const TasksPanel = React.memo(function TasksPanel({ tasks, onToggleTask, 
       {tasks.length > 0 && (
         <>
           {/* ─── Summary: one quiet line, no bar — the list itself is the progress ── */}
-          <div className="mb-3 flex items-baseline gap-3 text-caption">
+          <div className="mb-group flex items-baseline gap-group text-caption">
             <div
-              className="flex items-baseline gap-1 tabular-nums"
+              className="flex items-baseline gap-bond tabular-nums"
               aria-label={`${doneCount} completed of ${total} tasks`}
             >
               <span className={txt}>{doneCount}</span>
               <span className={dimmer}>/</span>
               <span className={dim}>{total} done</span>
             </div>
-            {overdueCount > 0 && <span className="text-[#D45555]">{overdueCount} overdue</span>}
-            {todayCount > 0 && <span className="text-[var(--accent-color,#CC7D5E)]">{todayCount} due today</span>}
+            {overdueCount > 0 && <span className="text-danger">{overdueCount} overdue</span>}
+            {todayCount > 0 && <span className="text-accent">{todayCount} due today</span>}
           </div>
 
           {/* ─── Filter strip — each row only when some task carries that
                  metadata; for plain checklists both rows are pure noise ── */}
           {(hasPriorities || hasDueDates) && (
-            <div className="flex flex-col gap-1.5 mb-3">
+            <div className="flex flex-col gap-item mb-group">
               {hasPriorities && renderFilterRow<typeof PRIORITY_OPTIONS[number]>('Priority', PRIORITY_OPTIONS, priorityFilter, setPriorityFilter)}
               {hasDueDates && renderFilterRow<typeof DUE_OPTIONS[number]>('Due', DUE_OPTIONS, dueDateFilter, setDueDateFilter)}
             </div>
@@ -254,12 +251,12 @@ export const TasksPanel = React.memo(function TasksPanel({ tasks, onToggleTask, 
       )}
 
       {filteredActiveTasks.length === 0 && activeTasks.length > 0 && (
-        <div className={`noa-hint-in text-center mt-6 text-body ${dim}`}>No tasks match the current filter.</div>
+        <div className={`noa-hint-in text-center mt-region text-body ${dim}`}>No tasks match the current filter.</div>
       )}
 
       {/* ─── Active task rows (a just-checked row holds here, done, until it settles) ── */}
       {filteredActiveTasks.length > 0 && (
-        <div>
+        <div className="space-y-bond">
           {filteredActiveTasks.slice(0, activePageSize).map(task => {
             const dueDateStatus = task.completed ? null : getDueDateStatus(task.dueDate);
             const isOverdue = dueDateStatus === 'overdue';
@@ -268,23 +265,23 @@ export const TasksPanel = React.memo(function TasksPanel({ tasks, onToggleTask, 
             const railColor = task.completed ? null : priorityRailColor(task.priority);
             return (
               <div key={task.id}
-                 className={`group relative flex items-start gap-2.5 py-1.5 pr-6 transition-colors ${rowHover}`}>
+                 className={`group relative flex items-start gap-item py-bond pr-region transition-colors ${rowHover}`}>
                 {railColor && (
                   <span className={`absolute -left-2 top-2 bottom-2 w-[2px] rounded-full ${railColor}`} title={task.priority} />
                 )}
                 <div className="flex items-center h-5 shrink-0">
-                  <button onClick={() => toggleActiveTask(task)} className="p-1 -m-1 rounded-full focus-visible:outline-none noa-press" aria-label={task.completed ? 'Reopen task' : 'Complete task'}>
+                  <button onClick={() => toggleActiveTask(task)} className="p-bond -m-bond rounded-full focus-visible:outline-none noa-press" aria-label={task.completed ? 'Reopen task' : 'Complete task'}>
                     {renderCheckbox(task.completed, task.completed)}
                   </button>
                 </div>
                 <div className="flex-1 min-w-0">
-                  <span className={`block text-body leading-5 transition-colors duration-200 ${task.completed ? `line-through ${dim}` : txt}`}>
+                  <span className={`block text-body transition-colors duration-(--dur-base) ${task.completed ? `line-through ${dim}` : txt}`}>
                     <TaskText content={task.content} struck={task.completed} />
                   </span>
                   {renderOpenSource(task)}
                   {task.dueDate && !task.completed && (
-                    <div className={`mt-0.5 text-caption tabular-nums ${
-                      isOverdue ? 'text-[#D45555]' : isToday || isSoon ? 'text-[var(--accent-color,#CC7D5E)]' : dim
+                    <div className={`mt-bond text-caption tabular-nums ${
+                      isOverdue ? 'text-danger' : isToday || isSoon ? 'text-accent' : dim
                     }`}>
                       {isOverdue ? 'Overdue · ' : isToday ? 'Today · ' : ''}{task.dueDate}
                     </div>
@@ -295,7 +292,7 @@ export const TasksPanel = React.memo(function TasksPanel({ tasks, onToggleTask, 
           })}
           {filteredActiveTasks.length > activePageSize && (
             <button onClick={() => setActivePageSize(s => s + TASKS_PAGE_SIZE)}
-              className={`w-full text-caption py-1 mt-2 border border-dashed rounded-chip transition-colors font-ui ${showMoreBtn}`}>
+              className={`w-full text-caption py-bond mt-item border border-dashed rounded-chip transition-colors font-ui ${showMoreBtn}`}>
               Show {filteredActiveTasks.length - activePageSize} more
             </button>
           )}
@@ -304,41 +301,41 @@ export const TasksPanel = React.memo(function TasksPanel({ tasks, onToggleTask, 
 
       {/* ─── Completed section ───────────────────────────────────────── */}
       {completedTasks.length > 0 && (
-        <div className="mt-4">
+        <div className="mt-surface">
           <button
             onClick={() => setCompletedExpanded(v => { lsSetBoolean(STORAGE_KEYS.TASKS_COMPLETED_EXPANDED, !v); return !v; })}
-            className={`flex items-center gap-1.5 mb-0.5 py-1 text-caption transition-colors ${dim} ${filterHoverIdle}`}
+            className={`flex items-center gap-bond mb-bond py-bond text-caption transition-colors ${dim} ${filterHoverIdle}`}
             aria-expanded={completedExpanded}
           >
             <ChevronRight
-              size={11}
-              className={`shrink-0 transition-transform duration-200 ease-(--ease-snap) ${completedExpanded ? 'rotate-90' : ''}`}
+              size={ICON_SIZE.glyph}
+              className={`shrink-0 transition-transform duration-(--dur-base) ease-(--ease-snap) ${completedExpanded ? 'rotate-90' : ''}`}
             />
             <span className="tabular-nums">{completedTasks.length} completed</span>
           </button>
           {/* Height eases open via grid rows; inert while folded so hidden rows stay out of the tab order. */}
           <div
             inert={!completedExpanded || undefined}
-            className={`grid transition-[grid-template-rows] duration-200 ease-(--ease-out) motion-reduce:transition-none ${completedExpanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
+            className={`grid transition-[grid-template-rows] duration-(--dur-base) ease-(--ease-out) motion-reduce:transition-none ${completedExpanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
           >
-          <div className="min-h-0 overflow-hidden pl-1 -ml-1">
-          <div>
+          <div className="min-h-0 overflow-hidden pl-bond -ml-bond">
+          <div className="space-y-bond">
             {completedTasks.slice(0, completedPageSize).map(task => (
-                <div key={task.id} className="group relative flex items-start gap-2.5 py-1.5 pr-6">
+                <div key={task.id} className="group relative flex items-start gap-item py-bond pr-region">
                   <div className="flex items-center h-5 shrink-0">
-                    <button onClick={() => toggleActiveTask(task)} className="p-1 -m-1 rounded-full focus-visible:outline-none noa-press" aria-label="Reopen task">
+                    <button onClick={() => toggleActiveTask(task)} className="p-bond -m-bond rounded-full focus-visible:outline-none noa-press" aria-label="Reopen task">
                       {renderCheckbox(true)}
                     </button>
                   </div>
                   <div className="flex-1 min-w-0">
-                    <span className={`block text-body leading-5 line-through ${dim}`}><TaskText content={task.content} struck /></span>
+                    <span className={`block text-body line-through ${dim}`}><TaskText content={task.content} struck /></span>
                     {renderOpenSource(task)}
                   </div>
                 </div>
             ))}
             {completedTasks.length > completedPageSize && (
               <button onClick={() => setCompletedPageSize(s => s + TASKS_PAGE_SIZE)}
-                className={`w-full text-caption py-1 mt-2 border border-dashed rounded-chip transition-colors font-ui ${showMoreBtn}`}>
+                className={`w-full text-caption py-bond mt-item border border-dashed rounded-chip transition-colors font-ui ${showMoreBtn}`}>
                 Show {completedTasks.length - completedPageSize} more
               </button>
             )}

@@ -42,7 +42,7 @@ function FontSizeInput({ value, onChange }: { value: number; onChange: (value: n
   }, [value]);
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-item">
       <input
         type="number"
         inputMode="numeric"
@@ -57,9 +57,9 @@ function FontSizeInput({ value, onChange }: { value: number; onChange: (value: n
           if (Number.isInteger(next) && next >= FONT_SIZE_MIN && next <= FONT_SIZE_MAX) onChange(next);
         }}
         onBlur={() => setDraft(String(value))}
-        className="w-16 rounded-chip border border-[#2D2D2B] bg-[var(--bg-primary,#F9F9F7)] px-3 py-1.5 text-sm tabular-nums text-[var(--text-primary,#2D2D2B)] outline-none focus:border-[var(--accent-color,#CC7D5E)]"
+        className="noa-settings-field h-8 w-16 rounded-lg px-group text-sm tabular-nums text-ink outline-none"
       />
-      <span className="text-sm text-[var(--settings-text-muted)]">px</span>
+      <span className="text-sm text-ink-solid-muted">px</span>
     </div>
   );
 }
@@ -69,7 +69,7 @@ const rangeFill = (value: number, min: number, max: number) =>
 
 export default function AppearanceSettings({ settings, updateSettings }: AppearanceSettingsProps) {
   return (
-    <div className="space-y-10">
+    <div className="space-y-section">
       <SettingSection title="Theme">
         <SettingItem label="Base Theme" description="Choose between light, dark, or sync with system.">
           <SegmentedControl
@@ -134,8 +134,8 @@ export default function AppearanceSettings({ settings, updateSettings }: Appeara
           />
         </SettingItem>
         <SettingItem label="Line Height" description="Spacing between lines of text.">
-          <div className="flex items-center space-x-3">
-            <span className="text-xs text-[var(--settings-text-secondary)]">{settings.editor.lineHeight}</span>
+          <div className="flex items-center space-x-group">
+            <span className="text-xs text-ink-solid">{settings.editor.lineHeight}</span>
             <input
               type="range"
               min="1.2"
@@ -153,7 +153,7 @@ export default function AppearanceSettings({ settings, updateSettings }: Appeara
         {/* The editor's text at the chosen family, size and line height, so they're judged on text, not numbers. */}
         <div
           aria-hidden="true"
-          className="rounded-panel border-[0.5px] border-[var(--divider-subtle)] px-4 py-3 text-[var(--text-primary,#2D2D2B)] transition-[font-size,line-height] duration-200 ease-(--ease-out) motion-reduce:transition-none"
+          className="rounded-panel border-[0.5px] border-divider px-surface py-group text-ink transition-[font-size,line-height] duration-(--dur-base) ease-(--ease-out) motion-reduce:transition-none"
           style={{ fontSize: settings.editor.fontSize, lineHeight: settings.editor.lineHeight, fontFamily: resolveFontFamily(settings.appearance.fontFamily), fontWeight: UI_FONT_STYLES[settings.appearance.uiFontStyle].weight, fontStyle: UI_FONT_STYLES[settings.appearance.uiFontStyle].italic ? 'italic' : 'normal' }}
         >
           Notes that link to each other slowly become a map of what you know.
@@ -164,8 +164,8 @@ export default function AppearanceSettings({ settings, updateSettings }: Appeara
 
       <SettingSection title="Reading">
         <SettingItem label="Max Width" description="Maximum width of the editor content area.">
-          <div className="flex items-center space-x-3">
-            <span className="text-xs text-[var(--settings-text-secondary)]">{settings.appearance.maxWidth}px</span>
+          <div className="flex items-center space-x-group">
+            <span className="text-xs text-ink-solid">{settings.appearance.maxWidth}px</span>
             <input
               type="range"
               min="600"

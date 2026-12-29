@@ -29,7 +29,7 @@ export const BacklinksPanel = memo(function BacklinksPanel({ activeNote, notes, 
   }), [activeNoteTitle, notes, structuralBacklinks]);
 
   return (
-    <div className="flex-1 overflow-y-auto noa-panel-scroll noa-edge-fade-y px-1 pb-3 pt-2 font-ui">
+    <div className="flex-1 overflow-y-auto noa-panel-scroll noa-edge-fade-y px-bond pb-group pt-item font-ui">
       {!activeNote ? (
         <LinkNoNoteState />
       ) : (

@@ -180,7 +180,7 @@ export const NoteRail = memo(function NoteRail({ notes, tasks, activeNoteId, sea
       // Held: follows the pointer with no easing. Released: eases back into its slot. The slot is a flex `order`, not
       // a DOM position: moving the node would restart every CSS animation inside it (the tag rows' entrance).
       style: held
-        ? { order: order.indexOf(id), transform: `translateY(${drag!.dy}px)`, transition: 'none', zIndex: 1 }
+        ? { order: order.indexOf(id), transform: `translateY(${drag!.dy}px)`, transition: 'none', zIndex: 'var(--z-index-raised)' }
         : { order: order.indexOf(id), transition: 'transform var(--dur-base) var(--ease-out)' },
     };
   };
@@ -216,22 +216,22 @@ export const NoteRail = memo(function NoteRail({ notes, tasks, activeNoteId, sea
       data-dragging={drag ? 'true' : undefined}
       // The first card's top edge lines up with the top of the toolbar icons' drawn strokes (the glyphs sit ~2px
       // inside their boxes). The card covers the toolbar's line where they meet.
-      // The overlay floats: in a narrow window it reaches past the editor, over the sidebar's divider (z-30).
+      // The overlay floats: in a narrow window it reaches past the editor, over the sidebar's divider (z-overlay).
       // The overlay's box only bounds the panel: it lets clicks through (so the editor below it still counts as
       // "outside"), and the panel takes its content's height up to the window's bottom inset.
-      className={`absolute top-2 flex flex-col ${overlay ? 'pointer-events-none bottom-2 z-[31]' : 'bottom-0 z-20'}`}
+      className={`absolute top-2 flex flex-col ${overlay ? 'pointer-events-none bottom-2 z-overlay' : 'bottom-0 z-chrome'}`}
       style={{ right: RAIL_RIGHT, width: RAIL_WIDTH }}
     >
       {overlay ? (
         // The panel and its scroller are separate elements: the edge fade is a mask, which would also erase the
         // panel's border and shadow.
-        <div className="noa-rail-overlay pointer-events-auto flex min-h-0 flex-col overflow-hidden rounded-[10px]">
+        <div className="noa-rail-overlay pointer-events-auto flex min-h-0 flex-col overflow-hidden rounded-panel">
           <div className="noa-edge-fade-y flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none]">
             {DEFAULT_ORDER.map(id => cards[id])}
           </div>
         </div>
       ) : (
-        <div className="noa-edge-fade-y flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-px pb-3 [scrollbar-width:none]">
+        <div className="noa-edge-fade-y flex min-h-0 flex-1 flex-col gap-item overflow-y-auto p-px pb-group [scrollbar-width:none]">
           {DEFAULT_ORDER.map(id => cards[id])}
         </div>
       )}

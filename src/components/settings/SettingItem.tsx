@@ -23,14 +23,14 @@ export default function SettingItem({ label, description, children, stacked = fa
 
   if (stacked) {
     return (
-      <div id={anchorId} role="group" aria-labelledby={labelId} className="py-4 border-t border-[var(--settings-row-rule)] first:border-t-0 scroll-mt-16">
-        <div id={labelId} className="text-sm leading-5 text-[var(--text-primary,#2D2D2B)]">{label}</div>
+      <div id={anchorId} role="group" aria-labelledby={labelId} className="py-surface border-t border-wash first:border-t-0 scroll-mt-16">
+        <div id={labelId} className="text-sm text-ink">{label}</div>
         {description && (
-          <div className="text-sm leading-5 text-[var(--settings-text-muted)] mt-0.5">
+          <div className="text-sm text-ink-solid-muted mt-bond">
             {description}
           </div>
         )}
-        <div className="mt-3">
+        <div className="mt-group">
           {children}
         </div>
       </div>
@@ -38,11 +38,11 @@ export default function SettingItem({ label, description, children, stacked = fa
   }
 
   return (
-    <div id={anchorId} role="group" aria-labelledby={labelId} className="flex flex-col gap-3 py-4 border-t border-[var(--settings-row-rule)] first:border-t-0 scroll-mt-16 md:flex-row md:items-center md:justify-between">
-      <div className="min-w-0 md:flex-1 md:pr-10">
-        <div id={labelId} className="text-sm leading-5 text-[var(--text-primary,#2D2D2B)]">{label}</div>
+    <div id={anchorId} role="group" aria-labelledby={labelId} className="flex flex-col gap-group py-surface border-t border-wash first:border-t-0 scroll-mt-16 md:flex-row md:items-center md:justify-between">
+      <div className="min-w-0 md:flex-1 md:pr-section">
+        <div id={labelId} className="text-sm text-ink">{label}</div>
         {description && (
-          <div className="text-sm leading-5 text-[var(--settings-text-muted)] mt-0.5">
+          <div className="text-sm text-ink-solid-muted mt-bond">
             {description}
           </div>
         )}

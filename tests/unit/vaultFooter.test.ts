@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 
 const footerPath = fileURLToPath(new URL('../../src/components/sidebar/VaultFooter.tsx', import.meta.url));
 const appPath = fileURLToPath(new URL('../../src/App.tsx', import.meta.url));
-const indexCssPath = fileURLToPath(new URL('../../src/index.css', import.meta.url));
 
 describe('sidebar vault footer', () => {
   it('picks before disconnecting, then connects without re-opening the picker', async () => {
@@ -58,14 +57,15 @@ describe('sidebar vault footer', () => {
   });
 
   it('keeps its Escape from collapsing the sidebar behind it', async () => {
-    const footer = await readFile(footerPath, 'utf8');
+    const [footer, escapeHook] = await Promise.all([
+      readFile(footerPath, 'utf8'),
+      readFile(fileURLToPath(new URL('../../src/hooks/useEscapeKey.ts', import.meta.url)), 'utf8'),
+    ]);
 
     // useSidebarPreview closes on Escape from a later-bubbling window listener.
-    const escapeHandler = footer.slice(
-      footer.indexOf('const handleEscape'),
-      footer.indexOf("document.addEventListener('mousedown'")
-    );
-    expect(escapeHandler).toContain('e.stopPropagation();');
+    expect(footer).toContain('useEscapeKey(isOpen, () => setIsOpen(false));');
+    expect(escapeHook).toContain('event.stopPropagation();');
+    expect(escapeHook).toContain("document.addEventListener('keydown', onKeyDown, true);");
   });
 
   it('states workspace and vault as separate rows rather than one conflated label', async () => {
@@ -97,27 +97,14 @@ describe('sidebar vault footer', () => {
     expect(sidebar).not.toContain('TagBrowser');
     expect(rail).toContain('<CalendarPanel');
     expect(rail).toContain('<TagBrowser');
-    expect(footer).toContain('shrink-0 border-t-[0.5px] pl-2 pr-[7px] py-1');
-    expect(footer).toContain('<Settings size={14} />');
+    expect(footer).toContain('shrink-0 border-t-[0.5px] px-item py-bond');
+    expect(footer).toContain('<Settings />');
   });
 
-  it('uses only dark-mode-remapped text colors', async () => {
-    const [footer, indexCss] = await Promise.all([
-      readFile(footerPath, 'utf8'),
-      readFile(indexCssPath, 'utf8'),
-    ]);
+  it('takes its text colours from theme variables', async () => {
+    const footer = await readFile(footerPath, 'utf8');
 
-    // Dark theme remaps these classes per opacity step; a step with no rule keeps near-black text on dark.
-    const stepsIn = (source: string, pattern: RegExp) =>
-      new Set([...source.matchAll(pattern)].map((match) => match[1]));
-
-    const remapped = stepsIn(indexCss, /\.text-\\\[\\#2D2D2B\\\]\\\/(\d+)/g);
-    const remappedHover = stepsIn(indexCss, /\.hover\\:text-\\\[\\#2D2D2B\\\]\\\/(\d+)/g);
-    const used = stepsIn(footer, /(?<!hover:)text-\[#2D2D2B\]\/(\d+)/g);
-    const usedHover = stepsIn(footer, /hover:text-\[#2D2D2B\]\/(\d+)/g);
-
-    expect(remapped.size).toBeGreaterThan(0);
-    expect([...used].filter((step) => !remapped.has(step))).toEqual([]);
-    expect([...usedHover].filter((step) => !remappedHover.has(step))).toEqual([]);
+    expect(footer).toContain('text-ink');
+    expect(footer).not.toMatch(/text-\[(#|rgba?\()/);
   });
 });

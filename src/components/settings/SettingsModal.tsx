@@ -224,8 +224,8 @@ export default function SettingsModal({
   return (
     <div
       data-settings-backdrop="true"
-      className="fixed inset-0 z-[60] flex items-center justify-center backdrop-blur-[4px] p-4 transition-opacity duration-150"
-      style={{ backgroundColor: mounted ? 'rgba(0,0,0,0.4)' : 'rgba(0,0,0,0)' }}
+      className="fixed inset-0 z-modal flex items-center justify-center backdrop-blur-[4px] p-surface transition-opacity"
+      style={{ backgroundColor: mounted ? 'var(--color-scrim)' : 'transparent' }}
       onMouseDown={(e) => { pressStartedOnBackdrop.current = e.target === e.currentTarget; }}
       onClick={(e) => {
         if (pressStartedOnBackdrop.current && e.target === e.currentTarget) onClose();
@@ -238,21 +238,21 @@ export default function SettingsModal({
         aria-modal="true"
         aria-label="Settings"
         tabIndex={-1}
-        className="noa-settings-dialog relative w-full max-w-[1024px] h-full max-h-[calc(100vh-2rem)] bg-[var(--bg-primary,#FCFCFB)] rounded-[12px] overflow-hidden flex flex-col font-ui transition-[opacity,transform] duration-150 md:max-h-[800px] outline-none"
+        className="shadow-dialog relative w-full max-w-[1024px] h-full max-h-[calc(100vh-2rem)] bg-page rounded-dialog overflow-hidden flex flex-col font-ui transition-[opacity,transform] md:max-h-[800px] outline-none"
         style={{ opacity: mounted ? 1 : 0, transform: mounted ? 'scale(1)' : 'scale(0.97)' }}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleFocusTrap}
       >
         {/* Title bar: "Settings" on the left, close on the right, one hairline under it. */}
-        <div className="flex h-11 shrink-0 items-center justify-between border-b border-[var(--divider-subtle)] pl-4 pr-3">
-          <h1 className="text-[15px] font-medium text-[var(--text-primary,#2D2D2B)]">Settings</h1>
+        <div className="flex h-11 shrink-0 items-center justify-between border-b border-divider pl-surface pr-group">
+          <h1 className="text-title font-medium text-ink">Settings</h1>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close settings"
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--settings-text-secondary)] transition-colors hover:bg-[var(--settings-fill-hover)] hover:text-[var(--text-primary)] noa-press"
+            className="noa-icon-button text-ink-solid transition-colors hover:bg-wash hover:text-ink noa-press"
           >
-            <X size={18} />
+            <X />
           </button>
         </div>
 
@@ -263,14 +263,14 @@ export default function SettingsModal({
             id={`settings-panel-${activeTab}`}
             role="tabpanel"
             aria-labelledby={`settings-tab-${activeTab}`}
-            className="noa-settings-scroll flex-1 px-6 pb-6 pt-4 bg-[var(--bg-primary,#FCFCFB)] overflow-y-auto [scrollbar-gutter:stable]"
+            className="noa-settings-scroll flex-1 px-region pb-region pt-surface bg-page overflow-y-auto [scrollbar-gutter:stable]"
           >
             {activeTab === 'appearance' && (
               <AppearanceSettings settings={settings} updateSettings={updateSettings} />
             )}
 
             {(activeTab === 'general' || activeTab === 'notes') && (
-              <div className="space-y-10">
+              <div className="space-y-section">
                 <WritingSettings
                   group={activeTab}
                   settings={settings}
@@ -293,8 +293,8 @@ export default function SettingsModal({
                         ['Escape', 'Clear search / close panel'],
                       ].map(([key, desc]) => (
                         <tr key={key}>
-                          <td className="py-1.5 pr-4 font-medium text-[var(--accent-color,#CC7D5E)] whitespace-nowrap w-44 align-top">{key}</td>
-                          <td className="py-1.5 text-[var(--settings-text-muted)]">{desc}</td>
+                          <td className="py-item pr-surface font-medium text-accent whitespace-nowrap w-44 align-top">{key}</td>
+                          <td className="py-item text-ink-solid-muted">{desc}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -343,7 +343,7 @@ export default function SettingsModal({
             )}
 
             {activeTab === 'about' && (
-              <div className="space-y-10">
+              <div className="space-y-section">
                 <SettingSection title="Noa" description="A local-first Markdown knowledge base. Notes live in this device's browser storage — no account, no server, no sync.">
                   <img
                     src={fable5VerifiedBadge}
@@ -364,7 +364,7 @@ export default function SettingsModal({
                   </a>
                 </SettingSection>
                 <SettingSection title="Diagnostics" description="Export a local-only diagnostics bundle for support. Nothing is uploaded.">
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-group">
                     <SettingsButton
                       onClick={handleExportDiagnostics}
                       disabled={diagnosticsState === 'exporting'}
@@ -372,10 +372,10 @@ export default function SettingsModal({
                       <span>{diagnosticsState === 'exporting' ? 'Preparing…' : 'Export Diagnostics'}</span>
                     </SettingsButton>
                     {diagnosticsState === 'success' && (
-                      <span className="text-xs text-[var(--settings-text-secondary)]">Saved to your downloads.</span>
+                      <span className="text-xs text-ink-solid">Saved to your downloads.</span>
                     )}
                     {diagnosticsState === 'error' && (
-                      <span className="text-xs text-[#A93B3B]">Export failed. Try again.</span>
+                      <span className="text-xs text-danger">Export failed. Try again.</span>
                     )}
                   </div>
                 </SettingSection>

@@ -70,7 +70,7 @@ export default function WorkspaceSection({
           }}
           maxLength={60}
           aria-label="Workspace name"
-          className={settingsFieldClass('px-3 py-1.5 w-56 font-ui')}
+          className={settingsFieldClass('h-8 px-group w-56 font-ui')}
         />
       </SettingItem>
 
@@ -95,14 +95,14 @@ export default function WorkspaceSection({
           }}
           className="w-full md:w-auto"
         >
-          <FolderOpen size={14} />
+          <FolderOpen />
           <span>Import</span>
         </SettingsButton>
       </SettingItem>
 
       <SettingItem label="New Workspace" description="Replace the current workspace with an empty one. Export a backup first.">
         <SettingsButton onClick={onCreateWorkspace} className="w-full md:w-auto">
-          <PlusSquare size={14} />
+          <PlusSquare />
           <span>Create</span>
         </SettingsButton>
       </SettingItem>
@@ -124,36 +124,36 @@ export default function WorkspaceSection({
           description={fsHandle ? `Using ${fsHandle.name} as the Markdown vault (${syncStatusLabel})` : 'Open existing Markdown files and save edits back to their folder.'}
           stacked
         >
-          <div className="space-y-3">
-            <p className="text-sm text-[var(--text-primary,#2D2D2B)]">With a folder connected, it becomes your workspace: edits and new notes are written to it. Noa's local notes are hidden until you disconnect, and are not deleted.</p>
+          <div className="space-y-group">
+            <p className="text-sm text-ink">With a folder connected, it becomes your workspace: edits and new notes are written to it. Noa's local notes are hidden until you disconnect, and are not deleted.</p>
             {fsHandle ? (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-item">
                 <SettingsButton onClick={onDisconnectFolder} disabled={connectingFs}>
-                  <Unlink size={14} />
+                  <Unlink />
                   <span>Disconnect</span>
                 </SettingsButton>
                 {onRetryFsSync && (
                   <SettingsButton variant="primary" onClick={onRetryFsSync} disabled={connectingFs}>
-                    <HardDrive size={14} />
+                    <HardDrive />
                     <span>Retry Sync</span>
                   </SettingsButton>
                 )}
               </div>
             ) : (
               <SettingsButton variant="primary" onClick={onConnectFolder} disabled={connectingFs}>
-                {connectingFs ? <Loader2 size={14} className="animate-spin" /> : <HardDrive size={14} />}
+                {connectingFs ? <Loader2 className="animate-spin" /> : <HardDrive />}
                 <span>{connectingFs ? 'Connecting…' : 'Connect Folder'}</span>
               </SettingsButton>
             )}
 
-            <p className="text-xs text-[var(--settings-text-muted)] leading-relaxed">
+            <p className="text-xs text-ink-solid-muted leading-5">
               {fsLastSyncAt && `Last successful sync: ${new Date(fsLastSyncAt).toLocaleString()}. `}
               {fsHandle
                 ? 'Edits to notes from this folder write to disk. External changes are checked when Noa regains focus and every 60 seconds while visible. Retry Sync refreshes now.'
                 : `Sync status: ${syncStatusLabel}.`}
             </p>
             {fsSyncError && (
-              <p className="text-xs text-[var(--text-primary,#2D2D2B)] border border-[color-mix(in_srgb,var(--accent-color,#CC7D5E)_50%,transparent)] bg-[var(--surface-page,#F9F9F7)] rounded-chip px-2 py-1">
+              <p className="text-xs text-ink border border-accent-line bg-page rounded-md px-item py-bond">
                 Sync error: {fsSyncError}
               </p>
             )}

@@ -24,14 +24,14 @@ export const PropertiesPanel = memo(function PropertiesPanel({ activeNote, notes
 
   if (!activeNote || !frontmatter) {
     return (
-      <div className="flex-1 overflow-y-auto noa-panel-scroll px-3 pb-3 pt-2">
-        <div className="noa-hint-in text-xs font-ui text-center py-8 text-[var(--sidebar-text-muted,#898781)]">No note selected</div>
+      <div className="flex-1 overflow-y-auto noa-panel-scroll px-group pb-group pt-item">
+        <div className="noa-hint-in text-xs font-ui text-center py-page text-ink-solid-muted">No note selected</div>
       </div>
     );
   }
 
   return (
-    <div className="flex-1 overflow-y-auto noa-panel-scroll noa-edge-fade-y px-3 pb-3 pt-2" style={fontSize ? { fontSize: `${fontSize}px` } : undefined}>
+    <div className="flex-1 overflow-y-auto noa-panel-scroll noa-edge-fade-y px-group pb-group pt-item" style={fontSize ? { fontSize: `${fontSize}px` } : undefined}>
       <PropertiesBlock
         compact
         block={frontmatter.block}

@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { useOutsidePointerDown } from '../../hooks/useOutsidePointerDown';
 import { SyncStatus } from '../../types';
 import { UpdateButton } from './UpdateButton';
 import { Check, ChevronsUpDown, HardDrive, RefreshCcw, Settings, Unlink } from '@/src/lib/icons';
+import { ICON_SIZE } from '@/src/lib/iconSize';
 
 export interface VaultFooterProps {
   /** Always present: the local IndexedDB workspace this app is showing. */
@@ -40,15 +42,11 @@ function syncLabel(status: SyncStatus, lastSyncAt?: string | null): string {
   return `Synced ${new Date(lastSyncAt).toLocaleDateString()}`;
 }
 
-/** Shared by the gear and the Calendar/Tags toggles. Swaps the colour class, not an inline style: ThemeInjector's !important rules would beat it. */
-const footerIconButton = (active = false) =>
-  `p-1.5 shrink-0 rounded-lg noa-sidebar-hover-surface ${active ? 'text-[#CC7D5E]' : 'text-[var(--sidebar-text,#52514E)] hover:text-[#2D2D2B]'} noa-press transition-colors cursor-pointer`;
-
 const DOT_CLASS: Record<SyncStatus, string> = {
-  idle: 'bg-[var(--text-primary,#2D2D2B)]/30',
-  syncing: 'bg-[#D9862B]',
-  ready: 'bg-[#6E8B63]',
-  error: 'bg-[#C24444]',
+  idle: 'bg-ink-ghost',
+  syncing: 'bg-warning-fill',
+  ready: 'bg-success',
+  error: 'bg-danger',
 };
 
 export function VaultFooter({
@@ -71,23 +69,13 @@ export function VaultFooter({
   const [confirmSwitch, setConfirmSwitch] = useState(false);
   useOutsidePointerDown(isOpen, (target) => target.closest('[data-vault-menu], [data-vault-btn]'), () => setIsOpen(false));
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      // Stop propagation: the sidebar's hover preview also listens for Escape on window and would collapse with the menu.
-      e.stopPropagation();
-      setIsOpen(false);
-    };
-    document.addEventListener('keydown', handleEscape);
-    return () => document.removeEventListener('keydown', handleEscape);
-  }, [isOpen]);
+  useEscapeKey(isOpen, () => setIsOpen(false));
 
   useEffect(() => { if (!isOpen) setConfirmSwitch(false); }, [isOpen]);
 
   const label = workspaceName.trim() || 'Workspace';
   const status = syncLabel(syncStatus, lastSyncAt);
-  const itemClass = 'noa-sidebar-hover-surface flex items-center gap-2.5 w-full rounded-lg px-2.5 h-8 shrink-0 text-left text-body font-ui text-[var(--text-primary,#2D2D2B)] transition-colors disabled:opacity-40 disabled:pointer-events-none';
+  const itemClass = 'noa-menu-row noa-sidebar-hover-surface font-ui text-ink transition-colors disabled:opacity-40 disabled:pointer-events-none';
 
   const run = (action?: () => void) => {
     setIsOpen(false);
@@ -96,33 +84,33 @@ export function VaultFooter({
 
   return (
     <div
-      className="noa-sidebar-section-surface relative flex items-center gap-0.5 shrink-0 border-t-[0.5px] pl-2 pr-[7px] py-1"
-      style={{ borderTopColor: 'var(--panel-divider, #2D2D2B)' }}
+      className="noa-sidebar-section-surface relative flex items-center gap-bond shrink-0 border-t-[0.5px] px-item py-bond"
+      style={{ borderTopColor: 'var(--divider-subtle)' }}
     >
       {isOpen && (
         <div
           data-vault-menu
           role="menu"
-          className="absolute bottom-full left-1 z-50 mb-1 w-[calc(100%-0.5rem)] min-w-[190px] rounded-panel bg-[var(--surface-page,#F9F9F7)] noa-floating-panel p-1 flex flex-col"
+          className="absolute bottom-full left-1 z-menu mb-bond w-[calc(100%-0.5rem)] min-w-[190px] rounded-panel bg-sheet shadow-floating p-bond flex flex-col"
         >
           {confirmSwitch ? (
-            <div className="px-2 py-1.5 flex flex-col gap-2">
-              <p className="text-xs font-ui text-[#2D2D2B] leading-relaxed">
+            <div className="px-item py-item flex flex-col gap-item">
+              <p className="text-xs font-ui text-ink leading-5">
                 Switch from "{vaultName}" to another folder?
                 After you select a folder, the current vault's notes and folders leave the workspace and their tabs close.
                 The files on disk are untouched. Cancelling keeps the current vault connected.
               </p>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-item">
                 <button
                   role="menuitem"
-                  className="flex-1 rounded-md px-2 py-1 text-xs font-ui bg-[var(--accent-color,#CC7D5E)] text-[var(--bg-primary,#FCFCFB)] transition-opacity hover:opacity-90"
+                  className="flex-1 rounded-md px-item py-bond text-xs font-ui bg-accent text-page transition-opacity hover:opacity-90"
                   onClick={() => run(onSwitchVault)}
                 >
                   Continue
                 </button>
                 <button
                   role="menuitem"
-                  className="noa-sidebar-hover-surface flex-1 rounded-md px-2 py-1 text-xs font-ui text-[#2D2D2B] transition-colors"
+                  className="noa-sidebar-hover-surface flex-1 rounded-md px-item py-bond text-xs font-ui text-ink transition-colors"
                   onClick={() => setConfirmSwitch(false)}
                 >
                   Cancel
@@ -132,22 +120,22 @@ export function VaultFooter({
           ) : (
             <>
               {/* Workspace and vault coexist: the workspace is always present, the vault is an optional mirrored folder. */}
-              <div className="flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-body font-ui text-[var(--text-primary,#2D2D2B)]">
-                <Check size={13} className="shrink-0 text-[var(--sidebar-text-muted,#898781)]" />
+              <div className="noa-menu-row font-ui text-ink">
+                <Check className="shrink-0 text-ink-solid-muted" />
                 <span className="truncate" data-capture-redact>{label}</span>
-                <span className="ml-auto shrink-0 text-xs text-[var(--sidebar-text-muted,#898781)]">Workspace</span>
+                <span className="ml-auto shrink-0 text-xs text-ink-solid-muted">Workspace</span>
               </div>
 
-              <div className="mx-2.5 my-1 h-px bg-[var(--divider-subtle)]" />
+              <div className="mx-item my-bond h-px bg-divider" />
 
               {vaultName ? (
                 <>
-                  <div className="px-2.5 pt-1.5 pb-1.5">
-                    <div className="flex items-center gap-2.5 text-body font-ui text-[var(--text-primary,#2D2D2B)]">
-                      <HardDrive size={13} className="shrink-0 text-[var(--sidebar-text-muted,#898781)]" />
+                  <div className="px-item py-item">
+                    <div className="flex items-center gap-item text-body font-ui text-ink">
+                      <HardDrive className="shrink-0 text-ink-solid-muted" />
                       <span className="truncate" data-capture-redact>{vaultName}</span>
                     </div>
-                    <div className="mt-1 flex items-center gap-1.5 pl-[23px] text-xs font-ui text-[var(--sidebar-text-muted,#898781)]">
+                    <div className="mt-bond flex items-center gap-bond pl-hang text-xs font-ui text-ink-solid-muted">
                       <span className="shrink-0">
                         <span className={`inline-block h-1.5 w-1.5 rounded-full align-middle ${DOT_CLASS[syncStatus]}`} />
                       </span>
@@ -156,42 +144,42 @@ export function VaultFooter({
                   </div>
                   {syncStatus === 'error' && onRetrySync && (
                     <button role="menuitem" className={itemClass} onClick={() => run(onRetrySync)} disabled={busy}>
-                      <RefreshCcw size={13} className="shrink-0 text-[var(--sidebar-text-muted,#898781)]" />
+                      <RefreshCcw className="shrink-0 text-ink-solid-muted" />
                       <span>Retry sync</span>
                     </button>
                   )}
                   {onSwitchVault && (
                     <button role="menuitem" className={itemClass} onClick={() => setConfirmSwitch(true)} disabled={busy}>
-                      <ChevronsUpDown size={13} className="shrink-0 text-[var(--sidebar-text-muted,#898781)]" />
+                      <ChevronsUpDown className="shrink-0 text-ink-solid-muted" />
                       <span>Switch vault folder…</span>
                     </button>
                   )}
                   {onDisconnectVault && (
                     <button role="menuitem" className={itemClass} onClick={() => run(onDisconnectVault)} disabled={busy}>
-                      <Unlink size={13} className="shrink-0 text-[var(--sidebar-text-muted,#898781)]" />
+                      <Unlink className="shrink-0 text-ink-solid-muted" />
                       <span>Disconnect vault</span>
                     </button>
                   )}
                 </>
               ) : (
                 <>
-                  <div className="flex h-8 items-center gap-2.5 px-2.5 text-body font-ui text-[var(--sidebar-text-muted,#898781)]">
-                    <Unlink size={13} className="shrink-0" />
+                  <div className="noa-menu-row font-ui text-ink-solid-muted">
+                    <Unlink className="shrink-0" />
                     <span className="truncate">No vault connected</span>
                   </div>
                   {onConnectVault && (
                     <button role="menuitem" className={itemClass} onClick={() => run(onConnectVault)} disabled={busy}>
-                      <HardDrive size={13} className="shrink-0 text-[var(--sidebar-text-muted,#898781)]" />
+                      <HardDrive className="shrink-0 text-ink-solid-muted" />
                       <span>Connect vault folder…</span>
                     </button>
                   )}
                 </>
               )}
 
-              <div className="mx-2.5 my-1 h-px bg-[var(--divider-subtle)]" />
+              <div className="mx-item my-bond h-px bg-divider" />
 
               <button role="menuitem" className={itemClass} onClick={() => run(onOpenWorkspaceSettings)}>
-                <Settings size={13} className="shrink-0 text-[var(--sidebar-text-muted,#898781)]" />
+                <Settings className="shrink-0 text-ink-solid-muted" />
                 <span>Workspace settings…</span>
               </button>
             </>
@@ -202,20 +190,20 @@ export function VaultFooter({
       <button
         data-vault-btn
         onClick={() => setIsOpen(v => !v)}
-        className="noa-sidebar-hover-surface flex items-center min-w-0 h-8 rounded-lg pl-[7px] pr-3.5 text-caption font-ui text-[var(--sidebar-text-muted,#898781)] hover:text-[#2D2D2B] transition-colors cursor-pointer"
+        className="noa-sidebar-hover-surface flex items-center min-w-0 h-8 rounded-lg pl-item pr-group text-caption font-ui text-ink-solid-muted hover:text-ink transition-colors cursor-pointer"
         title={vaultName ? `${label} · vault: ${vaultName} (${syncError || status})` : `${label} · no vault connected`}
         aria-haspopup="menu"
         aria-expanded={isOpen}
       >
-        {/* A 14px slot on the folder-row icon rail; the label starts where
+        {/* A 16px slot on the folder-row icon rail; the label starts where
             folder names do. The glyph stays small inside it. */}
-        <span className="mr-2 flex w-3.5 shrink-0 justify-center" aria-hidden>
-          <ChevronsUpDown size={11} />
+        <span className="mr-item flex w-4 shrink-0 justify-center" aria-hidden>
+          <ChevronsUpDown size={ICON_SIZE.glyph} />
         </span>
         <span className="truncate" data-capture-redact>{vaultName ?? label}</span>
         {/* Inline vertical-align:middle centres on the x-height; a flex child would centre on the line box and read ~1.5px high. */}
         {vaultName && (
-          <span className="ml-1.5 shrink-0" aria-hidden>
+          <span className="ml-bond shrink-0" aria-hidden>
             <span className={`inline-block h-1.5 w-1.5 rounded-full align-middle ${DOT_CLASS[syncStatus]}`} />
           </span>
         )}
@@ -226,11 +214,11 @@ export function VaultFooter({
         {actions}
         <button
           onClick={onOpenSettings}
-          className={footerIconButton()}
+          className="noa-icon-button noa-sidebar-hover-surface text-ink-solid hover:text-ink noa-press transition-colors cursor-pointer"
           title="Settings"
           aria-label="Open settings"
         >
-          <Settings size={14} />
+          <Settings />
         </button>
       </div>
     </div>

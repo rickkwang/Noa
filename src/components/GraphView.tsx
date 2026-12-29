@@ -853,14 +853,14 @@ export default memo(function GraphView({
   return (
     <div ref={containerRef} className="relative w-full h-full overflow-hidden flex items-center justify-center">
       {overPerfThreshold && !perfBannerDismissed && (
-        <div className="absolute top-2 left-2 right-2 z-10 border border-[color-mix(in_srgb,var(--accent-color,#CC7D5E)_60%,transparent)] bg-[color-mix(in_srgb,var(--surface-page,#F9F9F7)_90%,transparent)] px-3 py-1.5 text-xs text-[color-mix(in_srgb,var(--text-primary,#2D2D2B)_70%,transparent)] font-ui flex items-center justify-between gap-2">
+        <div className="absolute top-2 left-2 right-2 z-sticky border border-accent-line bg-page/90 px-group py-item text-xs text-ink-muted font-ui flex items-center justify-between gap-item">
           <span>Graph contains {graphData.nodes.length} nodes and may render slowly.</span>
-          <span className="flex items-center gap-2 shrink-0">
+          <span className="flex items-center gap-item shrink-0">
             {onEnableHideIsolated && (
               <button
                 type="button"
                 onClick={onEnableHideIsolated}
-                className="transition-colors hover:text-[var(--accent-color,#CC7D5E)] underline underline-offset-2"
+                className="transition-colors hover:text-accent underline underline-offset-2"
               >
                 Hide isolated nodes
               </button>
@@ -869,7 +869,7 @@ export default memo(function GraphView({
               type="button"
               onClick={() => setPerfBannerDismissed(true)}
               aria-label="Dismiss performance warning"
-              className="transition-colors hover:text-[var(--accent-color,#CC7D5E)] leading-none"
+              className="transition-colors hover:text-accent leading-none"
             >
               ×
             </button>
@@ -1039,17 +1039,17 @@ export default memo(function GraphView({
       />
       </div>
       {graphData.nodes.length === 0 && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 px-6 text-center pointer-events-none">
+        <div className="absolute inset-0 z-sticky flex flex-col items-center justify-center gap-item px-region text-center pointer-events-none">
           {/* 70% is the contrast floor for 12px text on these surfaces. */}
-          <p className={`text-xs font-ui ${isDark ? 'text-[rgba(249,249,247,0.7)]' : 'text-[rgba(45,45,43,0.7)]'}`}>
+          <p className="text-xs font-ui text-ink-muted">
             {notes.length === 0 ? 'No notes to graph yet' : 'No notes match the current filters'}
           </p>
           {notes.length > 0 && onClearFilters && (
             <button
               type="button"
               onClick={onClearFilters}
-              className={`noa-graph-control-surface noa-graph-control-button pointer-events-auto h-5 rounded-md px-2 text-micro font-ui transition-colors hover:text-[var(--accent-color,#CC7D5E)] ${
-                isDark ? 'text-[rgba(249,249,247,0.7)]' : 'text-[rgba(45,45,43,0.7)]'
+              className={`noa-graph-control-surface noa-graph-control-button pointer-events-auto h-5 rounded-md px-item text-micro font-ui transition-colors hover:text-accent ${
+                'text-ink-muted'
               }`}
             >
               Clear filters
@@ -1059,16 +1059,16 @@ export default memo(function GraphView({
       )}
       {/* Nodes and labels dissolve into the card's top and bottom edges rather than being cut off there. Card-coloured
           washes, not a mask: a mask on the container would fade the banner and focus list above too. Eased stops,
-          as the other edge fades use; below z-10 so those overlays stay crisp. */}
+          as the other edge fades use; below z-sticky so those overlays stay crisp. */}
       {(['top', 'bottom'] as const).map((edge) => (
         <div
           key={edge}
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-x-0 z-[5] h-7 ${edge === 'top' ? 'top-0' : 'bottom-0'}`}
+          className={`pointer-events-none absolute inset-x-0 z-raised h-7 ${edge === 'top' ? 'top-0' : 'bottom-0'}`}
           style={{ background: `linear-gradient(to ${edge === 'top' ? 'bottom' : 'top'}, ${bgColor} 0%, color-mix(in srgb, ${bgColor} 84%, transparent) 25%, color-mix(in srgb, ${bgColor} 50%, transparent) 50%, color-mix(in srgb, ${bgColor} 16%, transparent) 75%, transparent 100%)` }}
         />
       ))}
-      <nav aria-label="Graph nodes" className="absolute left-2 top-2 z-20">
+      <nav aria-label="Graph nodes" className="absolute left-2 top-2 z-chrome">
         {graphData.nodes.filter((node) => !node.ghost).map((node) => {
           const degree = node.degree ?? 0;
           return (
@@ -1080,9 +1080,7 @@ export default memo(function GraphView({
               onClick={() => onNavigateToNoteById(String(node.id))}
               onFocus={() => setHoveredNodeId(String(node.id))}
               onBlur={() => setHoveredNodeId(null)}
-              className={`sr-only focus:not-sr-only focus:block focus:max-w-56 focus:truncate focus:rounded-md focus:border focus:px-2 focus:py-1 focus:text-xs focus:font-ui focus:outline-none ${
-                isDark ? 'focus:bg-[var(--bg-secondary)] focus:text-[var(--ink-on-dark,#F9F9F7)]' : 'focus:bg-[#FCFCFB] focus:text-[var(--text-primary,#2D2D2B)]'
-              }`}
+              className="sr-only focus:not-sr-only focus:block focus:max-w-56 focus:truncate focus:rounded-md focus:border focus:px-item focus:py-bond focus:text-xs focus:font-ui focus:outline-none focus:bg-page focus:text-ink"
             >
               {node.name}
             </button>

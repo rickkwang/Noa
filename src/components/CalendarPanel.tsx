@@ -235,38 +235,38 @@ export default function CalendarPanel({
   // The rail card supplies the title row; this is only its body.
   if (!isBodyMounted) return null;
   return (
-    <div className="select-none px-2 pt-1 pb-1.5 font-ui">
+    <div className="select-none px-item pt-bond pb-bond font-ui">
       {/* Summary line, like the tags card: the month in ink, then the selected range (or the edited count) muted. */}
-      <div className="flex h-[26px] items-center gap-1">
+      <div className="flex h-7 items-center gap-bond">
         <button
           type="button"
           onClick={goToToday}
           title="Jump to today"
           aria-label="Jump to today"
           data-today={isViewingToday}
-          className="noa-cal-month min-w-0 truncate rounded-md px-1 text-left text-body leading-[19px]"
+          className="noa-cal-month min-w-0 truncate rounded-md px-bond text-left text-body"
         >
           {monthName} <span className="noa-rail-muted">{year}</span>
         </button>
         <span className="ms-auto flex shrink-0">
-          <button type="button" onClick={prevMonth} aria-label="Previous month" className="noa-cal-nav noa-rail-muted flex size-[26px] items-center justify-center rounded-md">
-            <ChevronLeft size={14} />
+          <button type="button" onClick={prevMonth} aria-label="Previous month" className="noa-cal-nav noa-rail-muted noa-icon-button">
+            <ChevronLeft />
           </button>
-          <button type="button" onClick={nextMonth} aria-label="Next month" className="noa-cal-nav noa-rail-muted flex size-[26px] items-center justify-center rounded-md">
-            <ChevronRight size={14} />
+          <button type="button" onClick={nextMonth} aria-label="Next month" className="noa-cal-nav noa-rail-muted noa-icon-button">
+            <ChevronRight />
           </button>
         </span>
       </div>
 
       {/* Weekday headers */}
-      <div className="grid grid-cols-7 pt-1.5">
+      <div className="grid grid-cols-7 pt-bond">
         {WEEKDAYS.map(wd => (
-          <div key={wd} className="noa-rail-muted flex h-5 items-center justify-center text-xs leading-[15px]">{wd}</div>
+          <div key={wd} className="noa-rail-muted flex h-5 items-center justify-center text-xs">{wd}</div>
         ))}
       </div>
 
-      {/* Day grid: seven equal columns across the card, 30px rows. */}
-      <div className="grid grid-cols-7 gap-y-0.5" onDragStart={e => e.preventDefault()}>
+      {/* Day grid: seven equal columns across the card, 28px rows. */}
+      <div className="grid grid-cols-7 gap-y-bond" onDragStart={e => e.preventDefault()}>
         {gridDates.map((date) => {
           const dateStr = toKey(date);
           const meta = dayMeta.get(dateStr);
@@ -297,7 +297,7 @@ export default function CalendarPanel({
               data-range={inRange ? (isRangeEdge ? 'edge' : 'mid') : undefined}
               // Neighbouring-month days recede, except inside a range, which keeps its days at full strength.
               data-outside={(date.getMonth() !== month && !inRange) || undefined}
-              className="noa-cal-day relative flex h-[30px] items-center justify-center rounded-md text-xs tabular-nums"
+              className="noa-cal-day relative flex h-7 items-center justify-center rounded-md text-xs tabular-nums"
               onClick={(e) => handleDayClick(dateStr, e.shiftKey)}
               onPointerDown={handlePointerDown(dateStr)}
               onPointerEnter={handlePointerEnter(dateStr)}
@@ -307,7 +307,7 @@ export default function CalendarPanel({
             >
               <span className="leading-none">{date.getDate()}</span>
               {!isActive && (noteDot || taskDot) && (
-                <span className="pointer-events-none absolute bottom-[3px] left-0 right-0 flex items-center justify-center gap-[2px]">
+                <span className="pointer-events-none absolute bottom-[3px] left-0 right-0 flex items-center justify-center gap-bond">
                   {noteDot && <span data-dot={meta!.daily ? 'daily' : 'note'} className="noa-cal-dot size-[3px] rounded-full" />}
                   {taskDot && <span data-dot={meta!.overdue > 0 ? 'overdue' : 'due'} className="noa-cal-dot size-[3px] rounded-full" />}
                 </span>
@@ -320,8 +320,8 @@ export default function CalendarPanel({
       {/* The selected range, as a muted line under the grid; "edited", not "notes": the filter runs on updatedAt.
           Only shown with a range: the rail is top-anchored, so it pushes the presets down, never the grid. */}
       {activeRange ? (
-        <div className="flex h-[26px] items-center gap-1.5 px-1 text-xs leading-[15px]">
-          <span className="truncate text-[var(--text-primary,#2D2D2B)]">
+        <div className="flex h-7 items-center gap-bond px-bond text-xs">
+          <span className="truncate text-ink">
             {activeRange.start === activeRange.end
               ? shortDate(activeRange.start)
               : `${shortDate(activeRange.start)} – ${shortDate(activeRange.end)}`}
@@ -329,18 +329,18 @@ export default function CalendarPanel({
           <span className="noa-rail-muted shrink-0 tabular-nums" title="Notes edited in this range">
             {rangeNoteCount} {rangeNoteCount === 1 ? 'note' : 'notes'} edited
           </span>
-          <button type="button" onClick={clearRange} aria-label="Clear date filter" className="noa-cal-nav noa-rail-muted ms-auto shrink-0 rounded-md px-1">
+          <button type="button" onClick={clearRange} aria-label="Clear date filter" className="noa-cal-nav noa-rail-muted ms-auto shrink-0 rounded-md px-bond">
             Clear
           </button>
         </div>
-      ) : <div className="h-1.5" />}
+      ) : <div className="h-item" />}
 
       <div>
         <div className="noa-segmented-track relative flex items-center rounded-lg p-px text-xs" role="group" aria-label="Date range presets">
           {/* One shared indicator slides between equal-width slots; no gap so translateX(i * 100%) lands exactly. */}
           <span
             aria-hidden="true"
-            className="noa-segment-indicator pointer-events-none absolute top-px bottom-px left-px rounded-[7px]"
+            className="noa-raised-thumb noa-segment-indicator pointer-events-none absolute top-px bottom-px left-px rounded-md"
             data-visible={selectedPresetIndex !== -1}
             data-slide={indicator.slide}
             style={{ width: `calc((100% - 2px) / ${PRESETS.length})`, transform: `translateX(${indicator.index * 100}%)` }}
@@ -353,7 +353,7 @@ export default function CalendarPanel({
                 type="button"
                 onClick={() => (isSelected ? clearRange() : applyRange(presetRange(preset)))}
                 aria-pressed={isSelected}
-                className="noa-segment relative flex h-6 flex-1 items-center justify-center rounded-[7px]"
+                className="noa-segment relative flex h-6 flex-1 items-center justify-center rounded-md"
               >
                 {preset}
               </button>

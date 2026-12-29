@@ -1,7 +1,5 @@
-// Single source for the app's surface colours. ThemeInjector publishes these as
-// CSS variables; code that needs a literal (Electron window colour, inline SVG)
-// reads them here. public/theme-bootstrap.js can't import, so it restates
-// primary/secondary and tests/unit/themePalette.test.ts keeps it in sync.
+// The app's surface colours for code that needs a literal (Electron window colour, inline SVG, canvas). index.css holds the
+// same values as CSS variables, and public/theme-bootstrap.js restates primary; tests keep all three in sync.
 export const THEME_SURFACES = {
   light: {
     primary: '#F9F9F7',

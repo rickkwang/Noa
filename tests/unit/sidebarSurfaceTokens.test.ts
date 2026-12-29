@@ -17,26 +17,21 @@ const appearanceSettingsPath = fileURLToPath(new URL('../../src/components/setti
 
 describe('sidebar surface tokens', () => {
   it('defines the sidebar floor for both themes', async () => {
-    const [injector, electronMain] = await Promise.all([
-      readFile(themeInjectorPath, 'utf8'),
+    const [css, electronMain] = await Promise.all([
+      readFile(indexCssPath, 'utf8'),
       readFile(electronMainPath, 'utf8'),
     ]);
 
-    expect(injector).toContain("root.style.setProperty('--bg-sidebar', surfaces.sidebar);");
+    for (const surfaces of [THEME_SURFACES.light, THEME_SURFACES.dark]) expect(css).toContain(`--bg-sidebar: ${surfaces.sidebar};`);
     expect(THEME_SURFACES.dark.sidebar).toBe('#323230');
     expect(THEME_SURFACES.light.sidebar).toBe('#F8F8F6');
     // Multi-layer falloff: a single 6px/14px shadow banded visibly on the dark canvas.
-    expect(injector).toContain(
-      "root.style.setProperty('--sidebar-preview-shadow', '0 0 0 1px rgba(0,0,0,0.07), 3px 0 6px -2px rgba(0,0,0,0.09), 10px 0 22px -6px rgba(0,0,0,0.11), 26px 0 54px -16px rgba(0,0,0,0.12)');",
-    );
-    expect(injector).toContain(
-      "root.style.setProperty('--sidebar-preview-shadow', '0 0 0 1px rgba(45,45,43,0.03), 3px 0 6px -2px rgba(45,45,43,0.035), 10px 0 22px -6px rgba(45,45,43,0.04), 26px 0 54px -16px rgba(45,45,43,0.05)');",
-    );
+    expect(css).toContain('--sidebar-preview-shadow: 0 0 0 1px rgba(0,0,0,0.07), 3px 0 6px -2px rgba(0,0,0,0.09), 10px 0 22px -6px rgba(0,0,0,0.11), 26px 0 54px -16px rgba(0,0,0,0.12);');
+    expect(css).toContain('--sidebar-preview-shadow: 0 0 0 1px rgba(45,45,43,0.03), 3px 0 6px -2px rgba(45,45,43,0.035), 10px 0 22px -6px rgba(45,45,43,0.04), 26px 0 54px -16px rgba(45,45,43,0.05);');
     // Light-only: the solid row highlight must move with the floor (dark uses translucent white).
-    expect(injector).toContain("root.style.setProperty('--bg-sidebar-raised', surfaces.sidebarRaised);");
+    for (const surfaces of [THEME_SURFACES.light, THEME_SURFACES.dark]) expect(css).toContain(`--bg-sidebar-raised: ${surfaces.sidebarRaised};`);
     expect(THEME_SURFACES.light.sidebarRaised).toBe('#ECEBE8');
     // BrowserWindow backs the whole app, so it must match --bg-primary during startup and resize.
-    expect(injector).toContain('const surfaces = themeSurfaces(isDark);');
     expect(electronMain).toContain(`backgroundColor: '${THEME_SURFACES.light.primary}'`);
   });
 
@@ -50,7 +45,7 @@ describe('sidebar surface tokens', () => {
 
     // Scoped to the rule block: a bare toContain would match the nested section-surface rule too.
     expect(css).toMatch(
-      /\.noa-sidebar-surface\s*\{[^}]*background-color:\s*var\(--bg-sidebar,\s*#F4F4F2\)/,
+      /\.noa-sidebar-surface\s*\{[^}]*background-color:\s*var\(--bg-sidebar\)/,
     );
     expect(css).toMatch(
       /\[data-sidebar-preview="true"\]\s+\.noa-sidebar-surface,\s*\[data-sidebar-preview="true"\]\s+\.noa-sidebar-section-surface[^{]*\{[^}]*background-color:\s*transparent/,
@@ -64,14 +59,14 @@ describe('sidebar surface tokens', () => {
       app.indexOf('data-sidebar-column-surface="true"'),
       app.indexOf('!isFocusMode && <TopBar'),
     );
-    expect(previewSurface).toContain("backgroundColor: 'var(--bg-sidebar, #F4F4F2)'");
+    expect(previewSurface).toContain("backgroundColor: 'var(--bg-sidebar)'");
     expect(topBar).not.toContain('sidebar-titlebar-surface');
     expect(topBar).not.toContain('backgroundImage: `linear-gradient');
     expect(topBar).not.toMatch(/backgroundColor:\s*['"]#F4F4F2['"]/);
     expect(css).toMatch(
-      /\.noa-sidebar-preview-shell\s*\{[^}]*box-shadow:\s*var\(--sidebar-preview-shadow,\s*0 0 0 1px rgba\(45,45,43,0\.03\)/,
+      /\.noa-sidebar-preview-shell\s*\{[^}]*box-shadow:\s*var\(--sidebar-preview-shadow\)/,
     );
-    expect(css).toContain('opacity 180ms cubic-bezier(0.22, 1, 0.36, 1)');
+    expect(css).toContain('opacity 180ms var(--ease-out)');
     expect(css).toContain('@starting-style');
     expect(css).toContain('translateX(-4px)');
     expect(app).toContain("data-sidebar-preview-closing={isSidebarPreviewClosing ? 'true' : undefined}");
@@ -92,8 +87,8 @@ describe('sidebar surface tokens', () => {
     ]);
 
     // One ink scale in both themes: the active row is a stronger wash than hover.
-    expect(css).toMatch(/\.noa-sidebar-active-surface\s*\{[^}]*var\(--text-primary, #2D2D2B\) 10%/);
-    expect(css).toMatch(/\.noa-sidebar-hover-surface:hover,\s*\.noa-sidebar-hover-surface-subtle:hover\s*\{[^}]*var\(--text-primary, #2D2D2B\) 7\.5%/);
+    expect(css).toMatch(/\.noa-sidebar-active-surface\s*\{[^}]*var\(--color-wash-strong\)/);
+    expect(css).toMatch(/\.noa-sidebar-hover-surface:hover,\s*\.noa-sidebar-hover-surface-subtle:hover\s*\{[^}]*var\(--color-wash\)/);
     expect(css).not.toContain('.noa-sidebar-surface .bg-\\[\\#EFEAE3\\]');
     expect(css).not.toContain('.noa-sidebar-surface .hover\\:bg-\\[\\#EFEAE3\\]');
 
@@ -126,7 +121,7 @@ describe('sidebar surface tokens', () => {
       readFile(tagBrowserPath, 'utf8'),
     ]);
 
-    expect(css).toContain("[data-theme=\"dark\"] .noa-tag-row { --tag-fg: #C3C2B7; }");
+    expect(css).toMatch(/\.noa-tag-row \{\s*color: var\(--ink-solid\);/);
     expect(tagBrowser).toContain('data-swatch={swatchFor(node.path)}');
     expect(css).toContain('.noa-tag-swatch[data-swatch="other"]');
     expect(tagBrowser).not.toContain('uppercase tracking-');
@@ -143,10 +138,10 @@ describe('sidebar surface tokens', () => {
 
     expect(injector).toContain("root.dataset.translucentSidebar = settings.appearance.translucentSidebar ? 'enabled' : 'disabled';");
     expect(injector).toMatch(
-      /setSidebarTranslucency\(\s*settings\.appearance\.translucentSidebar,\s*surfaces\.primary,\s*settings\.appearance\.theme/,
+      /setSidebarTranslucency\(\s*settings\.appearance\.translucentSidebar,\s*themeSurfaces\(isDark\)\.primary,\s*settings\.appearance\.theme/,
     );
-    expect(injector).toContain("root.style.setProperty('--sidebar-material-tint', '70%');");
-    expect(injector).toContain("root.style.setProperty('--sidebar-material-color', surfaces.sidebarMaterial);");
+    expect(css).toContain('--sidebar-material-tint: 70%;');
+    for (const surfaces of [THEME_SURFACES.light, THEME_SURFACES.dark]) expect(css).toContain(`--sidebar-material-color: ${surfaces.sidebarMaterial};`);
     expect(THEME_SURFACES.dark.sidebarMaterial).toBe('#3B3B39');
     expect(THEME_SURFACES.light.sidebarMaterial).toBe('#F7F7F5');
     // Separator uses the shared divider token; no bespoke colour/shadow vars may return.
@@ -160,9 +155,9 @@ describe('sidebar surface tokens', () => {
     // Transparent windows drop the material after a Stage Manager switch; keep it opaque.
     expect(electronMain).not.toMatch(/new BrowserWindow\(\{[^}]*transparent:/);
     expect(app).toContain("data-sidebar-expanded={isSidebarMaterialActive ? 'true' : undefined}");
-    expect(app).toContain('className={`pointer-events-none absolute top-0 bottom-0 z-30 ${isPromotingSidebarPreview');
+    expect(app).toContain('className={`pointer-events-none absolute top-0 bottom-0 z-overlay ${isPromotingSidebarPreview');
     expect(app).toContain("'--noa-sidebar-material-width': isSidebarOpen");
-    expect(app).toContain("backgroundColor: 'var(--divider-subtle, #E6E2DA)'");
+    expect(app).toContain("backgroundColor: 'var(--divider-subtle)'");
     expect(css).toMatch(
       /@property --noa-sidebar-material-width\s*\{[^}]*syntax:\s*['"]<length>['"][^}]*inherits:\s*true[^}]*initial-value:\s*0px/,
     );
@@ -174,7 +169,7 @@ describe('sidebar surface tokens', () => {
     expect(app).not.toContain('data-sidebar-dragging');
     // Translucency is gated on :where(:not([data-settings-open])) so the settings scrim doesn't halo the text.
     expect(css).toMatch(
-      /html\[data-translucent-sidebar="enabled"\]:where\(:not\(\[data-settings-open="true"\]\)\)\s+\[data-sidebar-expanded="true"\]\[data-sidebar-column-surface="true"\]\s*\{[^}]*background-color:\s*color-mix\(in srgb, var\(--sidebar-material-color, #FAFAF8\) var\(--sidebar-material-tint, 70%\), transparent\)/,
+      /html\[data-translucent-sidebar="enabled"\]:where\(:not\(\[data-settings-open="true"\]\)\)\s+\[data-sidebar-expanded="true"\]\[data-sidebar-column-surface="true"\]\s*\{[^}]*background-color:\s*color-mix\(in srgb, var\(--sidebar-material-color\) var\(--sidebar-material-tint\), transparent\)/,
     );
     expect(css).not.toContain('[data-sidebar-separator="true"] {');
     expect(css).not.toContain('.noa-app-shell:has([data-sidebar-container][data-sidebar-expanded="true"])::after');
@@ -187,7 +182,7 @@ describe('sidebar surface tokens', () => {
       /\.noa-app-shell:has\(\[data-sidebar-expanded="true"\]\)\s*\{[^}]*background:\s*transparent\s*!important;[^}]*isolation:\s*isolate/,
     );
     expect(css).toMatch(
-      /\.noa-app-shell:has\(\[data-sidebar-expanded="true"\]\)::before\s*\{[^}]*z-index:\s*-1;[^}]*background-color:\s*var\(--bg-primary, #FCFCFB\);[^}]*transform:\s*translateX\(var\(--noa-sidebar-material-width\)\);[^}]*transition:\s*none;/,
+      /\.noa-app-shell:has\(\[data-sidebar-expanded="true"\]\)::before\s*\{[^}]*z-index:\s*-1;[^}]*background-color:\s*var\(--bg-primary\);[^}]*transform:\s*translateX\(var\(--noa-sidebar-material-width\)\);[^}]*transition:\s*none;/,
     );
     // Start value is needed so the veil animates from it on open (not a computed-style check).
     expect(css).toMatch(
