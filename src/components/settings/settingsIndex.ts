@@ -16,6 +16,8 @@ export interface SettingsIndexEntry {
   label: string;
   /** Words a person might search that the label does not contain. */
   keywords?: string;
+  /** Only shown in the desktop app, so a browser's search leaves it out. */
+  desktopOnly?: boolean;
 }
 
 /**
@@ -37,6 +39,7 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
 
   // Appearance
   { tab: 'appearance', section: 'Theme', label: 'Base Theme', keywords: 'dark light system appearance colour color' },
+  { tab: 'appearance', section: 'Theme', label: 'Zoom', keywords: 'scale percent size bigger smaller interface', desktopOnly: true },
   { tab: 'appearance', section: 'Theme', label: 'Translucent Sidebar', keywords: 'frosted glass blur material vibrancy' },
   { tab: 'appearance', section: 'Theme', label: 'Empty Page Scene', keywords: 'blank start illustration pixel island desk rabbit cat easter egg' },
   { tab: 'appearance', section: 'Typography', label: 'Font Family', keywords: 'typeface serif mono' },
@@ -72,12 +75,12 @@ export function settingAnchorId(label: string): string {
   return `setting-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
 }
 
-export function searchSettings(query: string): SettingsIndexEntry[] {
+export function searchSettings(query: string, isDesktop = true): SettingsIndexEntry[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
   // Everything is lowercased, since people type "yyyy mm dd" in lower case.
-  return SETTINGS_INDEX.filter((entry) =>
+  return SETTINGS_INDEX.filter((entry) => (isDesktop || !entry.desktopOnly) && (
     entry.label.toLowerCase().includes(q)
     || entry.section.toLowerCase().includes(q)
-    || (entry.keywords?.toLowerCase().includes(q) ?? false));
+    || (entry.keywords?.toLowerCase().includes(q) ?? false)));
 }

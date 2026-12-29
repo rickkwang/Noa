@@ -55,4 +55,9 @@ describe('settings search index', () => {
     // Keyword tokens are upper-case in the index; matching is case-insensitive.
     expect(searchSettings('yyyy').map((e) => e.label)).toContain('Date Format');
   });
+
+  it('leaves desktop-only settings out of a browser search', () => {
+    expect(searchSettings('percent').map((e) => e.label)).toEqual(['Zoom']);
+    expect(searchSettings('percent', false)).toHaveLength(0);
+  });
 });

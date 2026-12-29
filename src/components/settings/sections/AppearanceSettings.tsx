@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useAppZoom } from '../../../hooks/useAppZoom';
 import { UI_FONT_STYLES, resolveFontFamily } from '../../../lib/fontFamily';
 import { AppSettings } from '../../../types';
 import FontPicker from '../FontPicker';
@@ -68,6 +69,12 @@ const rangeFill = (value: number, min: number, max: number) =>
   ({ '--noa-range-fill': `${((value - min) / (max - min)) * 100}%` }) as React.CSSProperties;
 
 export default function AppearanceSettings({ settings, updateSettings }: AppearanceSettingsProps) {
+  const { isAvailable: hasZoom, zoom, setPercent } = useAppZoom();
+  // A zoom saved before these steps existed can sit between them; list it so the control shows the truth.
+  const zoomOptions = zoom
+    ? [...new Set([...zoom.steps, zoom.percent])].sort((a, b) => a - b).map((step) => ({ value: String(step), label: `${step}%` }))
+    : [];
+
   return (
     <div className="space-y-section">
       <SettingSection title="Theme">
@@ -79,6 +86,12 @@ export default function AppearanceSettings({ settings, updateSettings }: Appeara
             onChange={(theme) => updateSettings(s => ({ ...s, appearance: { ...s.appearance, theme } }))}
           />
         </SettingItem>
+        {/* The row doesn't wait for the value: a settings search scrolls to it as the tab mounts. */}
+        {hasZoom && (
+          <SettingItem label="Zoom" description="Scales the whole app. ⌘+ and ⌘− move one step, ⌘0 returns to 100%.">
+            {zoom && <SettingsSelect ariaLabel="Zoom" value={String(zoom.percent)} options={zoomOptions} onChange={(value) => setPercent(Number(value))} />}
+          </SettingItem>
+        )}
         <SettingItem label="Translucent Sidebar" description="Applies to the expanded sidebar in the desktop app.">
           <SettingsToggle
             checked={settings.appearance.translucentSidebar}

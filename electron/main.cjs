@@ -8,12 +8,13 @@ const { isPermissionAllowed } = require('./permissionPolicy.cjs');
 const { resolveSidebarWindowAppearance } = require('./windowBackground.cjs');
 const { installSingleInstanceGuard } = require('./singleInstance.cjs');
 const { installCloseGuard } = require('./closeGuard.cjs');
+const { ZOOM_STEPS, toPercent, stepZoom } = require('./zoom.cjs');
 
 const isDev = !app.isPackaged;
 const isMac = process.platform === 'darwin';
 // x centres the close button (14px) on the sidebar icon rail at 22px, so it
 // stacks over the compose and folder icons; y centres the buttons in the 44px
-// titlebar. Both are at zoom 1; setZoomLevel rescales them.
+// titlebar. Both are at zoom 1; setZoomPercent rescales them.
 const TRAFFIC_LIGHT_POSITION = { x: 15, y: 15 };
 const TRAFFIC_LIGHT_RADIUS = 7;
 // Only this directory is in-app navigable over file: — see navigationGuard.
@@ -161,7 +162,7 @@ function buildMenu() {
       ],
     },
     { role: 'editMenu' },
-    // Same items as the `viewMenu` role, but zoom goes through setZoomLevel so the
+    // Same items as the `viewMenu` role, but zoom goes through setZoomPercent so the
     // traffic lights can follow (roles ignore `click`).
     {
       label: 'View',
@@ -170,9 +171,9 @@ function buildMenu() {
         { role: 'forceReload' },
         { role: 'toggleDevTools' },
         { type: 'separator' },
-        { label: 'Actual Size', accelerator: 'CommandOrControl+0', click: () => setZoomLevel(() => 0) },
-        { label: 'Zoom In', accelerator: 'CommandOrControl+Plus', click: () => setZoomLevel(level => level + 0.5) },
-        { label: 'Zoom Out', accelerator: 'CommandOrControl+-', click: () => setZoomLevel(level => level - 0.5) },
+        { label: 'Actual Size', accelerator: 'CommandOrControl+0', click: () => setZoomPercent(100) },
+        { label: 'Zoom In', accelerator: 'CommandOrControl+Plus', click: () => setZoomPercent(stepZoom(getZoomPercent(), 1)) },
+        { label: 'Zoom Out', accelerator: 'CommandOrControl+-', click: () => setZoomPercent(stepZoom(getZoomPercent(), -1)) },
         { type: 'separator' },
         // The renderer hides names first, then calls back into 'capture:page'.
         {
@@ -196,10 +197,15 @@ function pngFromDataUrl(dataUrl) {
   return image.isEmpty() ? null : image;
 }
 
-function setZoomLevel(next) {
+function getZoomPercent() {
+  return !win || win.isDestroyed() ? 100 : toPercent(win.webContents.getZoomFactor());
+}
+
+function setZoomPercent(percent) {
   if (!win || win.isDestroyed()) return;
-  win.webContents.setZoomLevel(next(win.webContents.getZoomLevel()));
+  win.webContents.setZoomFactor(percent / 100);
   syncTrafficLights();
+  win.webContents.send('zoom:changed');
 }
 
 // The traffic lights are native and ignore page zoom, while the titlebar scales
@@ -349,6 +355,12 @@ if (isPrimaryInstance) app.whenReady().then(() => {
       win.setVibrancy(resolved.vibrancy, { animationDuration: 160 });
     }
     win.setBackgroundColor(resolved.backgroundColor);
+    return true;
+  });
+  ipcMain.handle('zoom:get', () => ({ percent: getZoomPercent(), steps: ZOOM_STEPS }));
+  ipcMain.handle('zoom:set', (event, percent) => {
+    if (!win || win.isDestroyed() || event.sender !== win.webContents || !ZOOM_STEPS.includes(percent)) return false;
+    setZoomPercent(percent);
     return true;
   });
   ipcMain.handle('capture:page', async (event) => {

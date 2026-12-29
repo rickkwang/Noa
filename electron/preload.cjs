@@ -29,6 +29,15 @@ contextBridge.exposeInMainWorld('noaDesktop', {
       ipcRenderer.invoke('window:set-sidebar-translucency', enabled, fallbackColor, themeSource)
     ),
   },
+  zoom: {
+    get: () => ipcRenderer.invoke('zoom:get'),
+    set: (percent) => ipcRenderer.invoke('zoom:set', percent),
+    onChange: (listener) => {
+      const handler = () => listener();
+      ipcRenderer.on('zoom:changed', handler);
+      return () => ipcRenderer.removeListener('zoom:changed', handler);
+    },
+  },
   capture: {
     capturePage: () => ipcRenderer.invoke('capture:page'),
     copyImage: (dataUrl) => ipcRenderer.invoke('capture:copy-image', dataUrl),

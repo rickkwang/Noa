@@ -36,7 +36,7 @@ export default function SettingsSidebar({ activeTab, setActiveTab, onRevealSetti
   // Searching replaces the tab list with matching settings. Tab labels alone
   // were not much use: a person looking for line height does not know it lives
   // under Appearance, which is exactly what the search should answer.
-  const results = useMemo(() => searchSettings(query), [query]);
+  const results = useMemo(() => searchSettings(query, Boolean(window.noaDesktop)), [query]);
   const searching = query.trim().length > 0;
 
   const focusTab = (tab: SettingsTab) => {

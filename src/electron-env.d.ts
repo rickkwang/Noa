@@ -16,6 +16,11 @@ declare global {
       appearance: {
         setSidebarTranslucency: (enabled: boolean, fallbackColor: string, themeSource: 'system' | 'light' | 'dark') => Promise<boolean>;
       };
+      zoom?: {
+        get: () => Promise<{ percent: number; steps: number[] }>;
+        set: (percent: number) => Promise<boolean>;
+        onChange: (listener: () => void) => () => void;
+      };
       capture: {
         capturePage: () => Promise<string | null>;
         copyImage: (dataUrl: string) => Promise<boolean>;
