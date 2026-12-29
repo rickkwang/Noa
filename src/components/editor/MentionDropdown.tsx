@@ -187,7 +187,7 @@ export function MentionDropdown({
           >
             {item.kind === 'create' ? (
               <>
-                <span className="text-micro uppercase tracking-wider mr-item text-accent">New</span>
+                <span className="text-caption mr-item text-accent">New</span>
                 <span className="truncate text-body">{item.title}</span>
               </>
             ) : (

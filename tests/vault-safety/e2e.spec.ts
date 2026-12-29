@@ -666,7 +666,7 @@ test('a long folder mounts only the rows near the viewport and stays fully reach
   expect(await rows.count()).toBeLessThan(150);
 
   // Any scroll position shows real rows, and the gaps keep the list at its full height.
-  await tree.evaluate((element) => { element.closest('.noa-sidebar-scroll')!.scrollTop = 200 * 29; });
+  await tree.evaluate((element) => { element.closest('.noa-sidebar-scroll')!.scrollTop = 200 * 30; });
   await expect(row(205)).toBeInViewport();
   expect(await rows.count()).toBeLessThan(150);
   await tree.evaluate((element) => { element.closest('.noa-sidebar-scroll')!.scrollTop = 1e6; });

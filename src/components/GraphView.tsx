@@ -1048,7 +1048,7 @@ export default memo(function GraphView({
             <button
               type="button"
               onClick={onClearFilters}
-              className={`noa-graph-control-surface noa-graph-control-button pointer-events-auto h-5 rounded-md px-item text-micro font-ui transition-colors hover:text-accent ${
+              className={`noa-graph-control-surface noa-graph-control-button pointer-events-auto h-5 rounded-md px-item text-caption font-ui transition-colors hover:text-accent ${
                 'text-ink-muted'
               }`}
             >

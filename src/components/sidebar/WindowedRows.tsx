@@ -2,8 +2,8 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 // Lists shorter than this are mounted whole; windowing only pays off past a few screens of rows.
 const WINDOW_THRESHOLD = 120;
-// A tree row is min-h-7 plus its 1px margin. Rows that grow (a rejected rename) are mounted, so only gaps are estimated.
-const ROW_HEIGHT = 29;
+// A tree row is min-h-7 plus its 2px margin. Rows that grow (a rejected rename) are mounted, so only gaps are estimated.
+const ROW_HEIGHT = 30;
 // Rows mounted beyond each edge of the viewport, and how far off screen a gap may come before they are recomputed.
 // The margin is smaller than the overscan, so a recompute always pushes the gap back out of reach.
 const OVERSCAN_ROWS = 40;

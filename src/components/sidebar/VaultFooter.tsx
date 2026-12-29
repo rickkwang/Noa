@@ -190,14 +190,14 @@ export function VaultFooter({
       <button
         data-vault-btn
         onClick={() => setIsOpen(v => !v)}
-        className="noa-sidebar-hover-surface flex items-center min-w-0 h-8 rounded-lg pl-item pr-group text-caption font-ui text-ink-solid-muted hover:text-ink transition-colors cursor-pointer"
+        className="noa-sidebar-hover-surface flex items-center min-w-0 h-8 rounded-lg pl-item pr-group text-body font-ui text-ink-solid hover:text-ink transition-colors cursor-pointer"
         title={vaultName ? `${label} · vault: ${vaultName} (${syncError || status})` : `${label} · no vault connected`}
         aria-haspopup="menu"
         aria-expanded={isOpen}
       >
-        {/* A 16px slot on the folder-row icon rail; the label starts where
+        {/* An 18px slot on the folder-row icon rail; the label starts where
             folder names do. The glyph stays small inside it. */}
-        <span className="mr-item flex w-4 shrink-0 justify-center" aria-hidden>
+        <span className="mr-item flex w-4.5 shrink-0 justify-center" aria-hidden>
           <ChevronsUpDown size={ICON_SIZE.glyph} />
         </span>
         <span className="truncate" data-capture-redact>{vaultName ?? label}</span>

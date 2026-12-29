@@ -5,6 +5,7 @@ import { useEscapeKey } from '../hooks/useEscapeKey';
 import { useOutsidePointerDown } from '../hooks/useOutsidePointerDown';
 import { useSidebarDrag } from '../hooks/useSidebarDrag';
 import { useSidebarSearch } from '../hooks/useSidebarSearch';
+import { ICON_SIZE } from '../lib/iconSize';
 import { classifyFolderImportFile } from '../lib/importUtils';
 import { getFolderLeafName, getFolderParentPath } from '../lib/pathUtils';
 import { lsGet, lsSet } from '../lib/safeLocalStorage';
@@ -399,8 +400,8 @@ export default memo(function Sidebar({
             <>
               {node.children.map((child) => renderFolderNode(child, depth + 1, activeId, nextPath))}
               {renderNoteRows(childNotes, depth + 1)}
-              {/* 22px aligns with FileNode's icon column: 2 (child padding) + 16 (chevron) + 4 (gap). */}
-              {!hasChildren && <div className="text-ink-solid-muted py-bond font-ui" style={{ paddingLeft: 'var(--spacing-hang)' }}>Empty</div>}
+              {/* On the icon column of the rows a child would take. */}
+              {!hasChildren && <div className="text-body text-ink-solid-muted py-bond font-ui" style={{ paddingLeft: `calc(2 * var(--spacing-item) + ${depth + 1} * var(--spacing-indent-tree))` }}>Empty</div>}
             </>
           )}
         </FileNode>
@@ -505,12 +506,12 @@ export default memo(function Sidebar({
         </div>
       )}
       {search && (
-        // 26px tall, 6px corners, 8px side margins, the icon centred in a 28px slot; a
+        // 28px tall, 8px corners, 8px side margins; the 34px slot puts icon and text on the tree's columns; a
         // hairline ring plus a 1px drop, hover deepens the well. Results filter the tree below as you type. No clear
         // button: Escape clears, and so does the results header's ×.
-        <div className="noa-sidebar-search mx-item mb-item mt-bond flex h-7 shrink-0 cursor-text items-center gap-bond rounded-md" onClick={() => search.inputRef.current?.focus()}>
-          <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center text-ink-solid-muted">
-            <Search />
+        <div className="noa-sidebar-search mx-item mb-item mt-bond flex h-7 shrink-0 cursor-text items-center rounded-lg" onClick={() => search.inputRef.current?.focus()}>
+          <span aria-hidden="true" className="flex h-7 w-8.5 shrink-0 items-center justify-center text-ink-solid">
+            <Search size={ICON_SIZE.nav} />
           </span>
           <input
             ref={search.inputRef}
@@ -518,7 +519,7 @@ export default memo(function Sidebar({
             value={searchQuery}
             placeholder="Search"
             aria-label="Search notes"
-            className="noa-sidebar-search-input min-w-0 flex-1 bg-transparent text-xs font-ui outline-none"
+            className="noa-sidebar-search-input min-w-0 flex-1 bg-transparent text-body font-ui outline-none"
             onChange={(event) => search.onChange(event.target.value)}
             onFocus={search.onFocus}
             onBlur={search.onBlur}
@@ -533,15 +534,14 @@ export default memo(function Sidebar({
           />
         </div>
       )}
-      {/* Vertical rhythm by centre line: titlebar 22px, this row 60px, first tree row ~98px — two equal 38px steps. */}
       <div className="noa-sidebar-toolbar-mask h-8 flex items-center px-item gap-bond shrink-0 z-sticky overflow-visible">
         {/* The toolbar doubles as the workspace heading; low-frequency view actions live behind ⋯. */}
-        <span className="min-w-0 flex-1 truncate pl-item text-micro uppercase tracking-widest text-ink-solid-muted font-ui">
+        <span className="min-w-0 flex-1 truncate pl-item text-xs font-strong text-ink font-ui">
           {blankCreateTarget === VAULT_ROOT_FOLDER_ID ? 'Markdown folder' : 'Notes'}
         </span>
         <button
           onClick={() => onCreateNote(blankCreateTarget)}
-          className="noa-icon-button noa-sidebar-hover-surface text-ink-solid-muted hover:text-ink transition-colors noa-press"
+          className="noa-icon-button noa-sidebar-hover-surface text-ink-solid hover:text-ink transition-colors noa-press"
           title="New note  ⌘N"
           aria-label="New note"
         >
@@ -549,7 +549,7 @@ export default memo(function Sidebar({
         </button>
         <button
           onClick={() => createFolder(blankCreateTarget === VAULT_ROOT_FOLDER_ID ? VAULT_ROOT_FOLDER_ID : undefined)}
-          className="noa-icon-button noa-sidebar-hover-surface text-ink-solid-muted hover:text-ink transition-colors noa-press"
+          className="noa-icon-button noa-sidebar-hover-surface text-ink-solid hover:text-ink transition-colors noa-press"
           title="New folder"
           aria-label="New folder"
         >
@@ -558,7 +558,7 @@ export default memo(function Sidebar({
         <div className="relative">
           <button
             onClick={() => setIsActionsMenuOpen((open) => !open)}
-            className={`noa-icon-button noa-sidebar-hover-surface text-ink-solid-muted hover:text-ink transition-colors noa-press ${isActionsMenuOpen ? 'noa-sidebar-active-surface' : ''}`}
+            className={`noa-icon-button noa-sidebar-hover-surface text-ink-solid hover:text-ink transition-colors noa-press ${isActionsMenuOpen ? 'noa-sidebar-active-surface' : ''}`}
             title="More"
             aria-label="More sidebar actions"
             aria-haspopup="menu"
@@ -828,7 +828,7 @@ export default memo(function Sidebar({
                     {/* Only labelled when Noa rows sit above it; otherwise the toolbar heading already names the vault. */}
                     {(noaFolderTree.length > 0 || rootNoaNotes.length > 0) && (
                     <div className="mx-item px-item py-group">
-                      <span className="text-micro uppercase tracking-widest text-ink-solid-muted font-ui">Markdown folder</span>
+                      <span className="text-xs font-strong text-ink font-ui">Markdown folder</span>
                     </div>
                     )}
                     <div

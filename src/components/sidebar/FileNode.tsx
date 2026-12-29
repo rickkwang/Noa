@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { ICON_SIZE } from '../../lib/iconSize';
 import { getFolderParentPath } from '../../lib/pathUtils';
 import { Folder as FolderType } from '../../types';
 import { ChevronRight, FileText, Plus, Trash2, Folder, FolderOpen, FolderPlus } from '@/src/lib/icons';
@@ -203,7 +204,7 @@ export const FileNode = React.memo(({
            hover class too would hand the background to the hover wash, whose
            `!important` out-specifies the fill (and Chromium freezes :hover at
            dragstart, so it never comes back mid-drag). */
-        className={`noa-sidebar-tree-row mb-px relative mx-item flex min-h-7 items-center justify-between py-0 pr-item rounded-lg cursor-pointer select-none group ${
+        className={`noa-sidebar-tree-row mb-seam relative mx-item flex min-h-7 items-center text-body justify-between py-0 pr-item rounded-lg cursor-pointer select-none group ${
           isDragging
             ? 'noa-sidebar-row-dragging'
             : isDropTarget
@@ -212,7 +213,7 @@ export const FileNode = React.memo(({
                 ? 'noa-ink-selected'
                 : (isActive ? 'noa-sidebar-active-surface' : 'noa-sidebar-hover-surface-subtle')
         }`}
-        style={{ paddingLeft: `calc(var(--spacing-item) + ${depth} * var(--spacing-indent))` }}
+        style={{ paddingLeft: `calc(var(--spacing-item) + ${depth} * var(--spacing-indent-tree))` }}
         draggable={draggable}
         // Roving focus: the tree (Sidebar) moves focus between rows with the arrow keys, so rows sit out of the Tab order.
         tabIndex={-1}
@@ -264,10 +265,10 @@ export const FileNode = React.memo(({
               <ChevronRight style={{ transition: 'transform var(--dur-base) var(--ease-out)', transform: isOpen ? 'rotate(90deg)' : 'rotate(0deg)' }} />
             </span>
           )}
-          <span className={`mr-item flex size-4 shrink-0 items-center justify-center ${isDragging || isSelected ? '' : isActive ? 'text-ink' : 'opacity-70'}`}>
+          <span className={`mr-item flex size-4.5 shrink-0 items-center justify-center ${isActive && !isDragging && !isSelected ? 'text-ink' : ''}`}>
             {(() => {
               const RenderIcon = isFolder ? (isOpen ? FolderOpen : Folder) : Icon;
-              return <RenderIcon />;
+              return <RenderIcon size={ICON_SIZE.nav} />;
             })()}
           </span>
           {isEditing ? (
@@ -363,7 +364,7 @@ export const FileNode = React.memo(({
         document.body,
       )}
       {isEditing && renameError && (
-        <div className="px-item pt-bond text-micro text-danger font-ui">
+        <div className="px-item pt-bond text-caption text-danger font-ui">
           {renameError}
         </div>
       )}
@@ -380,7 +381,7 @@ export const FileNode = React.memo(({
         >
           {/* Guides show only while the tree is hovered or focused; at rest the tree stays quiet. */}
           <div
-            style={{ '--branch-guide-x': `calc(2 * var(--spacing-item) + 8px + ${depth} * var(--spacing-indent))` } as React.CSSProperties}
+            style={{ '--branch-guide-x': `calc(2 * var(--spacing-item) + 9px + ${depth} * var(--spacing-indent-tree))` } as React.CSSProperties}
             className={`relative overflow-hidden before:pointer-events-none before:absolute before:inset-y-1 before:left-[var(--branch-guide-x)] before:w-px before:bg-divider before:transition-opacity before:duration-(--dur-base) ${hasActiveDescendant ? 'before:opacity-100' : 'before:opacity-0 group-hover/tree:before:opacity-100 group-focus-within/tree:before:opacity-100'}`}
           >
             {hasOpened && children()}

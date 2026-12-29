@@ -46,7 +46,7 @@ export default function RecoveryDialog({ message, onRetry, onImportBackup, onRes
       className="fixed inset-0 z-alert flex items-center justify-center bg-scrim p-surface"
     >
       <div className="w-full max-w-xl bg-page shadow-dialog p-surface font-ui space-y-group slide-down rounded-dialog">
-        <h3 id="recovery-dialog-title" className="text-sm font-bold tracking-wider uppercase">Recovery Needed</h3>
+        <h3 id="recovery-dialog-title" className="text-title font-strong">Recovery needed</h3>
         <p id="recovery-dialog-message" className="text-sm text-ink-strong">{message}</p>
         <p className="text-xs text-ink-muted">{LOCAL_DATA_BOUNDARY_COPY}</p>
         <p id="recovery-dialog-actions" className="text-xs text-ink-muted">Choose an action: retry loading, import a JSON backup, or reset to a new workspace.</p>

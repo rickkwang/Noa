@@ -8,9 +8,9 @@ import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
 import importPlugin from 'eslint-plugin-import';
 
-// Spacing comes from the --spacing-* steps in src/index.css (bond, item, group, …). Still allowed: 0, px hairlines,
+// Spacing comes from the --spacing-* steps in src/index.css (seam, bond, item, group, …). Still allowed: 0, px hairlines,
 // em/lh/% values, var()/calc() of tokens, and -mt-11, which is the titlebar's height rather than a gap.
-const SPACING_MESSAGE = 'Use a spacing token (bond, item, group, surface, region, page, section, clear, indent, hang) from src/index.css.';
+const SPACING_MESSAGE = 'Use a spacing token (seam, bond, item, group, surface, region, page, section, clear, indent, hang) from src/index.css.';
 const RAW_SPACING_CLASS = String.raw`/(^|[\s:!])-?(?!mt-11(\s|$))([pm][xytrblse]?|gap(-[xy])?|space-[xy])-(0*[1-9][\d.]*|0\.\d+|\[-?[\d.]+(px|rem)\])(?=\s|$)/`;
 const RAW_SPACING_VALUE = String.raw`/(^|[\s(])-?(?!0px)[\d.]+(px|rem)/`;
 const STYLE_CLASS_BANS = [

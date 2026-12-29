@@ -89,7 +89,7 @@ export function AttachmentPanel({
           <button
             disabled={readOnly || mutationsDisabled}
             onClick={() => fileInputRef.current?.click()}
-            className="text-micro uppercase tracking-widest text-ink-faint hover:text-accent transition-colors noa-press disabled:opacity-40 disabled:cursor-not-allowed"
+            className="text-xs text-ink-faint hover:text-accent transition-colors noa-press disabled:opacity-40 disabled:cursor-not-allowed"
             title={mutationsDisabledReason ?? 'Add Attachment'}
           >
             + Attachments
@@ -117,7 +117,7 @@ export function AttachmentPanel({
       <div className="flex items-center gap-item px-surface py-bond">
         <button
           onClick={() => setIsOpen((v) => !v)}
-          className="flex items-center gap-bond text-micro uppercase tracking-widest text-ink-faint hover:text-ink transition-colors noa-press"
+          className="flex items-center gap-bond text-xs text-ink-faint hover:text-ink transition-colors noa-press"
           title={isOpen ? 'Collapse Attachments' : 'Expand Attachments'}
         >
           <span>{isOpen ? '▾' : '▸'}</span>
@@ -127,7 +127,7 @@ export function AttachmentPanel({
         <button
           disabled={readOnly || mutationsDisabled}
           onClick={() => fileInputRef.current?.click()}
-          className="ml-auto text-micro uppercase tracking-widest text-ink-faint hover:text-accent transition-colors noa-press disabled:opacity-40 disabled:cursor-not-allowed"
+          className="ml-auto text-xs text-ink-faint hover:text-accent transition-colors noa-press disabled:opacity-40 disabled:cursor-not-allowed"
           title={mutationsDisabledReason ?? 'Add Attachment'}
         >
           + Add
@@ -151,7 +151,7 @@ export function AttachmentPanel({
       )}
 
       {mutationsDisabled && mutationsDisabledReason && (
-        <p className="px-surface pb-bond text-micro text-ink-faint font-ui">
+        <p className="px-surface pb-bond text-caption text-ink-faint font-ui">
           {mutationsDisabledReason}
         </p>
       )}
@@ -178,7 +178,7 @@ export function AttachmentPanel({
                 >
                   {att.filename}
                 </button>
-                <span className="text-micro text-ink-ghost shrink-0">{formatBytes(att.size)}</span>
+                <span className="text-caption text-ink-ghost shrink-0">{formatBytes(att.size)}</span>
                 {confirmDeleteId === att.id ? (
                   <div className="flex items-center gap-bond shrink-0">
                     <button
@@ -194,13 +194,13 @@ export function AttachmentPanel({
                         }
                       }}
                       disabled={deletingId === att.id || mutationsDisabled || readOnly}
-                      className="text-micro text-danger hover:text-danger noa-press"
+                      className="text-caption text-danger hover:text-danger noa-press"
                     >
                       {deletingId === att.id ? '…' : 'Confirm'}
                     </button>
                     <button
                       onClick={() => setConfirmDeleteId(null)}
-                      className="text-micro text-ink-faint hover:text-ink noa-press"
+                      className="text-caption text-ink-faint hover:text-ink noa-press"
                     >
                       Cancel
                     </button>
@@ -209,7 +209,7 @@ export function AttachmentPanel({
                   <button
                     disabled={readOnly || mutationsDisabled}
                     onClick={() => setConfirmDeleteId(att.id)}
-                    className="text-micro text-ink-ghost hover:text-danger opacity-0 group-hover:opacity-100 transition-[color,opacity] noa-press shrink-0 disabled:opacity-0 disabled:cursor-not-allowed"
+                    className="text-caption text-ink-ghost hover:text-danger opacity-0 group-hover:opacity-100 transition-[color,opacity] noa-press shrink-0 disabled:opacity-0 disabled:cursor-not-allowed"
                     title={mutationsDisabledReason ?? 'Delete Attachment'}
                   >
                     ✕

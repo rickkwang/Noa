@@ -70,7 +70,7 @@ describe('sidebar search result layout', () => {
     expect(vaultSection).toContain('Markdown folder');
     expect(vaultSection).not.toContain('border-t');
     expect(vaultSection).toContain('className="mx-item px-item py-group"');
-    expect(fileNode).toContain('paddingLeft: `calc(var(--spacing-item) + ${depth} * var(--spacing-indent))`');
+    expect(fileNode).toContain('paddingLeft: `calc(var(--spacing-item) + ${depth} * var(--spacing-indent-tree))`');
   });
 
   it('keeps the sidebar scrollbar gutter and its pull-back at 6px, with rows inset by the item step', async () => {
@@ -113,19 +113,19 @@ describe('sidebar search result layout', () => {
     expect(fileNode).not.toContain("'bg-[#CC7D5E]/20 border-l-2 border-[#CC7D5E]'");
   });
 
-  it('keeps a one-pixel breath between adjacent tree-row highlights', async () => {
+  it('keeps a two-pixel breath between adjacent tree-row highlights', async () => {
     const fileNode = await readFile(fileNodePath, 'utf8');
 
-    // On the row, not the item: an item wraps its subtree, so its margin stacked under the last child (2px) and never
+    // On the row, not the item: an item wraps its subtree, so its margin stacked under the last child (doubled) and never
     // separated a folder from its first child (0px).
-    expect(fileNode).toContain('noa-sidebar-tree-row mb-px');
-    expect(fileNode).not.toMatch(/className={?[`"]font-ui mb-px\b/);
+    expect(fileNode).toContain('noa-sidebar-tree-row mb-seam');
+    expect(fileNode).not.toMatch(/className={?[`"]font-ui mb-seam\b/);
   });
 
   it('anchors each branch line to its folder icon center at every depth', async () => {
     const fileNode = await readFile(fileNodePath, 'utf8');
 
-    expect(fileNode).toContain("'--branch-guide-x': `calc(2 * var(--spacing-item) + 8px + ${depth} * var(--spacing-indent))`");
+    expect(fileNode).toContain("'--branch-guide-x': `calc(2 * var(--spacing-item) + 9px + ${depth} * var(--spacing-indent-tree))`");
     expect(fileNode).toContain('before:left-[var(--branch-guide-x)]');
     expect(fileNode).not.toContain("marginLeft: '18px'");
   });

@@ -210,7 +210,7 @@ export function FindReplacePanel({ editorViewRef, content, onClose }: FindReplac
         <button
           onClick={() => setCaseSensitive(v => !v)}
           title="Case sensitive"
-          className="shrink-0 rounded-md px-bond py-bond border font-bold uppercase tracking-wider"
+          className="shrink-0 rounded-md px-bond py-bond border font-bold"
           style={{
             borderColor: caseSensitive ? accent : border,
             color: caseSensitive ? accent : mutedText,
@@ -268,7 +268,7 @@ export function FindReplacePanel({ editorViewRef, content, onClose }: FindReplac
           <button
             onClick={replaceOne}
             disabled={matches.length === 0}
-            className="shrink-0 rounded-md border px-item py-bond uppercase tracking-wider font-bold text-micro disabled:opacity-40 hover:opacity-80 noa-press"
+            className="shrink-0 rounded-md border px-item py-bond font-bold text-xs disabled:opacity-40 hover:opacity-80 noa-press"
             style={{ borderColor: border, color: text, background: 'transparent' }}
           >
             Replace
@@ -276,7 +276,7 @@ export function FindReplacePanel({ editorViewRef, content, onClose }: FindReplac
           <button
             onClick={replaceAll}
             disabled={matches.length === 0}
-            className="shrink-0 rounded-md border px-item py-bond uppercase tracking-wider font-bold text-micro disabled:opacity-40 hover:opacity-80 noa-press"
+            className="shrink-0 rounded-md border px-item py-bond font-bold text-xs disabled:opacity-40 hover:opacity-80 noa-press"
             style={{ borderColor: border, color: text, background: 'transparent' }}
           >
             All

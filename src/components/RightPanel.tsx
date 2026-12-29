@@ -628,7 +628,7 @@ export default memo(function RightPanel({
             <div className="flex-1 min-h-0 flex flex-col">
               {showGraphGuide && (
                 <div className="mx-item mb-item shrink-0 rounded-md border border-divider px-group py-item text-xs leading-5 bg-wash text-ink-strong">
-                  <div className="font-bold uppercase tracking-widest text-micro mb-bond text-ink-muted">Graph Guide</div>
+                  <div className="font-strong text-xs mb-bond text-ink">Graph guide</div>
                   <div>Node size reflects connectivity. Use the search icon to narrow nodes. Toggle the linked-nodes icon to hide isolated nodes.</div>
                   <button
                     onClick={() => {

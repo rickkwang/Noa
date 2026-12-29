@@ -104,6 +104,8 @@
    Outside the scale: hairlines (px), and em/lh spacing in note content, which follows the reader's font size. */
 @theme static {
   --spacing: 0.25rem;
+  /* 2: between stacked rows that each carry their own fill. */
+  --spacing-seam: calc(var(--spacing) * 0.5);
   /* 4: parts of one object. Title and caption, adjacent icon buttons, a menu's shell around its rows. */
   --spacing-bond: calc(var(--spacing) * 1);
   /* 8: peers in a group. Icon column and label, buttons in a row, the side padding of rows and small controls. */
@@ -122,6 +124,8 @@
   --spacing-clear: calc(var(--spacing) * 24);
   /* One level of depth in a tree: the width of a row's icon. */
   --spacing-indent: calc(var(--spacing) * 4);
+  /* The same in the file tree, whose icons are 18px. */
+  --spacing-indent-tree: calc(var(--spacing) * 4.5);
   /* A second line hung under a label that follows an icon: the 16px icon and its item gap. */
   --spacing-hang: calc(var(--spacing) * 4 + var(--spacing-item));
 }

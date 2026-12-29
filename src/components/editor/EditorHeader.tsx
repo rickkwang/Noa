@@ -538,11 +538,11 @@ export function EditorHeader({
                           onCompositionStart={handleCompositionStart}
                           onCompositionEnd={handleCompositionEnd}
                           disabled={readOnly}
-                          className="text-xs font-bold bg-transparent outline-none border-b w-28 min-w-0 text-ink border-accent"
+                          className="text-body font-bold bg-transparent outline-none border-b w-28 min-w-0 text-ink border-accent"
                         />
                       ) : (
                         <span
-                          className="text-xs font-bold truncate min-w-0 flex-1"
+                          className="text-body font-bold truncate min-w-0 flex-1"
                           data-capture-redact={isActiveTab ? undefined : ''}
                           onDoubleClick={isActiveTab && !readOnly ? () => onSetEditingTitle(true) : undefined}
                           title={isActiveTab && !readOnly ? 'Double-click to rename' : tab.title}
@@ -584,11 +584,11 @@ export function EditorHeader({
                     onCompositionStart={handleCompositionStart}
                     onCompositionEnd={handleCompositionEnd}
                     disabled={readOnly}
-                    className="text-xs font-bold bg-transparent outline-none border-b w-28 shrink min-w-0 text-ink border-accent"
+                    className="text-body font-bold bg-transparent outline-none border-b w-28 shrink min-w-0 text-ink border-accent"
                   />
                 ) : (
                   <span
-                    className="text-xs font-bold cursor-text truncate max-w-[120px] text-ink"
+                    className="text-body font-bold cursor-text truncate max-w-[120px] text-ink"
                     onClick={readOnly ? undefined : () => onSetEditingTitle(true)}
                     title={readOnly ? note.title : 'Click to rename'}
                   >

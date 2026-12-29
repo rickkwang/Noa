@@ -96,7 +96,7 @@ export function HistoryPanel({ noteId, loadSnapshots, onRestore, onClose }: Hist
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-item)', color: textPrimary }}>
           <Clock size={ICON_SIZE.glyph} />
-          <span style={{ fontSize: 'var(--text-xs)', fontWeight: 'var(--font-weight-bold)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+          <span style={{ fontSize: 'var(--text-xs)', fontWeight: 'var(--font-weight-strong)' }}>
             Version History
           </span>
         </div>
@@ -202,7 +202,7 @@ export function HistoryPanel({ noteId, loadSnapshots, onRestore, onClose }: Hist
             <RotateCcw size={ICON_SIZE.glyph} />
             {restoring ? 'Restoring…' : 'Restore this version'}
           </button>
-          <div style={{ fontSize: 'var(--text-micro)', color: textMuted, textAlign: 'center' }}>
+          <div style={{ fontSize: 'var(--text-caption)', color: textMuted, textAlign: 'center' }}>
             Current version will be saved before restoring
           </div>
         </div>
